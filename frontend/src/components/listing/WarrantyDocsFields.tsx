@@ -25,7 +25,7 @@ interface Props {
   onUploadingChange: (uploading: boolean) => void;
 }
 
-/** 보증기간(일)·불량지원·대체품·서류 두 가지. 등록·수정 폼이 같이 쓴다 (2026-11-30 추가등록 화면을 합침) */
+/** 보증기간(일)·불량지원·서류 두 가지. 등록·수정 폼이 같이 쓴다 (2026-11-30 추가등록 화면을 합침) */
 export function WarrantyDocsFields({ baseDate, initialKeys, onUploadingChange }: Props) {
   const { control, register, setValue, formState } = useFormContext<ListingFormInput>();
   const days = useWatch({ control, name: "warrantyPeriod" });

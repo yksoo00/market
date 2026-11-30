@@ -299,7 +299,9 @@ public class ListingService {
 			Product target = products.findOrCreate(new ProductDraft(category, name,
 					textOrCurrent(req.prodNo(), current.getProdNo()), brand, current.getProdClassNo(),
 					textOrCurrent(req.prodSpecInfo(), current.getProdSpecInfo()), current.getProdUsefulLife(),
-					current.getWarrantyMethod(), current.getAlterProdName(),
+					current.getWarrantyMethod(),
+					// 대체상품명은 다음 판매자의 대체품 칸에 채워진다 — 옛 상품 값이 아니라 이 매물의 대체품(40자 이하일 때)
+					masterAlterName(req.replaceProd() == null ? listing.getReplaceProd() : req.replaceProd()),
 					// 옛 상품의 데이터시트·사진은 처음 등록한 다른 판매자의 파일일 수 있어 물려주지 않는다. 사진은 이 매물의 첫 사진
 					null, firstPhoto(listing)));
 			// 매물의 prod_id(PK) 는 update() 가 다른 칸을 저장한 뒤 바꾼다
@@ -320,6 +322,13 @@ public class ListingService {
 		}
 		current.applyEdit(req.categoryCode() == null ? null : CategoryFragments.parse(req.categoryCode()), req.prodNo(), req.prodSpecInfo());
 		return current;
+	}
+
+	private static String masterAlterName(String replaceProd) {
+		if (replaceProd == null || replaceProd.isBlank() || replaceProd.strip().length() > MAX_NEW_REPLACE_PROD) {
+			return null;
+		}
+		return replaceProd.strip();
 	}
 
 	/** 보낸 값이 있으면(빈 문자열은 비우기 = null) 그 값, 안 보냈으면 옛 값 */
@@ -581,7 +590,7 @@ public class ListingService {
 	}
 
 	/**
-	 * 내 매물만 최신순 20개씩 (추가등록 대상 고르기). 거래완료 매물은 수정할 수 없어 뺀다.
+	 * 내 매물만 최신순 20개씩 (2026-11-30 추가등록 화면을 없애 지금 쓰는 화면은 없다). 거래완료 매물은 수정할 수 없어 뺀다.
 	 * 커서는 regDate 하나 — 같은 사용자의 regDate 는 유일하다. 깨진 커서는 첫 페이지
 	 */
 	public ListingMinePageResponse mine(String userId, String cursor) {

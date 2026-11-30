@@ -17,6 +17,7 @@ import { applyServerError } from "@/lib/form";
 import { formatPrice } from "@/lib/format";
 import { diffToUpdateRequest, editInitialValues, type ListingEditValues } from "@/lib/listingEdit";
 import { todayInSeoul } from "@/lib/listingForm";
+import { koreanDateOf } from "@/lib/warranty";
 import { listingEditSchema } from "@/lib/validation/listingEdit";
 import { listing } from "@/messages/listing";
 import { UNREACHABLE } from "@/types/api";
@@ -63,7 +64,8 @@ export function ListingEditForm({ detail }: { detail: ListingDetail }) {
   const datasheet = current.listingDataSheet;
   const [docsUploading, setDocsUploading] = useState(false);
   const uploading = photosUploading || datasheetUploading || docsUploading;
-  const registeredOn = `${detail.regDate.slice(0, 4)}-${detail.regDate.slice(4, 6)}-${detail.regDate.slice(6, 8)}`;
+  // regDate 는 UTC — 서버의 보증 만료일처럼 한국 날짜로 바꾼다
+  const registeredOn = koreanDateOf(detail.regDate);
 
   // 업로더의 effect 의존성이라 참조가 바뀌지 않게
   const setPhotos = useCallback((keys: string[]) => form.setValue("photos", keys, { shouldValidate: true, shouldDirty: true }), [form]);

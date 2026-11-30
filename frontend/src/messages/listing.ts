@@ -128,7 +128,6 @@ export const listing = {
     prodClassNo: "물품분류번호는 20자 이하로 입력하세요",
     prodUsefulLife: "보증년수는 목록에서 고른 값이어야 합니다",
     warrantyMethod: "정품보증방법은 20자 이하로 입력하세요",
-    alterProdName: "대체상품명은 40자 이하로 입력하세요",
     prodNo: "상품번호는 20자 이하로 입력하세요",
     prodSpecInfo: "사양 요약은 100자 이하로 입력하세요",
     description: "상품 설명은 200자 이하로 입력하세요",

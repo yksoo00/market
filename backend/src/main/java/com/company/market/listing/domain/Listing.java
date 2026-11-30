@@ -1,10 +1,12 @@
 package com.company.market.listing.domain;
 
-import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Stream;
 
+import com.company.market.common.time.KoreanDates;
 import com.company.market.listing.dto.ListingUpdateRequest;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -230,19 +232,26 @@ public class Listing implements Persistable<ListingId> {
 		return dtExpire == null ? "available" : "completed";
 	}
 
-	/** 판매정보 추가등록 5칸(보증기간·불량지원·대체품·테스트리포트·인증서) 중 채운 개수. 보증 0일(없음)은 보여 줄 정보가 없어 센 것에서 뺀다 */
+	/** 보증·서류 5칸(보증기간·불량지원·대체품·테스트리포트·인증서) 중 채운 개수. 보증 0일(없음)은 보여 줄 정보가 없어 센 것에서 뺀다 */
 	public int extraFilledCount() {
 		return (int) Stream.<Object>of(warrantyPeriod, warrantyCoverage, replaceProd, testReport, certificateOfAuthen)
 			.filter(v -> v != null && !Integer.valueOf(0).equals(v) && !(v instanceof String s && s.isBlank()))
 			.count();
 	}
 
-	/** DB 는 보증 일수만 갖고 있어 등록일 + 일수로 만료일(YYYY-MM-DD)을 계산한다 */
+	/**
+	 * DB 는 보증 일수만 갖고 있어 등록일 + 일수로 만료일(YYYY-MM-DD)을 계산한다. 0 은 보증 없음.
+	 * regDate 는 UTC 라 한국 날짜로 바꿔 계산한다 — 등록 화면의 "…까지"(한국 오늘 + 일수)와 같게
+	 */
 	public String warrantyUntil() {
-		if (warrantyPeriod == null) {
+		if (warrantyPeriod == null || warrantyPeriod == 0) {
 			return null;
 		}
-		return LocalDate.parse(regDate.substring(0, 8), DateTimeFormatter.BASIC_ISO_DATE).plusDays(warrantyPeriod).toString();
+		return LocalDateTime.parse(regDate, DateTimeFormatter.ofPattern("yyyyMMddHHmmss")).atOffset(ZoneOffset.UTC)
+			.atZoneSameInstant(KoreanDates.SEOUL)
+			.toLocalDate()
+			.plusDays(warrantyPeriod)
+			.toString();
 	}
 
 	@Override

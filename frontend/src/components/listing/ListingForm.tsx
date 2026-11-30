@@ -68,6 +68,7 @@ export function ListingForm({ initialValues, submitLabel, onSubmit }: Props) {
   // 상품 칸은 "직접 입력"을 골랐을 때만 열린다. 처음엔 잠겨 있고, 마스터를 고르면 마스터 값으로 채워져 잠긴 채로 있다
   const manual = useWatch({ control, name: "manual" }) === "1";
   const locked = !manual;
+  const picked = useWatch({ control, name: "prodId" }) !== "";
   const lockedClass = locked ? "bg-bg" : "";
   const [photosUploading, setPhotosUploading] = useState(false);
   const [datasheetUploading, setDatasheetUploading] = useState(false);
@@ -132,8 +133,9 @@ export function ListingForm({ initialValues, submitLabel, onSubmit }: Props) {
           <FormField<ListingFormInput> inline name="prodClassNo" label={t.prodClassNo} placeholder={t.prodClassNoPlaceholder} maxLength={20} readOnly={locked} noStatus={locked} className={`font-mono ${lockedClass}`} />
           <UsefulLifeField locked={locked} />
           <FormField<ListingFormInput> inline name="warrantyMethod" label={t.warrantyMethod} placeholder={t.warrantyMethodPlaceholder} maxLength={20} readOnly={locked} noStatus={locked} className={lockedClass} />
-          {/* 마스터를 골라도 잠그지 않는다 — 그 대체품이 없을 수 있어 판매자가 고치거나 지운다 (2026-11-30) */}
-          <FormField<ListingFormInput> inline name="replaceProd" label={t.replaceProd} placeholder={t.replaceProdPlaceholder} maxLength={40} />
+          {/* 마스터를 골라도 잠그지 않는다 — 그 대체품이 없을 수 있어 판매자가 고치거나 지운다 (2026-11-30).
+              상품을 고르기 전에는 잠근다: 먼저 친 값이 고르는 순간 마스터 값으로 덮이거나 비워진다 */}
+          <FormField<ListingFormInput> inline name="replaceProd" label={t.replaceProd} placeholder={t.replaceProdPlaceholder} maxLength={40} readOnly={!manual && !picked} noStatus={!manual && !picked} className={!manual && !picked ? "bg-bg" : ""} />
         </Section>
 
         <Section title={t.sectionSale}>
