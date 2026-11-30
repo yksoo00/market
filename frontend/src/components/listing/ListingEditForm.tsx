@@ -10,6 +10,7 @@ import { DescriptionField, NumberField, Section, Wide } from "@/components/listi
 import { PhotoUploader } from "@/components/listing/PhotoUploader";
 import { ProdStateField } from "@/components/listing/ProdStateField";
 import { UsageFields } from "@/components/listing/UsageFields";
+import { WarrantyDocsFields } from "@/components/listing/WarrantyDocsFields";
 import { SingleFileUploader } from "@/components/listing/SingleFileUploader";
 import { listingsApi } from "@/lib/api/listings";
 import { applyServerError } from "@/lib/form";
@@ -27,7 +28,7 @@ const e = listing.edit;
 // 서버 fields 를 붙일 수 있는 칸. 서버 필드명 = 요청 필드명 = 폼 칸 이름
 const fields = [
   "prodName", "prodBrand", "prodNo", "prodState", "mfgYm", "usePeriod", "salesUnitPrice", "salesQuantity", "stockQuantity", "minOrderQuantity", "orderUnit", "deliveryDate",
-  "description", "photos", "listingDataSheet",
+  "description", "photos", "listingDataSheet", "replaceProd", "warrantyPeriod", "warrantyCoverage", "testReport", "certificateOfAuthen",
 ] as const;
 
 /** 매물 수정 폼. 처음 값과 달라진 칸만 PATCH 로 보낸다 (스펙 docs/superpowers/specs/2026-10-06-listing-edit-extra-design.md) */
@@ -37,7 +38,7 @@ export function ListingEditForm({ detail }: { detail: ListingDetail }) {
   // 납기일 범위의 "오늘". 폼을 연 날 기준으로 고정 (자정을 넘겨도 서버가 다시 본다)
   const [today] = useState(() => todayInSeoul());
   const form = useForm<ListingEditValues>({
-    resolver: zodResolver(listingEditSchema(today, initial.deliveryDate, initial.photos.length > 0)),
+    resolver: zodResolver(listingEditSchema(today, initial.deliveryDate, initial.photos.length > 0, initial)),
     mode: "onTouched",
     reValidateMode: "onChange",
     defaultValues: initial,
@@ -60,7 +61,9 @@ export function ListingEditForm({ detail }: { detail: ListingDetail }) {
   const price = current.salesUnitPrice;
   const photos = current.photos;
   const datasheet = current.listingDataSheet;
-  const uploading = photosUploading || datasheetUploading;
+  const [docsUploading, setDocsUploading] = useState(false);
+  const uploading = photosUploading || datasheetUploading || docsUploading;
+  const registeredOn = `${detail.regDate.slice(0, 4)}-${detail.regDate.slice(4, 6)}-${detail.regDate.slice(6, 8)}`;
 
   // 업로더의 effect 의존성이라 참조가 바뀌지 않게
   const setPhotos = useCallback((keys: string[]) => form.setValue("photos", keys, { shouldValidate: true, shouldDirty: true }), [form]);
@@ -99,6 +102,7 @@ export function ListingEditForm({ detail }: { detail: ListingDetail }) {
           <FormField<ListingEditValues> inline name="prodName" label={t.prodName} maxLength={50} />
           <FormField<ListingEditValues> inline name="prodBrand" label={t.prodBrand} maxLength={40} />
           <FormField<ListingEditValues> inline name="prodNo" label={t.prodNo} maxLength={20} />
+          <FormField<ListingEditValues> inline name="replaceProd" label={t.replaceProd} placeholder={t.replaceProdPlaceholder} maxLength={100} />
         </Section>
 
         <Section title={e.sectionSale}>
@@ -149,6 +153,8 @@ export function ListingEditForm({ detail }: { detail: ListingDetail }) {
             />
           </Wide>
         </Section>
+
+        <WarrantyDocsFields baseDate={registeredOn} initialKeys={initial} onUploadingChange={setDocsUploading} />
 
         {!changed && !done && <p className="-mb-3 text-center text-xs text-ink-3">{e.noChange}</p>}
         {/* 바꾼 칸이 없거나 업로드 중이면 막는다 — 업로드 중엔 키가 아직 없어 사진이 빠진다 */}

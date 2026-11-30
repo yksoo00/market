@@ -23,6 +23,13 @@ export interface ListingCreateRequest {
   mfgYm?: string;
   /** 사용기간(개월). 중고만 */
   usePeriod?: number;
+  replaceProd?: string;
+  /** 보증 일수 (14~1080) */
+  warrantyPeriod?: number;
+  warrantyCoverage?: string;
+  /** 업로드 키 */
+  testReport?: string;
+  certificateOfAuthen?: string;
   salesUnitPrice: number;
   salesQuantity: number;
   minOrderQuantity?: number;
@@ -172,23 +179,6 @@ export interface ListingUpdateRequest {
   prodBrand?: string;
   prodNo?: string;
   prodSpecInfo?: string;
-}
-
-/** GET /api/v1/listings/mine 의 한 줄. 백엔드 ListingMineItemResponse 와 1:1 */
-export interface ListingMineItem {
-  userId: string;
-  /** yyyyMMddHHmmss */
-  regDate: string;
-  prodNo: string | null;
-  prodName: string;
-  prodBrand: string;
-  /** 보증기간·불량지원·대체품·테스트리포트·인증서 중 채운 개수 (0~5) */
-  extraFilled: number;
-}
-
-export interface ListingMinePage {
-  items: ListingMineItem[];
-  nextCursor: string | null;
 }
 
 /** GET /api/v1/products?q= 의 한 줄. 백엔드 ProductSearchItemResponse 와 1:1. 파일 칸은 업로드 키(없으면 null) */

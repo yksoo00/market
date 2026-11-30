@@ -64,15 +64,23 @@ describe("toCreateRequest", () => {
   });
 
   it("직접 입력이면 상품 새 칸 4개를 보내고(보증년수는 숫자, 빈 칸은 빼기), 마스터를 골랐으면 안 보낸다", () => {
-    const manual = toCreateRequest(output({ prodClassNo: "43211503", prodUsefulLife: "24", warrantyMethod: "제조사 보증", alterProdName: "" }));
+    const manual = toCreateRequest(output({ prodClassNo: "43211503", prodUsefulLife: "24", warrantyMethod: "제조사 보증" }));
     expect(manual).toMatchObject({ prodClassNo: "43211503", prodUsefulLife: 24, warrantyMethod: "제조사 보증" });
-    expect("alterProdName" in manual).toBe(false);
+    expect("replaceProd" in manual).toBe(false);
     const picked = toCreateRequest(
-      output({ prodId: "KP-2026-000001", masterPhoto: "m.jpg", prodClassNo: "X", prodUsefulLife: "3", warrantyMethod: "W", alterProdName: "A" }),
+      output({ prodId: "KP-2026-000001", masterPhoto: "m.jpg", prodClassNo: "X", prodUsefulLife: "3", warrantyMethod: "W", replaceProd: "A" }),
     );
-    for (const key of ["prodClassNo", "prodUsefulLife", "warrantyMethod", "alterProdName"]) {
+    for (const key of ["prodClassNo", "prodUsefulLife", "warrantyMethod"]) {
       expect(key in picked).toBe(false);
     }
+  });
+
+  it("보증·대체품·서류는 마스터를 골라도 보내고, 빈 칸은 뺀다", () => {
+    const docs = { replaceProd: "대체", warrantyPeriod: "90", warrantyCoverage: "환불", testReport: "t.pdf", certificateOfAuthen: "c.pdf" };
+    const filled = toCreateRequest(output({ prodId: "KP-2026-000001", masterPhoto: "m.jpg", ...docs }));
+    expect(filled).toMatchObject({ ...docs, warrantyPeriod: 90 });
+    const empty = toCreateRequest(output({}));
+    for (const key of Object.keys(docs)) expect(key in empty).toBe(false);
   });
 
   it("상품마스터를 고르지 않으면 prodId 없이 상품 칸을 보낸다", () => {

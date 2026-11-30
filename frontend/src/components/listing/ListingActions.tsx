@@ -41,7 +41,7 @@ interface Props {
   onPurchased?: () => void;
 }
 
-/** 남의 매물: 견적 요청·구매. 내 매물: 수정·추가등록·삭제. 판매자 판단은 표시용 — 권한은 서버 403 */
+/** 남의 매물: 견적 요청·구매. 내 매물: 수정·삭제. 판매자 판단은 표시용 — 권한은 서버 403 */
 export function ListingActions({ detail, owner, meId, anonymous, onPurchased }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -77,7 +77,7 @@ export function ListingActions({ detail, owner, meId, anonymous, onPurchased }: 
   const block = purchaseBlockReason(detail, meId);
   const mine = ownerActions(detail);
   // 거래완료된 내 매물은 버튼이 하나도 없다 — 빈 줄을 남기지 않는다
-  const showButtons = !owner || mine.edit || mine.extra || mine.remove;
+  const showButtons = !owner || mine.edit || mine.remove;
   // [구매]·[견적 요청] 공통: 확인 중·확인 실패(meId null 이지만 anonymous 아님)면 모달을 연다 — 실제로 로그인이 풀렸으면 서버 401
   const openIfLoggedIn = (open: () => void) => {
     if (block === "login" && anonymous) {
@@ -125,11 +125,6 @@ export function ListingActions({ detail, owner, meId, anonymous, onPurchased }: 
               {mine.edit && (
                 <Link href={`/listings/${detail.userId}/${detail.regDate}/edit`} className={`${outline} inline-flex items-center`}>
                   {t.edit}
-                </Link>
-              )}
-              {mine.extra && (
-                <Link href={`/listings/${detail.userId}/${detail.regDate}/extra`} className={`${outline} inline-flex items-center`}>
-                  {t.addExtra}
                 </Link>
               )}
               {mine.remove && (

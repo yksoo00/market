@@ -17,7 +17,6 @@ const SCREENS: { id: string; group: TileGroup; pattern: RegExp; solo?: true; aux
   // 로그인·가입은 같은 화면(auth): 로그인 칸에서 [회원가입]을 누르면 칸을 더 쌓지 않고 그 칸이 가입으로 바뀐다 (decisions.md 2026-10-13)
   { id: "auth", group: "common", pattern: /^\/(login|signup)(\/.*)?$/ },
   { id: "sellNew", group: "sell", pattern: /^\/listings\/new$/ },
-  { id: "sellExtra", group: "sell", pattern: /^\/listings\/extra$/ },
   { id: "sellBulk", group: "sell", pattern: /^\/listings\/bulk$/ },
   { id: "buyBulk", group: "buy", pattern: /^\/buy\/bulk$/ },
   // 내 활동내역은 탭(요청·판매·구매)을 옮겨도 같은 화면 — 칸을 더 쌓지 않고 그 칸에서 바뀐다. 판매·구매 양쪽 일이라 공통. 옛 주소(listings·sales·purchases)는 새 주소로 넘어가는 화면이라 같이 센다
@@ -28,7 +27,6 @@ const SCREENS: { id: string; group: TileGroup; pattern: RegExp; solo?: true; aux
   { id: "my", group: "common", pattern: /^\/my$/ },
   { id: "listingDetail", group: "common", pattern: /^\/listings\/[^/]+\/[^/]+$/ },
   { id: "listingEdit", group: "sell", pattern: /^\/listings\/[^/]+\/[^/]+\/edit$/ },
-  { id: "listingExtraForm", group: "sell", pattern: /^\/listings\/[^/]+\/[^/]+\/extra$/ },
   { id: "sellQuote", group: "sell", pattern: /^\/quotes\/adjust$/ },
   { id: "buyQuotes", group: "buy", pattern: /^\/quotes$/ },
   { id: "search", group: "buy", pattern: /^\/search$/ },

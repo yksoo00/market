@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isValidDate } from "@/lib/search";
+import { isWarrantyInput } from "@/lib/warranty";
 import { listing } from "@/messages/listing";
 
 // 매물 등록 폼. 수치는 docs/security.md "입력 검증 > 매물"이 원본이고 백엔드 ListingCreateRequest 와 같다.
@@ -9,8 +10,8 @@ const v = listing.validation;
 export const MAX_PRICE = 1_000_000_000;
 export const MAX_QUANTITY = 100_000;
 export const MAX_PHOTOS = 4;
-/** 대체품 글 (서버 ListingUpdateRequest.replaceProd @Size(max = 100)) */
-export const MAX_REPLACE_PROD = 100;
+/** 새로 쓰는 대체품 글. 상품마스터 대체상품명 칸과 같다 (서버 ListingCreateRequest.replaceProd) */
+export const MAX_REPLACE_PROD = 40;
 export const MAX_DESCRIPTION = 200;
 
 /** 상품상태 드롭다운 값 = 저장 값. 백엔드 ListingCreateRequest.PROD_STATE_PATTERN 과 같은 목록, 좋은 순서 (2026-11-30) */
@@ -88,7 +89,11 @@ export function listingFormSchema(today: string) {
       prodClassNo: optionalText(20, v.prodClassNo),
       prodUsefulLife: optionalUsefulLife,
       warrantyMethod: optionalText(20, v.warrantyMethod),
-      alterProdName: optionalText(40, v.alterProdName),
+      replaceProd: z.string().trim().max(MAX_REPLACE_PROD, v.replaceProd),
+      warrantyPeriod: z.string().refine(isWarrantyInput, v.warrantyPeriod),
+      warrantyCoverage: z.string(),
+      testReport: z.string(),
+      certificateOfAuthen: z.string(),
       prodState: z.string().refine((s) => (PROD_STATES as readonly string[]).includes(s), v.prodState),
       mfgYm: z.string(),
       usePeriod: z.string(),
@@ -134,7 +139,11 @@ export const emptyListingForm: ListingFormInput = {
   prodClassNo: "",
   prodUsefulLife: "",
   warrantyMethod: "",
-  alterProdName: "",
+  replaceProd: "",
+  warrantyPeriod: "",
+  warrantyCoverage: "",
+  testReport: "",
+  certificateOfAuthen: "",
   prodState: "",
   mfgYm: "",
   usePeriod: "",

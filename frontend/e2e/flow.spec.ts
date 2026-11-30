@@ -77,9 +77,9 @@ test("가입 → 로그인 → 매물 등록 → 상세 → 마이페이지 → 
 
   await test.step("헤더 앱 메뉴(∷) — 아이콘을 고르면 메뉴가 닫히고 홈 | 그 기능", async () => {
     await page.getByRole("banner").getByRole("button", { name: home.quick.apps, exact: true }).click();
-    await page.getByRole("menuitem", { name: home.quick.sellExtra }).click();
+    await page.getByRole("menuitem", { name: home.quick.sellBulk }).click();
     await expect(page.getByRole("menu")).toBeHidden();
-    await expect(page).toHaveURL(/\/listings\/extra$/);
+    await expect(page).toHaveURL(/\/listings\/bulk$/);
     await expect(page.locator('iframe[src="/"]')).toBeVisible();
   });
 

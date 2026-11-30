@@ -45,7 +45,13 @@ public record ListingCreateRequest(
 		@Size(max = 4) List<@NotBlank @Size(max = 100) String> photos,
 		// 제조년월 yyyyMM(선택)·사용기간 개월(중고만 필수). 상태와의 관계·연월 범위는 서비스(UsageRules)
 		@Size(max = 6) String mfgYm,
-		@Min(value = 0, message = USE_PERIOD_RANGE) @Max(value = 600, message = USE_PERIOD_RANGE) Integer usePeriod) {
+		@Min(value = 0, message = USE_PERIOD_RANGE) @Max(value = 600, message = USE_PERIOD_RANGE) Integer usePeriod,
+		// 보증·서류 (2026-11-30 추가등록을 등록에 합침). 보증일 규칙(0 또는 14~1080)은 서비스. 대체품은 새로 쓰는 값 40자(마스터 대체상품명 칸과 같다)
+		Integer warrantyPeriod,
+		@Size(max = 10) String warrantyCoverage,
+		@Size(max = 40) String replaceProd,
+		@Size(max = 100) String testReport,
+		@Size(max = 100) String certificateOfAuthen) {
 
 	public ListingCreateRequest {
 		deliveryDate = com.company.market.common.time.KoreanDates.normalizeDateOrKeep(deliveryDate);

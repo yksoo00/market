@@ -17,7 +17,6 @@ export const home = {
     buy: "구매",
     sellNew: "판매상품 등록",
     sellBulk: "판매상품 다량 등록 (엑셀)",
-    sellExtra: "판매정보 추가 등록",
     sellQuote: "판매 견적 조정",
     buyRequest: "상품검색 · 견적 요청",
     buyQuotes: "견적 확인",

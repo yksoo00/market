@@ -18,7 +18,7 @@ type State =
   | { kind: "ready"; detail: ListingDetail };
 
 /**
- * 내 매물을 고치는 화면(수정·추가등록)의 공통 조회. 로그인 확인(RequireLogin)은 바깥이 하고, 여기선 매물과 내 id 로 "내 매물인가"를 본다.
+ * 내 매물을 고치는 화면(수정)의 공통 조회. 로그인 확인(RequireLogin)은 바깥이 하고, 여기선 매물과 내 id 로 "내 매물인가"를 본다.
  * 남의 매물이면 폼을 그리지 않는다 — 판단은 표시용이고 실제 권한은 PATCH 의 403 이다.
  */
 export function OwnedListingView({

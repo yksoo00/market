@@ -21,7 +21,6 @@ const t = home.quick;
 // 판매자 처리는 받은 구매요청, 구매자 확인은 내 구매목록. AppLauncher 와 같은 표
 const routes = {
   sellManual: "/listings/new",
-  sellExtra: "/listings/extra",
   sellBulk: "/listings/bulk",
   sellQuote: "/my/activity?tab=requests",
   buyRequest: "/search",
@@ -85,7 +84,6 @@ export function QuickMenu() {
             </DropdownMenuContent>
           </DropdownMenu>
           <LinkItem tone="sell" icon="sellBulk" label={t.sellBulk} href={routes.sellBulk} />
-          <LinkItem tone="sell" icon="sellExtra" label={t.sellExtra} href={routes.sellExtra} />
           <LinkItem tone="sell" icon="sellQuote" label={t.sellQuote} href={routes.sellQuote} />
         </Group>
         <Group tone="buy" label={t.buy}>
