@@ -128,6 +128,8 @@
 | certificate_of_authenticity | varchar(100) | | 정품인증서 경로정보. 정의서 물리명 CERTIFICATE OF AUTHENTICITY 를 밑줄로 (2026-10-27, 전엔 prod_coa) |
 | dt_update | varchar(14) | | 최종갱신일시 |
 | dt_expire | varchar(14) | | 거래완료일시 |
+| prod_mufc_ym | varchar(6) | | 제조년월 yyyyMM (2026-11-30, 정의서 밖) |
+| use_period | integer ? | | 사용기간(개월) (2026-11-30, 정의서 밖) |
 | spare_col | varchar(100) | | |
 
 경로정보 컬럼(사진·데이터시트·대체품·테스트리포트·정품인증서)은 URL이 아니라 **저장소 키** — `POST /api/v1/uploads`가 돌려준 `public|private/listings/<종류>/yyyy/MM/<uuid>.<ext>` (최대 80자). 파일은 `GET /api/v1/files/{key}`로 연다 (security.md "파일 업로드", decisions.md 2026-10-02).

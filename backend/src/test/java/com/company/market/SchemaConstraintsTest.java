@@ -46,6 +46,13 @@ class SchemaConstraintsTest {
 	}
 
 	@Test
+	@DisplayName("trd_prod_reg 에 제조년월·사용기간 칸 (nullable, 2026-11-30)")
+	void listingMfgYmAndUsePeriod() {
+		assertThat(column("trd_prod_reg", "prod_mufc_ym")).isEqualTo("character varying(6) YES");
+		assertThat(column("trd_prod_reg", "use_period")).isEqualTo("integer YES");
+	}
+
+	@Test
 	@DisplayName("사용자 ID 는 중복될 수 없고 이메일은 중복돼도 된다 (2026-11-20)")
 	void activeIdsAreUniqueButEmailsMayRepeat() {
 		insertUser("user004", "Same@Example.com", "personal", null);

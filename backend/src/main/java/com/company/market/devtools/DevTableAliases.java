@@ -50,7 +50,7 @@ final class DevTableAliases {
 					"prov_date", "제공가능일", "stock_quantity", "재고수량", "prod_description", "상품설명", "prod_data_sheet", "DATA SHEET",
 					"prod_photo_1", "상품사진1", "prod_photo_2", "상품사진2", "prod_photo_3", "상품사진3", "prod_image_4", "사진4",
 					"warranty_period", "보증기한", "warranty_coverage", "불량지원방법", "replace_prod", "대체품", "test_report", "테스트리포트",
-					"certificate_of_authenticity", "정품인증서", "dt_update", "최종갱신일시", "dt_expire", "거래완료일시", "spare_col", "예비컬럼"),
+					"certificate_of_authenticity", "정품인증서", "dt_update", "최종갱신일시", "dt_expire", "거래완료일시", "spare_col", "예비컬럼", "prod_mufc_ym", "제조년월", "use_period", "사용기간"),
 			"trd_trade_info", cols(
 					"user_id", "사용자ID", "trade_id", "거래ID", "trade_type", "거래종류", "seller_id", "판매자ID", "prod_reg_date", "상품등록일시",
 					"prod_id", "상품고유ID", "prod_state", "상품상태", "sales_unit_price", "등록단가", "stock_quantity", "재고수량",
