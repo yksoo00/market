@@ -53,6 +53,9 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// CI 만 테스트 JVM 2개. JVM 마다 Testcontainers(Postgres·Redis)를 따로 띄워 데이터가 섞이지 않는다.
+	// 로컬은 컨테이너 2벌·메모리 부담이 개발 중인 compose·IDE 와 겹쳐 1개 그대로
+	maxParallelForks = System.getenv('CI') ? 2 : 1
 }
 
 tasks.named('bootRun') {
