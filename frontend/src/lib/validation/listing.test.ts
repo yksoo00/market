@@ -95,7 +95,7 @@ describe("listingFormSchema", () => {
     expect(errorPaths({ prodState: "신품대비 70%" })).toEqual(["prodState"]);
   });
 
-  it("납기일은 오늘부터, 없는 날짜 거부", () => {
+  it("제공가능일은 오늘부터, 없는 날짜 거부", () => {
     expect(parse({ deliveryDate: "2026-10-02" }).success).toBe(true);
     expect(errorPaths({ deliveryDate: "2026-10-01" })).toEqual(["deliveryDate"]);
     expect(errorPaths({ deliveryDate: "2027-02-30" })).toEqual(["deliveryDate"]);

@@ -62,7 +62,7 @@ describe("parseSearchParams", () => {
     expect(parseSearchParams({ minPrice: "500", maxPrice: "500" })).toMatchObject({ minPrice: 500, maxPrice: 500 });
   });
 
-  it("납품일은 실제 있는 YYYY-MM-DD만", () => {
+  it("제공가능일은 실제 있는 YYYY-MM-DD만", () => {
     expect(parseSearchParams({ deliveryBy: "2026-10-31" }).deliveryBy).toBe("2026-10-31");
     expect(parseSearchParams({ deliveryBy: "2026-02-30" }).deliveryBy).toBeUndefined();
     expect(parseSearchParams({ deliveryBy: "2026/10/01" }).deliveryBy).toBeUndefined();

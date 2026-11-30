@@ -41,7 +41,7 @@ describe("detailFilter 칸 종류 (검색 화면용)", () => {
     kind: "group",
     label: "상세 필터",
     items: [
-      { kind: "date", key: "deliveryBy", label: "납품일" },
+      { kind: "date", key: "deliveryBy", label: "제공가능일" },
       { kind: "text", key: "brand", label: "제조사" },
       { kind: "check", key: "has", label: "있는 것", options: [{ value: "photo", label: "사진" }] },
     ],

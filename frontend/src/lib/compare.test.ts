@@ -93,7 +93,7 @@ describe("compareRows", () => {
     expect(row(rows, "unitPrice").best.size).toBe(0);
   });
 
-  it("재고 최대·납기 가장 빠름·보증 가장 김·최소주문 최소, 값 없는 상품은 후보 아님", () => {
+  it("재고 최대·제공가능일 가장 빠름·보증 가장 김·최소주문 최소, 값 없는 상품은 후보 아님", () => {
     const rows = compareRows(
       [
         detail({ stockQuantity: 3, deliveryDate: "2026-11-01", warrantyUntil: "2027-01-01", minOrderQuantity: 2 }),

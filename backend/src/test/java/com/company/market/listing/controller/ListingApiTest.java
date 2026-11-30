@@ -536,7 +536,7 @@ class ListingApiTest {
 	}
 
 	@Test
-	@DisplayName("납기일은 YYYY-MM-DD 실제 날짜만, 과거면 400")
+	@DisplayName("제공가능일은 YYYY-MM-DD 실제 날짜만, 과거면 400")
 	void deliveryDateRules() throws Exception {
 		String today = LocalDate.now(SEOUL).toString();
 		String yesterday = LocalDate.now(SEOUL).minusDays(1).toString();
@@ -561,7 +561,7 @@ class ListingApiTest {
 	}
 
 	@Test
-	@DisplayName("수정에서 납기일을 이미 저장된 값 그대로 보내면 지난 날짜여도 통과한다 (수정 화면이 모든 칸을 다시 보낼 때)")
+	@DisplayName("수정에서 제공가능일을 이미 저장된 값 그대로 보내면 지난 날짜여도 통과한다 (수정 화면이 모든 칸을 다시 보낼 때)")
 	void updateKeepsStoredPastDeliveryDate() throws Exception {
 		String regDate = createListing(authCookie);
 		jdbc.update("update trd_prod_reg set prov_date = '20200101' where user_id = ? and reg_date = ?", userId, regDate);
@@ -571,7 +571,7 @@ class ListingApiTest {
 	}
 
 	@Test
-	@DisplayName("옛 형식(yyyy-MM-dd)으로 저장된 지난 납기일도 그대로 다시 보내면 통과한다 (변환 마이그레이션 전 호환)")
+	@DisplayName("옛 형식(yyyy-MM-dd)으로 저장된 지난 제공가능일도 그대로 다시 보내면 통과한다 (변환 마이그레이션 전 호환)")
 	void updateKeepsLegacyHyphenPastDeliveryDate() throws Exception {
 		String regDate = createListing(authCookie);
 		jdbc.update("update trd_prod_reg set prov_date = '2020-01-01' where user_id = ? and reg_date = ?", userId, regDate);
