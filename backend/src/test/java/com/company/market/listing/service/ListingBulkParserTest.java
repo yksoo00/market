@@ -93,6 +93,17 @@ class ListingBulkParserTest {
 	}
 
 	@Test
+	@DisplayName("제조년월 칸의 날짜 셀(Excel 이 2024-03 을 날짜로 바꾼 것)은 yyyyMM 이 된다")
+	void mfgYmDateCell() throws IOException {
+		Object[] row = line("A", 1, "2026-12-01");
+		row[13] = LocalDate.of(2024, 3, 1);
+
+		List<BulkRowDto> rows = parse(workbook(ListingBulkParser.HEADER_LABELS, List.<Object[]>of(row)));
+
+		assertThat(rows.get(0).mfgYm()).isEqualTo("202403");
+	}
+
+	@Test
 	@DisplayName("숫자 셀 1000.0 은 \"1000\" 이 된다")
 	void numberCell() throws IOException {
 		List<BulkRowDto> rows = parse(workbook(ListingBulkParser.HEADER_LABELS, List.<Object[]>of(line("A", 1000.0, "2026-12-01"))));

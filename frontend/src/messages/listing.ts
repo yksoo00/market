@@ -297,6 +297,8 @@ export const listing = {
   // 매물 수정 (/listings/{userId}/{regDate}/edit)
   // 판매정보 추가등록 (/listings/extra, /listings/{userId}/{regDate}/extra)
   extra: {
+    needsUsePeriod: "이 중고 매물은 사용기간이 비어 있어 먼저 수정 화면에서 넣어야 저장할 수 있어요.",
+    toEdit: "수정 화면으로",
     pickTitle: "판매정보 추가등록",
     pickSubtitle: "정보를 보탤 내 매물을 고르세요",
     title: "판매정보 추가등록",

@@ -84,7 +84,7 @@ const listColumns: Column[] = [
   { label: c.brand, sort: LISTING_SORT_COLUMNS.brand, width: "w-24", title: (i) => i.prodBrand, cell: (i) => i.prodBrand },
   { label: c.price, sort: LISTING_SORT_COLUMNS.price, width: "w-28", align: "right", mono: true, strong: true, cell: (i) => formatPrice(i.salesUnitPrice) },
   { label: c.quantity, sort: LISTING_SORT_COLUMNS.stock, width: "w-20", align: "right", mono: true, cell: (i) => (i.stockQuantity === null ? DASH : qty.format(i.stockQuantity)) },
-  { label: c.state, sort: LISTING_SORT_COLUMNS.state, width: "w-22", cell: (i, done) => (done ? <CompletedBadge /> : stateText(i)) },
+  { label: c.state, sort: LISTING_SORT_COLUMNS.state, width: "w-30", title: (i) => stateText(i), cell: (i, done) => (done ? <CompletedBadge /> : stateText(i)) },
   { label: c.category, sort: LISTING_SORT_COLUMNS.category, width: "w-32", title: (i) => i.categoryPath ?? i.category, cell: (i) => (i.categoryPath ? leafCategoryName(i.categoryPath) : i.category) },
   { label: c.minOrder, sort: LISTING_SORT_COLUMNS.minOrder, width: "w-32", align: "right", mono: true, cell: (i) => (i.minOrderQuantity === null ? DASH : qty.format(i.minOrderQuantity)) },
   { label: c.orderUnit, sort: LISTING_SORT_COLUMNS.orderUnit, width: "w-24", align: "right", mono: true, cell: (i) => (i.orderUnit === null ? DASH : qty.format(i.orderUnit)) },
@@ -540,12 +540,12 @@ function ExtraChips({ item }: { item: ListingSearchItem }) {
   );
 }
 
-// 유무만 보이는 열(상품설명·대체품·테스트리포트·정품인증서). 요구 화면대로 O / X
 /** 중고는 사용기간을 곁에 (2026-11-30). 사용기간이 없는 옛 중고는 상태만 */
 function stateText(item: Pick<ListingSearchItem, "prodState" | "usePeriod">): string {
   return item.prodState === USED_STATE && item.usePeriod !== null ? listing.detail.usedState(item.usePeriod) : item.prodState;
 }
 
+// 유무만 보이는 열(상품설명·대체품·테스트리포트·정품인증서). 요구 화면대로 O / X
 function CompletedBadge() {
   return (
     <span className="inline-flex items-center h-5 px-1.5 rounded-[5px] bg-line-2 text-ink-2 text-[11px] font-semibold">

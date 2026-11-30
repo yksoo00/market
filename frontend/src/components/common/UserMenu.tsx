@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { TEMP_TRUST_TEMPERATURE } from "@/components/common/TrustTemperature";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -77,6 +78,11 @@ export function UserMenu({ nickname, kind, onLoggedOut }: Props) {
             }`}
           >
             {business ? t.business : t.personal}
+          </span>
+          <span className="ml-auto shrink-0 font-mono tabular-nums text-[13px] font-semibold text-primary" title={my.temperature.label}>
+            <span className="sr-only">{my.temperature.label} </span>
+            {TEMP_TRUST_TEMPERATURE}
+            {my.temperature.unit}
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

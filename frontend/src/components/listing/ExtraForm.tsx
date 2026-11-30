@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FieldShell } from "@/components/auth/FormField";
 import { FormError, SubmitButton } from "@/components/auth/FormStatus";
@@ -13,7 +14,7 @@ import {
   WARRANTY_MONTHS,
   type ExtraValues,
 } from "@/lib/listingExtra";
-import { MAX_REPLACE_PROD } from "@/lib/validation/listing";
+import { MAX_REPLACE_PROD, USED_STATE } from "@/lib/validation/listing";
 import { listing } from "@/messages/listing";
 import { UNREACHABLE } from "@/types/api";
 import type { ListingDetail } from "@/types/listing";
@@ -47,6 +48,8 @@ export function ExtraForm({ detail }: { detail: ListingDetail }) {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
 
+  // 사용기간이 빈 옛 중고 매물은 어떤 수정도 서버가 거절한다 (2026-11-30). 이 화면엔 그 칸이 없어 수정 화면으로 보낸다
+  const needsUsePeriod = detail.prodState === USED_STATE && detail.usePeriod === null;
   const patch = diffToExtraRequest(initial, values);
   const changed = Object.keys(patch).length > 0;
   const anyUploading = Object.values(uploading).some(Boolean);
@@ -64,7 +67,7 @@ export function ExtraForm({ detail }: { detail: ListingDetail }) {
   }, []);
 
   const submit = async () => {
-    if (!changed || anyUploading || submitting || done || replaceProdError) return;
+    if (!changed || anyUploading || submitting || done || replaceProdError || needsUsePeriod) return;
     setFormError(null);
     setUnreachable(false);
     setSubmitting(true);
@@ -110,6 +113,15 @@ export function ExtraForm({ detail }: { detail: ListingDetail }) {
       className="flex flex-col gap-6"
     >
       <FormError message={formError} onRetry={unreachable && !anyUploading && !submitting ? () => void submit() : undefined} />
+
+      {needsUsePeriod && (
+        <p role="alert" className="text-sm text-destructive">
+          {t.needsUsePeriod}{" "}
+          <Link href={`/listings/${detail.userId}/${detail.regDate}/edit`} className="font-bold underline">
+            {t.toEdit}
+          </Link>
+        </p>
+      )}
 
       <section className="flex flex-col gap-1 border-b border-line-2 pb-4">
         <h2 className="text-[15px] font-bold text-ink">{detail.prodName}</h2>
@@ -173,7 +185,7 @@ export function ExtraForm({ detail }: { detail: ListingDetail }) {
 
       {!changed && !done && <p className="-mb-3 text-center text-xs text-ink-3">{t.noChange}</p>}
       {/* 바꾼 칸이 없거나 업로드 중이면 막는다 — 업로드 중엔 키가 아직 없다 */}
-      <SubmitButton label={t.save} disabled={!changed || anyUploading || done || Boolean(replaceProdError)} submitting={submitting} />
+      <SubmitButton label={t.save} disabled={!changed || anyUploading || done || Boolean(replaceProdError) || needsUsePeriod} submitting={submitting} />
     </form>
   );
 }

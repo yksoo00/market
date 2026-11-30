@@ -49,6 +49,17 @@ public class ListingBulkParser {
 	 */
 	public static final List<String> FILE_LABELS = List.of("사진1", "사진2", "사진3", "사진4", "데이터시트");
 
+	/** HEADER_LABELS 안의 제조년월 위치 */
+	private static final int MFG_YM_INDEX = HEADER_LABELS.indexOf("제조년월");
+
+	private static boolean isDateCell(Cell cell) {
+		if (cell == null) {
+			return false;
+		}
+		CellType type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
+		return type == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell);
+	}
+
 	public List<BulkRowDto> parse(InputStream in) {
 		try (XSSFWorkbook wb = new XSSFWorkbook(in)) {
 			if (wb.getNumberOfSheets() == 0) {
@@ -71,6 +82,10 @@ public class ListingBulkParser {
 				boolean any = false;
 				for (int i = 0; i < columns.length; i++) {
 					v[i] = columns[i] < 0 ? null : cellText(row.getCell(columns[i]));
+					// Excel 은 2024-03 을 그 달 1일의 날짜 셀로 바꾼다 — 제조년월 칸의 날짜 셀은 연월만 쓴다
+					if (i == MFG_YM_INDEX && isDateCell(columns[i] < 0 ? null : row.getCell(columns[i]))) {
+						v[i] = v[i].substring(0, 4) + v[i].substring(5, 7);
+					}
 					any |= v[i] != null;
 				}
 				BulkFile[] files = new BulkFile[fileColumns.length];

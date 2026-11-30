@@ -20,6 +20,7 @@ export function applyDetailToItem(item: ListingSearchItem, d: ListingDetail): Li
     hasTestReport: d.testReport !== null,
     hasCertificate: d.certificateOfAuthen !== null,
     prodState: d.prodState,
+    usePeriod: d.usePeriod,
     stockQuantity: d.stockQuantity,
     salesUnitPrice: d.salesUnitPrice,
     deliveryDate: d.deliveryDate,

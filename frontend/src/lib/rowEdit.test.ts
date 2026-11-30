@@ -40,6 +40,13 @@ const detail: ListingDetail = {
   warrantyUntil: null,
 };
 
+describe("applyDetailToItem 사용기간", () => {
+  it("상태와 함께 사용기간도 새 값으로", () => {
+    const item = { userId: detail.userId, regDate: detail.regDate, prodState: "중고", usePeriod: 12 } as ListingSearchItem;
+    expect(applyDetailToItem(item, { ...detail, prodState: "중고", usePeriod: 24 }).usePeriod).toBe(24);
+  });
+});
+
 describe("applyDetailToItem", () => {
   const item: ListingSearchItem = {
     userId: detail.userId,

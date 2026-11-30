@@ -49,7 +49,6 @@ const optionalUsefulLife = z
   .refine((s) => s === "" || (isInt(s) && USEFUL_LIFE_MONTHS.includes(Number(s))), v.prodUsefulLife)
   .transform((s) => (s === "" ? undefined : Number(s)));
 
-// 제공가능일은 정의서 NOT NULL — 등록·수정 모두 필수 (2026-10-27). 서버도 같은 400
 /**
  * 제조년월(YYYY-MM, 선택)·사용기간(개월, 중고만 필수)의 칸 사이 규칙. 서버 UsageRules 와 같다. today = 한국 날짜 YYYY-MM-DD.
  * 중고가 아니면 사용기간 칸은 숨겨져 있고 보내지 않으므로 남은 값은 검사하지 않는다
@@ -67,6 +66,7 @@ export function refineUsage(d: { prodState: unknown; mfgYm: unknown; usePeriod: 
   }
 }
 
+// 제공가능일은 정의서 NOT NULL — 등록·수정 모두 필수 (2026-10-27). 서버도 같은 400
 export const requiredDate = z.string().min(1, v.required).refine((s) => s === "" || isValidDate(s), v.date);
 
 /** today = 한국 날짜 YYYY-MM-DD (lib/listingForm todayInSeoul). 납기일 범위의 기준 */
