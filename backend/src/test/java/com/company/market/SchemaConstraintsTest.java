@@ -55,13 +55,8 @@ class SchemaConstraintsTest {
 	}
 
 	@Test
-	@DisplayName("기업 계정은 회사 식별 필드가 필요하고 사업자번호는 중복될 수 없다")
-	void businessAccountNeedsCompanyFieldsAndUniqueNumber() {
-		assertThatThrownBy(() -> jdbc.update("""
-				insert into trd_user_info (uid, user_id, password, user_class, user_name, dt_reg, dt_update)
-				values ('UTBIZ000001', 'biz001', 'hashed', 'business', '담당자', '20260928120000', '20260928120000')
-				""")).isInstanceOf(DataIntegrityViolationException.class);
-
+	@DisplayName("기업 사업자번호는 중복될 수 없다 (회사 필드 필수 제약은 2026-11-30 에 삭제)")
+	void businessNumberIsUnique() {
 		insertUser("biz002", "biz1@example.com", "business", "1234567890");
 		assertThatThrownBy(() -> insertUser("biz003", "biz2@example.com", "business", "1234567890"))
 			.isInstanceOf(DataIntegrityViolationException.class);
