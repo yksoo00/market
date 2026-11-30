@@ -61,7 +61,7 @@ class DefinitionKeysMigrationTest {
 		// 제공가능일 없는 매물 (옛 규칙에선 선택). 끝까지 적용하므로 V202611201000 이 채워진 값도 숫자 8자리로 바꾼다
 		jdbc.update("""
 				insert into migtest.trd_prod_reg (user_id, reg_date, prod_id, trade_type, prod_state, sales_unit_price, sales_quantity)
-				values (?, '20261015100000', 'MIGTEST001', '판매', '신품', 1000, 10)
+				values (?, '20261015100000', 'MIGTEST001', '판매', '미개봉', 1000, 10)
 				""", seller);
 		// 납품희망일 없는 견적 행 (옛 규칙에선 견적은 납품희망일을 받지 않음)
 		jdbc.update("""

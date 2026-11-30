@@ -180,7 +180,7 @@ class SchemaConstraintsTest {
 		jdbc.update("""
 				insert into trd_prod_reg (user_id, reg_date, prod_id, trade_type, prod_state, sales_unit_price,
 					sales_quantity, prov_date)
-				values (?, ?, ?, '판매', '신품', 1000, 10, '2026-10-20')
+				values (?, ?, ?, '판매', '미개봉', 1000, 10, '2026-10-20')
 				""", seller, regDate, prodId);
 	}
 

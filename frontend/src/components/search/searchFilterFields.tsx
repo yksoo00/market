@@ -85,6 +85,8 @@ export function searchFilterFields(defaultStatus: string, tree: Tree): FilterFie
       items: [
         { kind: "date", key: "deliveryBy", label: t.delivery, suffix: t.deliverySuffix },
         { kind: "select", key: "state", label: t.state, options: [{ value: "", label: t.stateAny }, ...STATE_FILTERS.map((s) => ({ value: s, label: t.states[s] }))] },
+        { kind: "month", key: "madeFrom", label: t.madeFrom, suffix: t.madeFromSuffix },
+        { kind: "number", key: "maxUse", label: t.maxUse, suffix: t.maxUseSuffix },
         { kind: "text", key: "brand", label: t.brand, placeholder: t.brandPlaceholder },
         {
           kind: "select",

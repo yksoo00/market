@@ -21,7 +21,9 @@ const detail = (over: Partial<ListingDetail> = {}): ListingDetail => ({
   warrantyMethod: null,
   alterProdName: null,
   tradeType: "등록",
-  prodState: "신품",
+  prodState: "미개봉",
+  mfgYm: null,
+  usePeriod: null,
   salesUnitPrice: 10000,
   salesQuantity: 5,
   minOrderQuantity: 1,
@@ -75,7 +77,7 @@ describe("compareRows", () => {
     const rows = compareRows([detail(), detail({ regDate: REG(2), prodState: "90% 이상" })]);
     expect(row(rows, "brand").differs).toBe(false);
     expect(row(rows, "state").differs).toBe(true);
-    expect(row(rows, "state").values).toEqual(["신품", "90% 이상"]);
+    expect(row(rows, "state").values).toEqual(["미개봉", "90% 이상"]);
   });
 
   it("최저가는 동점 모두, 거래완료는 후보에서 뺀다", () => {

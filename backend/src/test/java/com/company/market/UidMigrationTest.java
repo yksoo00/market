@@ -56,12 +56,12 @@ class UidMigrationTest {
 				""");
 		jdbc.update("""
 				insert into uidtest.trd_prod_reg (user_id, reg_date, prod_id, trade_type, prod_state, sales_unit_price, sales_quantity, prov_date)
-				select uid, '20261015100000', 'UIDMIG01', '등록', '신품', 1000, 10, '20261020' from uidtest.trd_user_info where user_id = 'uidb'
+				select uid, '20261015100000', 'UIDMIG01', '등록', '미개봉', 1000, 10, '20261020' from uidtest.trd_user_info where user_id = 'uidb'
 				""");
 		// 사용자 행이 없는 옛 uuid(고아 값)
 		jdbc.update("""
 				insert into uidtest.trd_prod_reg (user_id, reg_date, prod_id, trade_type, prod_state, sales_unit_price, sales_quantity, prov_date)
-				values (?, '20261015100001', 'UIDMIG01', '등록', '신품', 1000, 10, '20261020')
+				values (?, '20261015100001', 'UIDMIG01', '등록', '미개봉', 1000, 10, '20261020')
 				""", orphan);
 		flyway(null).migrate();
 	}

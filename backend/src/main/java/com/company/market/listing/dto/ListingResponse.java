@@ -16,6 +16,8 @@ public record ListingResponse(
 		String alterProdName,
 		String tradeType,
 		String prodState,
+		String mfgYm,
+		Integer usePeriod,
 		Integer salesUnitPrice,
 		Integer salesQuantity,
 		Integer minOrderQuantity,

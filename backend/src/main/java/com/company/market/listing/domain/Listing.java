@@ -99,6 +99,11 @@ public class Listing implements Persistable<ListingId> {
 
 	private String spareCol;
 
+	@Column(name = "prod_mufc_ym")
+	private String mfgYm;
+
+	private Integer usePeriod;
+
 	protected Listing() {
 	}
 
@@ -108,7 +113,7 @@ public class Listing implements Persistable<ListingId> {
 			String deliveryDate, Integer stockQuantity, String prodDescription, String prodDataSheet,
 			String prodPhoto1, String prodPhoto2, String prodPhoto3, String prodImage4, Integer warrantyPeriod,
 			String warrantyCoverage, String replaceProd, String testReport, String certificateOfAuthen,
-			String spareCol) {
+			String spareCol, String mfgYm, Integer usePeriod) {
 		this.userId = userId;
 		this.regDate = regDate;
 		this.prodId = prodId;
@@ -132,6 +137,8 @@ public class Listing implements Persistable<ListingId> {
 		this.testReport = testReport;
 		this.certificateOfAuthen = certificateOfAuthen;
 		this.spareCol = spareCol;
+		this.mfgYm = mfgYm;
+		this.usePeriod = usePeriod;
 	}
 
 	/**
@@ -149,6 +156,16 @@ public class Listing implements Persistable<ListingId> {
 		}
 		if (req.prodState() != null) {
 			this.prodState = req.prodState();
+		}
+		if (req.mfgYm() != null) {
+			this.mfgYm = emptyToNull(req.mfgYm().strip());
+		}
+		if (req.usePeriod() != null) {
+			this.usePeriod = req.usePeriod();
+		}
+		// 중고가 아닌 상태에는 사용기간이 남지 않는다 (서비스가 중고 아닌 상태 + usePeriod 요청은 먼저 거절한다)
+		if (req.prodState() != null && !"중고".equals(req.prodState())) {
+			this.usePeriod = null;
 		}
 		if (req.salesUnitPrice() != null) {
 			this.salesUnitPrice = req.salesUnitPrice();

@@ -13,19 +13,11 @@ export const MAX_PHOTOS = 4;
 export const MAX_REPLACE_PROD = 100;
 export const MAX_DESCRIPTION = 200;
 
-/**
- * 상품상태 드롭다운 값 = 저장 값. 백엔드 ListingCreateRequest.PROD_STATE_PATTERN 과 같은 목록 (2026-10-06).
- * 위쪽은 10% 단위로 촘촘하게(100%와 80%대를 한 구간으로 묶으면 차이가 너무 커서), 50% 미만은 하나로
- */
-export const PROD_STATES = [
-  "신품",
-  "신품대비 90~99%",
-  "신품대비 80~89%",
-  "신품대비 70~79%",
-  "신품대비 60~69%",
-  "신품대비 50~59%",
-  "신품대비 50% 미만",
-] as const;
+/** 상품상태 드롭다운 값 = 저장 값. 백엔드 ListingCreateRequest.PROD_STATE_PATTERN 과 같은 목록, 좋은 순서 (2026-11-30) */
+export const PROD_STATES = ["미개봉", "단순 개봉", "중고"] as const;
+/** 사용기간을 받는 유일한 상태 */
+export const USED_STATE = "중고";
+export const MAX_USE_PERIOD = 600;
 
 const requiredText = (max: number, message: string) => z.string().trim().min(1, v.required).max(max, message);
 const optionalText = (max: number, message: string) =>
@@ -58,6 +50,23 @@ const optionalUsefulLife = z
   .transform((s) => (s === "" ? undefined : Number(s)));
 
 // 제공가능일은 정의서 NOT NULL — 등록·수정 모두 필수 (2026-10-27). 서버도 같은 400
+/**
+ * 제조년월(YYYY-MM, 선택)·사용기간(개월, 중고만 필수)의 칸 사이 규칙. 서버 UsageRules 와 같다. today = 한국 날짜 YYYY-MM-DD.
+ * 중고가 아니면 사용기간 칸은 숨겨져 있고 보내지 않으므로 남은 값은 검사하지 않는다
+ */
+export function refineUsage(d: { prodState: unknown; mfgYm: unknown; usePeriod: unknown }, ctx: z.RefinementCtx, today: string) {
+  const { mfgYm, usePeriod } = d;
+  if (typeof mfgYm === "string" && mfgYm !== "") {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mfgYm) || mfgYm < "1980-01" || mfgYm > today.slice(0, 7)) {
+      ctx.addIssue({ code: "custom", path: ["mfgYm"], message: v.mfgYm });
+    }
+  }
+  if (d.prodState === USED_STATE && typeof usePeriod === "string") {
+    if (usePeriod === "") ctx.addIssue({ code: "custom", path: ["usePeriod"], message: v.usePeriodRequired });
+    else if (!isInt(usePeriod) || Number(usePeriod) > MAX_USE_PERIOD) ctx.addIssue({ code: "custom", path: ["usePeriod"], message: v.usePeriodRange });
+  }
+}
+
 export const requiredDate = z.string().min(1, v.required).refine((s) => s === "" || isValidDate(s), v.date);
 
 /** today = 한국 날짜 YYYY-MM-DD (lib/listingForm todayInSeoul). 납기일 범위의 기준 */
@@ -81,6 +90,8 @@ export function listingFormSchema(today: string) {
       warrantyMethod: optionalText(20, v.warrantyMethod),
       alterProdName: optionalText(40, v.alterProdName),
       prodState: z.string().refine((s) => (PROD_STATES as readonly string[]).includes(s), v.prodState),
+      mfgYm: z.string(),
+      usePeriod: z.string(),
       salesUnitPrice: requiredInt(0, MAX_PRICE, v.salesUnitPrice),
       salesQuantity: requiredInt(1, MAX_QUANTITY, v.salesQuantity),
       minOrderQuantity: optionalInt(1, MAX_QUANTITY, v.minOrderQuantity),
@@ -93,6 +104,7 @@ export function listingFormSchema(today: string) {
     })
     // zod 4는 칸 검사가 실패해도 이 단계를 돈다 → 값이 이미 변환된 타입일 때만 비교한다
     .superRefine((d, ctx) => {
+      refineUsage(d, ctx, today);
       if (Array.isArray(d.photos) && d.photos.length === 0 && d.masterPhoto === "") {
         ctx.addIssue({ code: "custom", path: ["photos"], message: v.photosRequired });
       }
@@ -124,6 +136,8 @@ export const emptyListingForm: ListingFormInput = {
   warrantyMethod: "",
   alterProdName: "",
   prodState: "",
+  mfgYm: "",
+  usePeriod: "",
   salesUnitPrice: "",
   salesQuantity: "",
   minOrderQuantity: "",

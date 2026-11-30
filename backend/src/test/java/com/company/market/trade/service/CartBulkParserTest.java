@@ -173,13 +173,13 @@ class CartBulkParserTest {
 	@Test
 	@DisplayName("조건 칸을 읽는다 — 숫자 셀 6 은 \"6\", 단가 1000.0 은 \"1000\"")
 	void readsConditionColumns() throws IOException {
-		Object[] row = { "스위치", "Cisco", 3, "2026-12-01", "신품대비 80~89%", 1500000.0, 6, "Y", null, "Y", null, "Y", "메모" };
+		Object[] row = { "스위치", "Cisco", 3, "2026-12-01", "단순 개봉", 1500000.0, 6, "Y", null, "Y", null, "Y", "메모" };
 
 		CartBulkRowDto r = parse(workbook(CartBulkParser.TEMPLATE_LABELS, List.<Object[]>of(row))).get(0);
 
 		assertThat(r.prodName()).isEqualTo("스위치");
 		assertThat(r.remarks()).isEqualTo("메모");
-		assertThat(r.minState()).isEqualTo("신품대비 80~89%");
+		assertThat(r.minState()).isEqualTo("단순 개봉");
 		assertThat(r.maxPrice()).isEqualTo("1500000");
 		assertThat(r.minWarrantyMonths()).isEqualTo("6");
 		assertThat(r.needDataSheet()).isEqualTo("Y");
@@ -213,7 +213,7 @@ class CartBulkParserTest {
 	@Test
 	@DisplayName("조건 칸만 채워진 줄도 데이터 줄로 센다 (그래야 필수 칸 오류가 보인다)")
 	void conditionOnlyRowCounts() throws IOException {
-		Object[] row = { null, null, null, null, "신품", null, null, null, null, null, null, null, null };
+		Object[] row = { null, null, null, null, "미개봉", null, null, null, null, null, null, null, null };
 
 		assertThat(parse(workbook(CartBulkParser.TEMPLATE_LABELS, List.<Object[]>of(row)))).hasSize(1);
 	}

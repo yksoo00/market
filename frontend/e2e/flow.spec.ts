@@ -100,7 +100,7 @@ test("가입 → 로그인 → 매물 등록 → 상세 → 마이페이지 → 
     await page.getByRole("button", { name: "인텔 CPU" }).click();
     await page.locator('input[name="prodBrand"]').fill("Dell");
     await page.locator('input[name="prodName"]').fill(prodName);
-    await page.locator("#prodState").selectOption("신품");
+    await page.locator("#prodState").selectOption("미개봉");
     await page.locator('input[name="salesUnitPrice"]').fill("1500000");
     // 대표 사진은 필수. 서버는 확장자와 매직 바이트(JPEG 머리)만 본다
     await page.locator('input[type="file"][accept*=".jpg"]').setInputFiles({
@@ -162,7 +162,7 @@ test("가입 → 로그인 → 매물 등록 → 상세 → 마이페이지 → 
     await page.goto(`${detailHref}/edit`);
     const save = page.getByRole("button", { name: listing.edit.save, exact: true });
     await expect(save).toBeDisabled();
-    await page.locator("#prodState").selectOption("신품대비 80~89%");
+    await page.locator("#prodState").selectOption("단순 개봉");
     await page.getByLabel(listing.form.description, { exact: false }).fill("E2E 설명");
     await expect(save).toBeEnabled();
     await save.click();
@@ -170,7 +170,7 @@ test("가입 → 로그인 → 매물 등록 → 상세 → 마이페이지 → 
 
     // 판매 탭 표에 바뀐 값이 보인다
     await page.goto("/my/activity?tab=sales");
-    await expect(rowOf(page, prodName).getByText("신품대비 80~89%")).toBeVisible();
+    await expect(rowOf(page, prodName).getByText("단순 개봉", { exact: true })).toBeVisible();
   });
 
   await test.step("내 글만 보인다 — 헤더 줄 + 방금 등록한 글 한 줄 (다른 사용자 글은 없다)", async () => {
@@ -194,11 +194,11 @@ test("가입 → 로그인 → 매물 등록 → 상세 → 마이페이지 → 
     await expect(page).toHaveURL(/[?&]sort=priceAsc/);
     await expect(page).toHaveURL(/[?&]category=P01(&|$)/);
     await expect(rowOf(page, prodName)).toBeVisible();
-    // 등록 상태는 "신품대비 80~89%"로 고쳤다 → "신품"만이면 없음
+    // 등록 상태는 "단순 개봉"으로 고쳤다 → "미개봉"만이면 없음
     await toolbar.getByRole("button", { name: search.filter.detail, exact: true }).click();
-    await page.getByLabel(search.filter.state).selectOption("new");
+    await page.getByLabel(search.filter.state).selectOption("sealed");
     await page.getByRole("dialog").getByRole("button", { name: search.filter.apply, exact: true }).click();
-    await expect(page).toHaveURL(/[?&]state=new/);
+    await expect(page).toHaveURL(/[?&]state=sealed/);
     await expect(page.getByRole("table")).toHaveCount(0);
   });
 
@@ -248,7 +248,7 @@ test("가입 → 로그인 → 매물 등록 → 상세 → 마이페이지 → 
     await expect(page.locator("#productPicker")).toHaveValue(new RegExp(prodName));
     await expect(page.locator('input[name="prodName"]')).toHaveValue(prodName);
     await expect(page.locator('input[name="prodName"]')).toHaveAttribute("readonly", "");
-    await page.locator("#prodState").selectOption("신품");
+    await page.locator("#prodState").selectOption("미개봉");
     await page.locator('input[name="salesUnitPrice"]').fill("900000");
     await page.locator('input[name="salesQuantity"]').fill("1");
     // 제공가능일 필수 (2026-10-27)

@@ -116,7 +116,7 @@ class ListingBulkApiTest {
 	}
 
 	private static String[] line(String name, String quantity) {
-		return new String[] { name, "Cisco", null, null, "P01-Q01-R001", null, "신품", "1000", quantity, null, null, "2099-12-31", "메모" };
+		return new String[] { name, "Cisco", null, null, "P01-Q01-R001", null, "미개봉", "1000", quantity, null, null, "2099-12-31", "메모" };
 	}
 
 	private MockMultipartFile file(String name, byte[] bytes) {
@@ -129,7 +129,7 @@ class ListingBulkApiTest {
 
 	private static String rowJson(int rowNo, String name, String quantity) {
 		return "{\"rowNo\":" + rowNo + ",\"prodName\":\"" + name + "\",\"prodBrand\":\"Cisco\",\"categoryCode\":\"P01-Q01-R001\","
-				+ "\"prodState\":\"신품\",\"salesUnitPrice\":\"1000\",\"salesQuantity\":\"" + quantity + "\",\"deliveryDate\":\"2099-12-31\"}";
+				+ "\"prodState\":\"미개봉\",\"salesUnitPrice\":\"1000\",\"salesQuantity\":\"" + quantity + "\",\"deliveryDate\":\"2099-12-31\"}";
 	}
 
 	@Test

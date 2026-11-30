@@ -9,6 +9,7 @@ import { FormError, SubmitButton } from "@/components/auth/FormStatus";
 import { DescriptionField, NumberField, Section, Wide } from "@/components/listing/ListingFormFields";
 import { PhotoUploader } from "@/components/listing/PhotoUploader";
 import { ProdStateField } from "@/components/listing/ProdStateField";
+import { UsageFields } from "@/components/listing/UsageFields";
 import { SingleFileUploader } from "@/components/listing/SingleFileUploader";
 import { listingsApi } from "@/lib/api/listings";
 import { applyServerError } from "@/lib/form";
@@ -25,7 +26,7 @@ const e = listing.edit;
 
 // 서버 fields 를 붙일 수 있는 칸. 서버 필드명 = 요청 필드명 = 폼 칸 이름
 const fields = [
-  "prodName", "prodBrand", "prodNo", "prodState", "salesUnitPrice", "salesQuantity", "stockQuantity", "minOrderQuantity", "orderUnit", "deliveryDate",
+  "prodName", "prodBrand", "prodNo", "prodState", "mfgYm", "usePeriod", "salesUnitPrice", "salesQuantity", "stockQuantity", "minOrderQuantity", "orderUnit", "deliveryDate",
   "description", "photos", "listingDataSheet",
 ] as const;
 
@@ -102,6 +103,7 @@ export function ListingEditForm({ detail }: { detail: ListingDetail }) {
 
         <Section title={e.sectionSale}>
           <ProdStateField />
+          <UsageFields today={today} />
           <FormField<ListingEditValues>
             inline
             name="salesUnitPrice"

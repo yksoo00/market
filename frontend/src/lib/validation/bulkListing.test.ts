@@ -11,7 +11,9 @@ const ok: BulkFields = {
   prodClassNo: "",
   prodNo: "",
   categoryCode: "",
-  prodState: "신품",
+  prodState: "미개봉",
+  mfgYm: "",
+  usePeriod: "",
   salesUnitPrice: "500000",
   salesQuantity: "3",
   minOrderQuantity: "",
@@ -44,7 +46,7 @@ describe("validateBulkRow", () => {
   it("상품상태는 목록 값만", () => {
     expect(check({ prodState: "" }).prodState).toBe(v.prodState);
     expect(check({ prodState: "새것" }).prodState).toBe(v.prodState);
-    expect(check({ prodState: "신품대비 50% 미만" }).prodState).toBeUndefined();
+    expect(check({ prodState: "중고" }).prodState).toBeUndefined();
   });
 
   it("단가: 비움·글자·음수·10억 초과는 오류, 0·쉼표 숫자는 통과", () => {

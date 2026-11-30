@@ -1,5 +1,5 @@
 import type { ListingCreateRequest } from "@/types/listing";
-import type { ListingFormOutput } from "@/lib/validation/listing";
+import { USED_STATE, type ListingFormOutput } from "@/lib/validation/listing";
 
 // 거래종류는 "등록" 고정 (사용자 결정, decisions.md 2026-10-02 거래종류 "등록" 고정)
 const TRADE_TYPE = "등록";
@@ -25,6 +25,8 @@ export function toCreateRequest(v: ListingFormOutput): ListingCreateRequest {
     salesQuantity: v.salesQuantity,
   };
   const optional: Partial<ListingCreateRequest> = {
+    mfgYm: v.mfgYm ? v.mfgYm.replace("-", "") : undefined,
+    usePeriod: v.prodState === USED_STATE ? Number(v.usePeriod) : undefined,
     prodNo: picked ? undefined : v.prodNo,
     prodSpecInfo: picked ? undefined : v.prodSpecInfo,
     prodClassNo: picked ? undefined : v.prodClassNo,

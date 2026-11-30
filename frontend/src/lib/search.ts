@@ -6,14 +6,16 @@ import type { ListingSearchItem, TradeStatus } from "@/types/listing";
 
 export type SearchField = "all" | "name" | "brand";
 export type StatusFilter = TradeStatus | "all";
-/** 상품상태 "이 구간 이상": new = 신품, 90 = 신품대비 90~99% 이상 … */
-export type StateFilter = "new" | "90" | "80" | "70" | "60" | "50";
+/** 상품상태 "이 상태 이상": sealed = 미개봉만, opened = 단순 개봉 이상 */
+export type StateFilter = "sealed" | "opened";
 /** 불량지원: replace = 대체, refund = 환불 (URL 에 한글을 싣지 않게 영문 키) */
 export type CoverageFilter = "replace" | "refund";
 /** 가진 자료. 고른 것을 전부 가진 매물만 */
 export type HasItem = "datasheet" | "photo" | "testReport" | "certificate" | "replaceProd";
 
-export const STATE_FILTERS: readonly StateFilter[] = ["new", "90", "80", "70", "60", "50"];
+export const STATE_FILTERS: readonly StateFilter[] = ["sealed", "opened"];
+/** 사용기간 "N개월 이하" 상한 (서버 maxUse) */
+export const MAX_USE_FILTER = 600;
 export const COVERAGE_FILTERS: readonly CoverageFilter[] = ["replace", "refund"];
 export const HAS_ITEMS: readonly HasItem[] = ["datasheet", "photo", "testReport", "certificate", "replaceProd"];
 /** 보증기간 "N개월 이상" 선택지. URL·API 는 일수(× 30) — 등록 값(listingExtra WARRANTY_MONTHS)과 같은 단위 */
@@ -39,6 +41,10 @@ export interface SearchQuery {
   // 상세 필터 (2026-10-19)
   state?: StateFilter;
   brand?: string;
+  /** 제조년월 이 연월 이후 (yyyyMM) */
+  madeFrom?: string;
+  /** 사용기간 이 개월 이하 */
+  maxUse?: number;
   /** 보증기한 일수 이상 (WARRANTY_FILTER_MONTHS × 30) */
   minWarranty?: number;
   coverage?: CoverageFilter;
@@ -173,6 +179,10 @@ export function parseSearchParams(raw: RawSearchParams, scope: SearchScope = "se
   if (isValidDate(deliveryBy)) query.deliveryBy = deliveryBy;
   const state = first(raw.state) as StateFilter;
   if (STATE_FILTERS.includes(state)) query.state = state;
+  const madeFrom = first(raw.madeFrom);
+  if (/^\d{4}(0[1-9]|1[0-2])$/.test(madeFrom)) query.madeFrom = madeFrom;
+  const maxUse = intInRange(first(raw.maxUse), MAX_USE_FILTER);
+  if (maxUse !== undefined) query.maxUse = maxUse;
   const brand = first(raw.brand).trim().slice(0, MAX_BRAND).trim();
   if (brand) query.brand = brand;
   const minWarranty = intInRange(first(raw.minWarranty), Infinity);
@@ -212,6 +222,8 @@ function setFilterParams(p: URLSearchParams, query: SearchQuery) {
   if (query.deliveryBy !== undefined) p.set("deliveryBy", query.deliveryBy);
   if (query.state !== undefined) p.set("state", query.state);
   if (query.brand !== undefined) p.set("brand", query.brand);
+  if (query.madeFrom !== undefined) p.set("madeFrom", query.madeFrom);
+  if (query.maxUse !== undefined) p.set("maxUse", String(query.maxUse));
   if (query.minWarranty !== undefined) p.set("minWarranty", String(query.minWarranty));
   if (query.coverage !== undefined) p.set("coverage", query.coverage);
   if (query.has.length > 0) p.set("has", query.has.join(","));
@@ -239,6 +251,8 @@ export function detailFilterCount(query: SearchQuery): number {
     query.deliveryBy !== undefined,
     query.state !== undefined,
     query.brand !== undefined,
+    query.madeFrom !== undefined,
+    query.maxUse !== undefined,
     query.minWarranty !== undefined,
     query.coverage !== undefined,
     query.has.length > 0,

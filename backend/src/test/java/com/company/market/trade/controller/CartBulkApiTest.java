@@ -96,7 +96,7 @@ class CartBulkApiTest {
 		authCookie = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(buyerId));
 		product = products.findOrCreate(new ProductDraft(CategoryFragments.parse("P01-Q01-R001"), "구매API 상품", null, "Acme", null, null, null,
 				null, null, null, null));
-		listings.saveAndFlush(Listing.builder().userId(sellerId).regDate("20261105100000").prodId(product.getProdId()).tradeType("등록").prodState("신품")
+		listings.saveAndFlush(Listing.builder().userId(sellerId).regDate("20261105100000").prodId(product.getProdId()).tradeType("등록").prodState("미개봉")
 			.salesUnitPrice(1000).salesQuantity(10).minOrderQuantity(1).orderUnit(1).deliveryDate("2099-12-31").stockQuantity(10).build());
 	}
 
@@ -190,7 +190,7 @@ class CartBulkApiTest {
 	@DisplayName("check·commit 이 조건 칸을 받는다: 조건과 안 맞으면 CHOOSE + 다른 점(직접 고르면 담김)")
 	void conditionsAndSort() throws Exception {
 		String strict = "{\"rowNo\":2,\"prodName\":\"구매API 상품\",\"prodBrand\":\"Acme\",\"orderQuantity\":\"3\",\"reqDeliDate\":\"2099-12-31\","
-				+ "\"maxPrice\":\"500\",\"minState\":\"신품\",\"needDataSheet\":\"Y\"}";
+				+ "\"maxPrice\":\"500\",\"minState\":\"미개봉\",\"needDataSheet\":\"Y\"}";
 
 		mvc.perform(post("/api/v1/cart/bulk/check").cookie(authCookie).contentType(MediaType.APPLICATION_JSON)
 				.content(rowsJson(strict)))
@@ -198,7 +198,7 @@ class CartBulkApiTest {
 			.andExpect(jsonPath("$.data.results[0].status").value("CHOOSE"))
 			.andExpect(jsonPath("$.data.results[0].options[0].reason").doesNotExist())
 			.andExpect(jsonPath("$.data.results[0].options[0].mismatches[0]").value(containsString("상한")))
-			.andExpect(jsonPath("$.data.results[0].options[0].traits.prodState").value("신품"));
+			.andExpect(jsonPath("$.data.results[0].options[0].traits.prodState").value("미개봉"));
 
 		mvc.perform(post("/api/v1/cart/bulk/commit").cookie(authCookie).contentType(MediaType.APPLICATION_JSON)
 				.content(rowsJson(strict)))

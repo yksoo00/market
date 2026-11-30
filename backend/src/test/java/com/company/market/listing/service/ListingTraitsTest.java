@@ -67,14 +67,14 @@ class ListingTraitsTest {
 	@Test
 	@DisplayName("상태·보증일·증빙 유무가 매물별로 정확히 나온다 (사진은 네 칸 중 하나라도, 빈 글은 없음)")
 	void traits() {
-		ListingId full = save("20261105100000", Listing.builder().prodState("신품").warrantyPeriod(180).prodDataSheet("private/ds.pdf")
+		ListingId full = save("20261105100000", Listing.builder().prodState("미개봉").warrantyPeriod(180).prodDataSheet("private/ds.pdf")
 			.prodImage4("public/p4.png").warrantyCoverage("대체").testReport("private/tr.pdf").certificateOfAuthen("private/c.pdf"));
-		ListingId bare = save("20261105100001", Listing.builder().prodState("신품대비 70~79%").prodDataSheet("  ").prodPhoto1(""));
+		ListingId bare = save("20261105100001", Listing.builder().prodState("중고").prodDataSheet("  ").prodPhoto1(""));
 
 		Map<ListingId, ListingTraits> traits = listingService.traitsOfProduct(master.getProdId());
 
-		assertThat(traits.get(full)).isEqualTo(new ListingTraits("신품", 180, true, true, "대체", true, true));
-		assertThat(traits.get(bare)).isEqualTo(new ListingTraits("신품대비 70~79%", null, false, false, null, false, false));
+		assertThat(traits.get(full)).isEqualTo(new ListingTraits("미개봉", 180, true, true, "대체", true, true));
+		assertThat(traits.get(bare)).isEqualTo(new ListingTraits("중고", null, false, false, null, false, false));
 	}
 
 	@Test

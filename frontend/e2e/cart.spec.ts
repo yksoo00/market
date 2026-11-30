@@ -56,7 +56,7 @@ async function register(page: Page, prodName: string) {
   await page.getByRole("button", { name: "인텔 CPU" }).click();
   await page.locator('input[name="prodBrand"]').fill("Dell");
   await page.locator('input[name="prodName"]').fill(prodName);
-  await page.locator("#prodState").selectOption("신품");
+  await page.locator("#prodState").selectOption("미개봉");
   await page.locator('input[name="salesUnitPrice"]').fill("10000");
   await page.locator('input[type="file"][accept*=".jpg"]').setInputFiles({
     name: "main.jpg",

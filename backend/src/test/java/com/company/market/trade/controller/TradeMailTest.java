@@ -121,7 +121,7 @@ class TradeMailTest {
 		productRepository.saveAndFlush(Product.builder().prodId("MAILAPI01").majorCategory("P01").middleCategory("Q01").minorCategory("R001")
 			.prodName("서버 R740").prodBrand("Dell").regDate(REG).build());
 		listingRepository.saveAndFlush(Listing.builder().userId(sellerId).regDate(REG).prodId("MAILAPI01")
-			.tradeType("등록").prodState("신품").salesUnitPrice(1000).salesQuantity(10).stockQuantity(10)
+			.tradeType("등록").prodState("미개봉").salesUnitPrice(1000).salesQuantity(10).stockQuantity(10)
 			.minOrderQuantity(1).orderUnit(1).deliveryDate("2099-12-31").build());
 	}
 

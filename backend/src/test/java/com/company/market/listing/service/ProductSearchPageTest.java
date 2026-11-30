@@ -193,7 +193,7 @@ class ProductSearchPageTest {
 	}
 
 	private void listing(String regDate, Product p, int stock, boolean completed) {
-		listings.saveAndFlush(Listing.builder().userId(seller).regDate(regDate).prodId(p.getProdId()).tradeType("등록").prodState("신품")
+		listings.saveAndFlush(Listing.builder().userId(seller).regDate(regDate).prodId(p.getProdId()).tradeType("등록").prodState("미개봉")
 			.salesUnitPrice(1000).salesQuantity(Math.max(stock, 1)).minOrderQuantity(1).orderUnit(1).deliveryDate("2099-12-31").stockQuantity(stock).build());
 		if (completed) {
 			jdbc.update("update trd_prod_reg set dt_expire = '20261101000000' where user_id = ? and reg_date = ?", seller, regDate);

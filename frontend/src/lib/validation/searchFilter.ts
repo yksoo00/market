@@ -8,6 +8,7 @@ import {
   MAX_MIN_ORDER,
   MAX_PRICE,
   MAX_STOCK,
+  MAX_USE_FILTER,
   STATE_FILTERS,
   WARRANTY_FILTER_MONTHS,
   type CoverageFilter,
@@ -49,6 +50,12 @@ export const searchFilterSchema = z
       .transform((s) => (s === "" ? undefined : s)),
     // 상세 필터 (2026-10-19)
     state: optionalChoice<StateFilter>(STATE_FILTERS),
+    // 입력 칸은 YYYY-MM, 주소·API 는 yyyyMM
+    madeFrom: z
+      .string()
+      .refine((s) => s === "" || /^\d{4}-(0[1-9]|1[0-2])$/.test(s), t.validation.month)
+      .transform((s) => (s === "" ? undefined : s.replace("-", ""))),
+    maxUse: optionalInt(MAX_USE_FILTER, t.validation.maxUse),
     brand: z
       .string()
       .refine((s) => s.trim().length <= MAX_BRAND, t.validation.brand)
@@ -81,6 +88,8 @@ export function filterDefaults(query: SearchQuery): SearchFilterInput {
     deliveryBy: query.deliveryBy ?? "",
     state: query.state ?? "",
     brand: query.brand ?? "",
+    madeFrom: query.madeFrom ? `${query.madeFrom.slice(0, 4)}-${query.madeFrom.slice(4)}` : "",
+    maxUse: str(query.maxUse),
     minWarranty: str(query.minWarranty),
     coverage: query.coverage ?? "",
     has: [...query.has],

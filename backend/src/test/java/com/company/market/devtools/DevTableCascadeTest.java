@@ -81,7 +81,7 @@ class DevTableCascadeTest {
 		buyer = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(buyerId));
 		productRepository.saveAndFlush(Product.builder().prodId(PROD).majorCategory("P01").middleCategory("Q01").minorCategory("R001")
 			.prodName("연쇄삭제 상품").prodBrand("Dell").regDate(REG).build());
-		listingRepository.saveAndFlush(Listing.builder().userId(sellerId).regDate(REG).prodId(PROD).tradeType("등록").prodState("신품")
+		listingRepository.saveAndFlush(Listing.builder().userId(sellerId).regDate(REG).prodId(PROD).tradeType("등록").prodState("미개봉")
 			.salesUnitPrice(1000).salesQuantity(10).stockQuantity(10).minOrderQuantity(1).orderUnit(1).deliveryDate("2099-12-31").build());
 		// 구매 → 확정(거래이력 1줄) → 같은 매물을 비교에 담기(비교용 거래 1건 + 장바구니 정보 1줄)
 		mvc.perform(post("/api/v1/trades").cookie(buyer).contentType(MediaType.APPLICATION_JSON)

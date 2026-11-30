@@ -84,7 +84,7 @@ class CartBulkCommitTest {
 	}
 
 	private String listing(String regDate, Product product, int price, int stock) {
-		listings.saveAndFlush(Listing.builder().userId(seller).regDate(regDate).prodId(product.getProdId()).tradeType("등록").prodState("신품")
+		listings.saveAndFlush(Listing.builder().userId(seller).regDate(regDate).prodId(product.getProdId()).tradeType("등록").prodState("미개봉")
 			.salesUnitPrice(price).salesQuantity(stock).minOrderQuantity(1).orderUnit(1).deliveryDate("20991231").stockQuantity(stock).build());
 		return regDate;
 	}

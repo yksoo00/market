@@ -19,10 +19,12 @@ const FIELD_KEYS = [
   "orderUnit",
   "deliveryDate",
   "description",
+  "mfgYm",
+  "usePeriod",
 ] as const;
 
 /** 보관 형식이 바뀌면 올린다 — 다른 버전의 보관본은 읽지 않고 버린다 */
-const VERSION = 1;
+const VERSION = 2;
 
 export const BULK_STORAGE_KEY = "market.bulkListing.v1";
 

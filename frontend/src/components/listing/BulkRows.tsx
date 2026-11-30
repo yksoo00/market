@@ -22,7 +22,7 @@ const inputClass =
 const MAIN_GRID = "@5xl:grid-cols-[1.5rem_2.5rem_5.5rem_minmax(8rem,1.5fr)_minmax(6rem,1fr)_9.5rem_6rem_4.5rem_8.5rem]";
 
 const MAIN_FIELDS: BulkInputField[] = ["prodName", "prodBrand", "prodState", "salesUnitPrice", "salesQuantity", "deliveryDate"];
-const SUB_FIELDS: BulkInputField[] = ["prodClassNo", "prodNo", "categoryCode", "minOrderQuantity", "orderUnit", "description"];
+const SUB_FIELDS: BulkInputField[] = ["prodClassNo", "prodNo", "categoryCode", "minOrderQuantity", "orderUnit", "description", "mfgYm", "usePeriod"];
 
 interface HeaderProps {
   view: BulkView;
@@ -141,7 +141,7 @@ function BulkRow({ line, onToggle, onEdit, onBlurLine, onPick, onFind, onUnlock,
             disabled={disabled}
             aria-invalid={Boolean(error)}
             className={inputClass}
-            inputMode={["salesUnitPrice", "salesQuantity", "minOrderQuantity", "orderUnit"].includes(name) ? "numeric" : undefined}
+            inputMode={["salesUnitPrice", "salesQuantity", "minOrderQuantity", "orderUnit", "usePeriod"].includes(name) ? "numeric" : undefined}
             onChange={(e) => onEdit(line.rowNo, name, e.target.value, false)}
             // 칸을 벗어날 때 그 줄만 서버가 다시 검사한다 (상품 칸이면 마스터도 다시 찾는다)
             onBlur={() => onBlurLine(line.rowNo)}

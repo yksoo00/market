@@ -100,6 +100,7 @@ public class ListingService {
 			throw new ValidationException(Map.of("photos", "대표 사진을 올려 주세요."));
 		}
 		validateDates(req.deliveryDate());
+		validateUsage(req.prodState(), req.usePeriod(), req.mfgYm());
 		if (master == null && req.prodUsefulLife() != null && !USEFUL_LIFE_MONTHS.contains(req.prodUsefulLife())) {
 			throw new ValidationException(Map.of("prodUsefulLife", "보증년수는 목록에서 고른 값이어야 합니다."));
 		}
@@ -140,6 +141,8 @@ public class ListingService {
 			.prodId(product.getProdId())
 			.tradeType(req.tradeType())
 			.prodState(req.prodState())
+			.mfgYm(req.mfgYm())
+			.usePeriod(req.usePeriod())
 			.salesUnitPrice(req.salesUnitPrice())
 			.salesQuantity(req.salesQuantity())
 			.minOrderQuantity(minOrderQuantity)
@@ -175,6 +178,11 @@ public class ListingService {
 		}
 		// 요청 값은 DTO 가 yyyyMMdd 로 바꿔 보내므로 옛 행(yyyy-MM-dd)도 같은 형식으로 맞춰 비교한다 (변환 마이그레이션 전 호환)
 		validateDates(Objects.equals(req.deliveryDate(), KoreanDates.normalizeDateOrKeep(listing.getDeliveryDate())) ? null : req.deliveryDate());
+		// 바꾼 뒤의 상태 기준. 사용기간이 빈 옛 중고 매물은 값을 넣어야 저장된다 (2026-11-30).
+		// 중고가 아니게 바꾸는 요청은 저장된 사용기간을 보지 않는다(비워질 값)
+		String nextState = req.prodState() == null ? listing.getProdState() : req.prodState();
+		Integer nextUsePeriod = req.usePeriod() != null || !ProdStates.USED.equals(nextState) ? req.usePeriod() : listing.getUsePeriod();
+		validateUsage(nextState, nextUsePeriod, req.mfgYm() == null ? null : req.mfgYm().strip());
 		// 대표 사진 필수(등록 규칙)를 수정에서도 지킨다 — 사진이 있는 매물은 전부 뺄 수 없다.
 		// 사진 없는 옛 매물은 [] 를 보내도 바뀌는 게 없어 막지 않는다
 		if (req.photos() != null && req.photos().isEmpty() && firstPhoto(listing) != null) {
@@ -600,7 +608,7 @@ public class ListingService {
 				listing.getProdDescription(), hasDataSheet, hasPhoto, mainPhoto,
 				listing.warrantyUntil(), listing.getWarrantyCoverage(),
 				listing.getReplaceProd() != null, listing.getTestReport() != null, listing.getCertificateOfAuthen() != null,
-				listing.getProdState(), listing.getStockQuantity(), listing.getSalesUnitPrice(), listing.getDeliveryDate(),
+				listing.getProdState(), listing.getUsePeriod(), listing.getStockQuantity(), listing.getSalesUnitPrice(), listing.getDeliveryDate(),
 				listing.tradeStatus(), listing.getMinOrderQuantity(), listing.getOrderUnit(), categoryPath);
 	}
 
@@ -619,6 +627,15 @@ public class ListingService {
 				failures.put("deliveryDate", "제공가능일은 오늘 이후 날짜로 입력하세요.");
 			}
 		}
+		if (!failures.isEmpty()) {
+			throw new ValidationException(failures);
+		}
+	}
+
+	private void validateUsage(String prodState, Integer usePeriod, String mfgYm) {
+		Map<String, String> failures = new LinkedHashMap<>();
+		UsageRules.checkUsePeriod(prodState, usePeriod, failures);
+		UsageRules.checkMfgYm(mfgYm, KoreanDates.today(clock), failures);
 		if (!failures.isEmpty()) {
 			throw new ValidationException(failures);
 		}
@@ -658,7 +675,7 @@ public class ListingService {
 			.toList();
 		return new ListingResponse(listing.getUserId(), listing.getRegDate(), listing.getProdId(), product.getProdName(),
 				product.getProdBrand(), product.getProdNo(), product.getProdSpecInfo(), product.getProdClassNo(), product.getProdUsefulLife(),
-				product.getWarrantyMethod(), product.getAlterProdName(), listing.getTradeType(), listing.getProdState(),
+				product.getWarrantyMethod(), product.getAlterProdName(), listing.getTradeType(), listing.getProdState(), listing.getMfgYm(), listing.getUsePeriod(),
 				listing.getSalesUnitPrice(), listing.getSalesQuantity(), listing.getMinOrderQuantity(), listing.getOrderUnit(),
 				listing.getDeliveryDate(), listing.getStockQuantity(), listing.getProdDescription(), listing.getProdDataSheet(), photos,
 				listing.getWarrantyPeriod(), listing.getWarrantyCoverage(), listing.getReplaceProd(), listing.getTestReport(),
