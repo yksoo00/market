@@ -69,6 +69,15 @@ class DevTableAutoKeysTest {
 	}
 
 	@Test
+	@DisplayName("기업 사용자: 기업 정보가 비어 있어도 저장된다 (DB 필수 제약 없음, 2026-11-30)")
+	void businessRowWithoutCompanyFields() throws Exception {
+		insert("trd_user_info", "{\"user_id\":\"adkbiz1\",\"password\":\"x\",\"user_class\":\"business\",\"user_name\":\"홍\"}")
+			.andExpect(status().isOk());
+		Map<String, Object> row = jdbc.queryForMap("select bus_reg_id, company_type, company_name from trd_user_info where user_id = 'adkbiz1'");
+		assertThat(row.values()).containsOnlyNulls();
+	}
+
+	@Test
 	@DisplayName("사용자 수정: dt_update 만 지금으로 바뀌고 dt_reg 는 안 바뀐다")
 	void userUpdateTouchesOnlyDtUpdate() throws Exception {
 		insert("trd_user_info", userJson("adkuser2")).andExpect(status().isOk());
