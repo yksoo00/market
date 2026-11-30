@@ -316,7 +316,7 @@ class ListingSearchApiTest {
 	}
 
 	@Test
-	@DisplayName("가격 범위·재고·납품일(납기일 없는 매물은 제외)")
+	@DisplayName("가격 범위·재고·제공가능일(제공가능일 없는 매물은 제외)")
 	void priceStockDelivery() throws Exception {
 		saveFour();
 		assertThat(regDates("minPrice", "320", "maxPrice", "1900000")).containsExactly(A, C);
@@ -390,7 +390,7 @@ class ListingSearchApiTest {
 	}
 
 	@Test
-	@DisplayName("정렬: 단가 낮은/높은 순·납기 빠른 순, 같은 값이면 최신 등록 먼저")
+	@DisplayName("정렬: 단가 낮은/높은 순·제공가능일 빠른 순, 같은 값이면 최신 등록 먼저")
 	void sortOrders() throws Exception {
 		save("ELEC00030001", "20261001090001", "서버 1", null, "Dell", 3000, 5, "2099-03-01");
 		save("ELEC00030002", "20261001090002", "서버 2", null, "Dell", 1000, 1, "2099-01-01");

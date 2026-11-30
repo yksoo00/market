@@ -83,7 +83,7 @@ describe("toCreateRequest", () => {
     expect(toCreateRequest(output({ prodState: "신품대비 80~89%" })).prodState).toBe("신품대비 80~89%");
   });
 
-  it("납기일은 그대로, 제조일(2026-11-04 삭제)은 요청에 없다", () => {
+  it("제공가능일은 그대로, 제조일(2026-11-04 삭제)은 요청에 없다", () => {
     const req = toCreateRequest(output({ deliveryDate: "2026-10-10" }));
     expect(req.deliveryDate).toBe("2026-10-10");
     expect("prodMufcDate" in req).toBe(false);

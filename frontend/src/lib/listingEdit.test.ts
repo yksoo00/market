@@ -107,7 +107,7 @@ describe("diffToUpdateRequest", () => {
     expect(diffToUpdateRequest(initial, { ...initial, prodState: "신품" })).toEqual({ prodState: "신품" });
   });
 
-  it("납기일·설명을 지우면 빈 문자열(비우기)", () => {
+  it("제공가능일·설명을 지우면 빈 문자열(비우기)", () => {
     const withValues = { ...initial, deliveryDate: "2026-12-01", description: "설명" };
     expect(diffToUpdateRequest(withValues, { ...withValues, deliveryDate: "", description: "" })).toEqual({
       deliveryDate: "",

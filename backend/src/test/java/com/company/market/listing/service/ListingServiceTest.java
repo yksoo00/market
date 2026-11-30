@@ -69,7 +69,7 @@ class ListingServiceTest {
 	}
 
 	@Test
-	@DisplayName("한국 날짜 기준: UTC 23:30(한국 다음 날 08:30)에 한국 오늘을 납기일로 넣으면 통과")
+	@DisplayName("한국 날짜 기준: UTC 23:30(한국 다음 날 08:30)에 한국 오늘을 제공가능일로 넣으면 통과")
 	void datesUseSeoulToday() {
 		Clock clock = Clock.fixed(Instant.parse("2026-10-01T23:30:00Z"), ZoneOffset.UTC);
 		ListingService service = new ListingService(listings, searchRepository, products, categories, uploads, clock, mock(ApplicationEventPublisher.class));

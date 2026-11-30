@@ -59,7 +59,7 @@ public record ListingCreateRequest(
 	/** 형식만 본다 — 입력이 올바른 날짜면 생성자가 먼저 yyyyMMdd 로 바꾸므로 여기서는 8자리 숫자만 통과한다. 빈 값은 각 요청이 따로 막는다 (제공가능일은 정의서 NOT NULL 이라 등록·수정 모두 필수, 2026-10-27) */
 	public static final String DELIVERY_DATE_PATTERN = "^(\\d{8})?$";
 
-	public static final String DELIVERY_DATE_MESSAGE = "납기일은 날짜 형식이어야 합니다 (2026-10-10 또는 20261010).";
+	public static final String DELIVERY_DATE_MESSAGE = "제공가능일은 날짜 형식이어야 합니다 (2026-10-10 또는 20261010).";
 
 	public static final String DELIVERY_DATE_REQUIRED = "제공가능일을 입력해 주세요.";
 

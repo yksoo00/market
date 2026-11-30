@@ -613,10 +613,10 @@ public class ListingService {
 		if (deliveryDate != null && !deliveryDate.isEmpty()) {
 			LocalDate date = KoreanDates.parseIso(deliveryDate);
 			if (date == null) {
-				failures.put("deliveryDate", "납기일이 올바른 날짜가 아닙니다.");
+				failures.put("deliveryDate", "제공가능일이 올바른 날짜가 아닙니다.");
 			}
 			else if (date.isBefore(today)) {
-				failures.put("deliveryDate", "납기일은 오늘 이후 날짜로 입력하세요.");
+				failures.put("deliveryDate", "제공가능일은 오늘 이후 날짜로 입력하세요.");
 			}
 		}
 		if (!failures.isEmpty()) {

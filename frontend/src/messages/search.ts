@@ -18,7 +18,7 @@ export const search = {
     priceMin: "최소 가격",
     priceMax: "최대 가격",
     won: "원",
-    delivery: "납품일",
+    delivery: "제공가능일",
     deliverySuffix: "까지",
     reset: "초기화",
     apply: "적용",
@@ -75,7 +75,7 @@ export const search = {
   // 칩 줄의 [정렬] 칩 (2026-10-30)
   sort: {
     label: "정렬",
-    options: { latest: "최신순", priceAsc: "낮은가격순", priceDesc: "높은가격순", deliveryAsc: "납기빠른순" },
+    options: { latest: "최신순", priceAsc: "낮은가격순", priceDesc: "높은가격순", deliveryAsc: "제공가능일 빠른순" },
     // 열 머리를 눌러 정한 정렬의 칩 글자: "상품명 ▲" (2026-11-03)
     columns: {
       name: "상품명",
@@ -87,7 +87,7 @@ export const search = {
       // 칩 글자라 표 열 이름보다 짧게 (칩이 길어져 줄이 넘치지 않게)
       minOrder: "최소주문",
       orderUnit: "주문단위",
-      delivery: "납기일",
+      delivery: "제공가능일",
       regDate: "등록일",
     },
     columnText: (column: string, dir: "asc" | "desc") => `${column} ${dir === "asc" ? "▲" : "▼"}`,
@@ -128,7 +128,7 @@ export const search = {
     category: "카테고리",
     minOrder: "최소 주문 수량",
     orderUnit: "주문단위",
-    deliveryDate: "납기일",
+    deliveryDate: "제공가능일",
     regDate: "등록일",
   },
   empty: {

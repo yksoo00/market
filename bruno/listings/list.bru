@@ -37,12 +37,12 @@ docs {
   - q: 공백으로 나눈 낱말이 모두 들어 있어야 매칭, 대소문자 무시. 100자 이하
   - field: all(상품명+상품번호+제조사, 기본) | name(상품명+상품번호) | brand(제조사)
   - status: available | completed | all(기본 — 파라미터 없는 호출은 전체)
-  - minStock(0~100,000), minPrice·maxPrice(0~10억, 최소 ≤ 최대), deliveryBy(YYYY-MM-DD, 납기일 없는 매물 제외)
+  - minStock(0~100,000), minPrice·maxPrice(0~10억, 최소 ≤ 최대), deliveryBy(YYYY-MM-DD, 제공가능일 없는 매물 제외)
   - 상세 필터 (2026-10-19): category(대·중·소 코드, 그 아래 전부), state(new|90|80|70|60|50 — 그 구간 이상),
     brand(제조사 부분 일치, 50자), minWarranty(보증기한 일수 이상, 0~1080), coverage(replace=대체|refund=환불),
     has(datasheet,photo,testReport,certificate,replaceProd 쉼표 — 전부 가진 것), maxMinOrder(최소주문 N 이하, 1~100,000)
   - mine: true 면 요청자 본인 글만 (로그인 필요 — 없으면 401 UNAUTHENTICATED). 본인 id 는 인증 정보에서만, 다른 조건과 함께 쓴다
-  - sort (2026-10-30): latest(기본) | priceAsc(단가 낮은 순) | priceDesc | deliveryAsc(납기 빠른 순). 같은 값이면 최신순. latest 가 아니면 page 필수(없으면 400 fields.sort)
+  - sort (2026-10-30): latest(기본) | priceAsc(단가 낮은 순) | priceDesc | deliveryAsc(제공가능일 빠른 순). 같은 값이면 최신순. latest 가 아니면 page 필수(없으면 400 fields.sort)
   - page: 페이지 번호(1부터). 있으면 응답에 page·totalPages 가 더해진다
   - cursor: 앞 응답의 nextCursor (최신순 전용)
   200 { ok, data: { items: [ListingSearchItemResponse], nextCursor, total } }. 기본은 등록일시 내림차순(sort 를 주면 그 순서), 20건씩.

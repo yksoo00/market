@@ -91,7 +91,7 @@ describe("listingEditSchema", () => {
     expect(errorPaths({ deliveryDate: "2026-02-30" })).toEqual(["deliveryDate"]);
   });
 
-  it("납기일이 처음 값 그대로면 지난 날짜여도 통과 (다른 칸 수정이 막히지 않게)", () => {
+  it("제공가능일이 처음 값 그대로면 지난 날짜여도 통과 (다른 칸 수정이 막히지 않게)", () => {
     expect(parse({ deliveryDate: "2020-01-01" }, "2020-01-01").success).toBe(true);
     expect(errorPaths({ deliveryDate: "2020-01-02" }, "2020-01-01")).toEqual(["deliveryDate"]);
   });

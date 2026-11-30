@@ -358,10 +358,10 @@ public class ListingBulkService {
 		if (req.deliveryDate() != null && !fields.containsKey("deliveryDate")) {
 			LocalDate date = KoreanDates.parseIso(req.deliveryDate());
 			if (date == null) {
-				fields.put("deliveryDate", "납기일이 올바른 날짜가 아닙니다.");
+				fields.put("deliveryDate", "제공가능일이 올바른 날짜가 아닙니다.");
 			}
 			else if (date.isBefore(KoreanDates.today(clock))) {
-				fields.put("deliveryDate", "납기일은 오늘 이후 날짜로 입력하세요.");
+				fields.put("deliveryDate", "제공가능일은 오늘 이후 날짜로 입력하세요.");
 			}
 		}
 
