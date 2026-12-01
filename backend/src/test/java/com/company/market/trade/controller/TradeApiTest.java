@@ -417,7 +417,16 @@ class TradeApiTest {
 	}
 
 	private ResultActions action(Cookie who, String tradeId, String what) throws Exception {
-		return mvc.perform(post("/api/v1/trades/" + tradeId + "/" + what).cookie(who));
+		var request = post("/api/v1/trades/" + tradeId + "/" + what).cookie(who);
+		if (what.equals("accept") || what.equals("reject")) {
+			request.contentType(MediaType.APPLICATION_JSON).content(turnBody(tradeId));
+		}
+		return mvc.perform(request);
+	}
+
+	private String turnBody(String tradeId) {
+		return "{\"adjustCount\":%d}".formatted(jdbc.queryForList("select coalesce(adjust_count, 0) from trd_trade_info where trade_id = ?",
+				Integer.class, tradeId).stream().findFirst().orElse(0));
 	}
 
 	private int historyCount() {

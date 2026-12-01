@@ -156,7 +156,7 @@ class QuoteBulkReplyApiTest {
 		String second = quote(buyer2, buyer2Id, REG_A, 900, 4);
 		String third = quote(buyer1, buyer1Id, REG_B, 450, 2);
 		String rejected = quote(buyer2, buyer2Id, REG_B, 450, 1);
-		mvc.perform(post("/api/v1/trades/" + rejected + "/reject").cookie(seller)).andExpect(status().isOk());
+		mvc.perform(post("/api/v1/trades/" + rejected + "/reject").cookie(seller).contentType(MediaType.APPLICATION_JSON).content("{\"adjustCount\":0}")).andExpect(status().isOk());
 		mvc.perform(get("/api/v1/trades/quote-requests").cookie(seller)).andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.total").value(3))
 			.andExpect(jsonPath("$.data.items", hasSize(3)))
@@ -174,6 +174,22 @@ class QuoteBulkReplyApiTest {
 		mvc.perform(get("/api/v1/trades/quote-requests").cookie(buyer1)).andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.total").value(0)).andExpect(jsonPath("$.data.items", hasSize(0)));
 		mvc.perform(get("/api/v1/trades/quote-requests")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	@DisplayName("구매자 차례(조정 홀수)인 견적은 일괄 목록·건수에서 빠지고 일괄 응답도 안 된다")
+	void buyerTurnIsExcluded() throws Exception {
+		String mine = quote(buyer1, buyer1Id, REG_A, 900, 1);
+		String waiting = quote(buyer2, buyer2Id, REG_A, 900, 1);
+		jdbc.update("update trd_trade_info set adjust_count = 1 where trade_id = ?", waiting);
+		mvc.perform(get("/api/v1/trades/quote-requests").cookie(seller)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.total").value(1))
+			.andExpect(jsonPath("$.data.items", hasSize(1)))
+			.andExpect(jsonPath("$.data.items[0].tradeId").value(mine));
+		reply(seller, "accept", waiting).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.results[0].code").value("TRADE_NOT_PENDING"));
+		assertThat(statsOf(waiting)).isEqualTo("견적요청");
+		assertThat(stockOf(REG_A)).isEqualTo(10);
 	}
 
 	@Test
@@ -231,8 +247,8 @@ class QuoteBulkReplyApiTest {
 		assertThat(stockOf(REG_A)).isEqualTo(10);
 		assertThat(stockOf(REG_B)).isEqualTo(98);
 		// 건별 수락은 되는 만큼만: 앞 건이 재고를 쓰면 뒤 건은 재고 부족
-		mvc.perform(post("/api/v1/trades/" + a1 + "/accept").cookie(seller)).andExpect(status().isOk());
-		mvc.perform(post("/api/v1/trades/" + a2 + "/accept").cookie(seller)).andExpect(status().isConflict());
+		mvc.perform(post("/api/v1/trades/" + a1 + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content("{\"adjustCount\":0}")).andExpect(status().isOk());
+		mvc.perform(post("/api/v1/trades/" + a2 + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content("{\"adjustCount\":0}")).andExpect(status().isConflict());
 		assertThat(stockOf(REG_A)).isEqualTo(4);
 	}
 
@@ -257,7 +273,7 @@ class QuoteBulkReplyApiTest {
 		String handled = quote(buyer2, buyer2Id, REG_A, 900, 3);
 		String open = quote(buyer1, buyer1Id, REG_B, 450, 5);
 		mvc.perform(post("/api/v1/trades/" + canceled + "/cancel").cookie(buyer1)).andExpect(status().isNoContent());
-		mvc.perform(post("/api/v1/trades/" + handled + "/reject").cookie(seller)).andExpect(status().isOk());
+		mvc.perform(post("/api/v1/trades/" + handled + "/reject").cookie(seller).contentType(MediaType.APPLICATION_JSON).content("{\"adjustCount\":0}")).andExpect(status().isOk());
 		reply(seller, "accept", canceled, handled, open).andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.results[0].ok").value(false))
 			.andExpect(jsonPath("$.data.results[0].code").value("TRADE_NOT_FOUND"))

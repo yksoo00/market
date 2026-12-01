@@ -73,12 +73,17 @@ public interface TradeInfoRepository extends JpaRepository<TradeInfo, TradeInfoI
 	@Query("""
 			select t from TradeInfo t
 			 where t.sellerId = :sellerId and t.tradeType = :type and t.tradeStats = :stats
+			   and mod(coalesce(t.adjustCount, 0), 2) = 0
 			 order by t.regDate asc, t.tradeId asc
 			""")
 	List<TradeInfo> findPendingBySeller(@Param("sellerId") String sellerId, @Param("type") TradeType type,
 			@Param("stats") TradeStats stats, Pageable pageable);
 
-	@Query("select count(t) from TradeInfo t where t.sellerId = :sellerId and t.tradeType = :type and t.tradeStats = :stats")
+	@Query("""
+			select count(t) from TradeInfo t
+			 where t.sellerId = :sellerId and t.tradeType = :type and t.tradeStats = :stats
+			   and mod(coalesce(t.adjustCount, 0), 2) = 0
+			""")
 	long countPendingBySeller(@Param("sellerId") String sellerId, @Param("type") TradeType type, @Param("stats") TradeStats stats);
 
 	/** 장바구니 줄의 담은 수량만 바꾼다 (담은 시각·납품희망일·요청사항은 그대로). 줄은 호출자가 잠가 두었다 */
@@ -139,6 +144,34 @@ public interface TradeInfoRepository extends JpaRepository<TradeInfo, TradeInfoI
 			 where t.tradeId = :tradeId and t.tradeStats = :from
 			""")
 	int updateStatus(@Param("tradeId") String tradeId, @Param("from") TradeStats from, @Param("to") TradeStats to);
+
+	/** 견적 조정 — 읽은 횟수 그대로인 협상 중 견적만. 0 이면 그 사이 상대가 처리했거나 같은 조정이 먼저 들어왔다 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("""
+			update TradeInfo t set t.orderUnitPrice = :price, t.reqDeliDate = :reqDeliDate, t.adjustCount = :expected + 1
+			 where t.tradeId = :tradeId and t.tradeStats = com.company.market.trade.domain.TradeStats.QUOTE_REQUESTED
+			   and coalesce(t.adjustCount, 0) = :expected
+			""")
+	int adjustQuote(@Param("tradeId") String tradeId, @Param("price") int price, @Param("reqDeliDate") String reqDeliDate,
+			@Param("expected") int expected);
+
+	/** 수락·거절 — updateStatus 에 횟수 조건을 더한 것. 본 적 없는 금액이 수락되지 않게 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("""
+			update TradeInfo t set t.tradeStats = :to
+			 where t.tradeId = :tradeId and t.tradeStats = com.company.market.trade.domain.TradeStats.QUOTE_REQUESTED
+			   and coalesce(t.adjustCount, 0) = :expected
+			""")
+	int replyQuote(@Param("tradeId") String tradeId, @Param("to") TradeStats to, @Param("expected") int expected);
+
+	/** 판매자의 협상 중 취소 — 그 사이 구매자가 조정해 판매자 차례가 됐으면 지우지 않는다 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("""
+			delete from TradeInfo t
+			 where t.tradeId = :tradeId and t.tradeStats = com.company.market.trade.domain.TradeStats.QUOTE_REQUESTED
+			   and coalesce(t.adjustCount, 0) = :expected
+			""")
+	int deletePendingQuote(@Param("tradeId") String tradeId, @Param("expected") int expected);
 
 	/** 취소 = 행 삭제. updateStatus 와 같은 이유로 그 상태일 때만 지운다 — 0 이면 이미 다른 상태 (호출자가 409) */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)

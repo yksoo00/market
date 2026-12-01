@@ -30,6 +30,7 @@ import com.company.market.trade.domain.TradeInfo;
 import com.company.market.trade.domain.TradeInfoId;
 import com.company.market.trade.domain.TradeStats;
 import com.company.market.trade.domain.TradeType;
+import com.company.market.trade.dto.QuoteAdjustRequest;
 import com.company.market.trade.dto.QuoteCreateRequest;
 import com.company.market.trade.dto.QuotePurchaseRequest;
 import com.company.market.trade.service.TradeMailEvent.Kind;
@@ -312,13 +313,15 @@ public class TradeService {
 	public void cancel(String me, String tradeId) {
 		TradeInfo trade = trades.findByTradeId(tradeId).orElseThrow(() -> new ApiException(ErrorCode.TRADE_NOT_FOUND));
 		TradeStats stats = trade.getTradeStats();
-		// 견적 단계: 보낸 구매자만 거둔다(판매자는 거절). 답 오기 전(견적요청)이나 거절 뒤(견적거절)에만, 재고는 잡지 않았으니 그대로.
-		// 수락된 견적은 [구매]로 가야 하므로 지울 수 없다
+		// 협상 중·거절 뒤: 구매자는 언제나. 판매자는 협상 중에 조정을 보내고 기다리는 때만(자기 차례면 거절로 답한다, 2026-12-01).
+		// 재고는 잡지 않았으니 그대로
 		if (stats == TradeStats.QUOTE_REQUESTED || stats == TradeStats.QUOTE_REJECTED) {
-			if (!me.equals(trade.getUserId())) {
+			boolean sellerWaiting = stats == TradeStats.QUOTE_REQUESTED && me.equals(trade.getSellerId()) && !QuoteTurns.sellerTurn(trade);
+			if (!me.equals(trade.getUserId()) && !sellerWaiting) {
 				throw new ApiException(ErrorCode.FORBIDDEN);
 			}
-			if (trades.deleteIfStatus(tradeId, stats) == 0) {
+			int deleted = sellerWaiting ? trades.deletePendingQuote(tradeId, trade.adjustCount()) : trades.deleteIfStatus(tradeId, stats);
+			if (deleted == 0) {
 				throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
 			}
 			// 거절 뒤 취소는 판매자가 이미 답한 건이라 메일을 보내지 않는다
@@ -394,26 +397,69 @@ public class TradeService {
 		return toResponse(continued, TradeStats.REQUESTED, listing.prodName(), listing.photo(), nicknameOf(listing.sellerId()));
 	}
 
-	/** 판매자 견적 수락 — 매물 단가를 희망단가로 내리고 견적수락 (사용자 결정 2026-10-21) */
+	/** 차례인 사람의 견적 수락 → 견적수락. 매물 단가는 그대로 */
 	@Transactional
-	public TradeResponse accept(String me, String tradeId) {
-		return reply(me, tradeId, true);
+	public TradeResponse accept(String me, String tradeId, int adjustCount) {
+		return reply(me, tradeId, adjustCount, true);
 	}
 
-	/** 판매자 견적 거절 — 매물은 그대로, 견적거절 */
+	/** 차례인 사람의 견적 거절 → 견적거절. 매물은 그대로 */
 	@Transactional
-	public TradeResponse reject(String me, String tradeId) {
-		return reply(me, tradeId, false);
+	public TradeResponse reject(String me, String tradeId, int adjustCount) {
+		return reply(me, tradeId, adjustCount, false);
 	}
 
-	private TradeResponse reply(String me, String tradeId, boolean accepted) {
-		TradeInfo trade = trades.findByTradeId(tradeId).orElseThrow(() -> new ApiException(ErrorCode.TRADE_NOT_FOUND));
-		if (!me.equals(trade.getSellerId())) {
-			throw new ApiException(ErrorCode.FORBIDDEN);
+	/** 차례인 사람의 조정 — 같은 행의 단가·납품희망일을 덮어쓰고 횟수 +1. 재고는 안 건드린다 */
+	@Transactional
+	public TradeResponse adjust(String me, String tradeId, QuoteAdjustRequest req) {
+		TradeInfo trade = quoteOnMyTurn(me, tradeId, req.adjustCount());
+		if (trade.adjustCount() >= QuoteTurns.MAX_ADJUST) {
+			throw new ApiException(ErrorCode.QUOTE_ADJUST_LIMIT);
 		}
-		if (trade.getTradeType() != TradeType.QUOTE) {
+		int price = req.orderUnitPrice();
+		Map<String, String> failures = new LinkedHashMap<>();
+		if (price > trade.getSalesUnitPrice()) {
+			failures.put("orderUnitPrice", "단가는 등록단가(%d원) 이하로 입력해 주세요.".formatted(trade.getSalesUnitPrice()));
+		}
+		else if ((long) price * trade.getOrderQuantity() > Integer.MAX_VALUE) {
+			failures.put("orderUnitPrice", "한 번에 주문할 수 있는 금액을 넘었습니다.");
+		}
+		else if (price == trade.getOrderUnitPrice() && req.reqDeliDate().equals(trade.getReqDeliDate())) {
+			failures.put("orderUnitPrice", "단가나 납품희망일을 바꿔 주세요.");
+		}
+		String dateFailure = rules.reqDeliDateFailure(req.reqDeliDate());
+		if (dateFailure != null) {
+			failures.put("reqDeliDate", dateFailure);
+		}
+		if (!failures.isEmpty()) {
+			throw new ValidationException(failures);
+		}
+		if (trades.adjustQuote(tradeId, price, req.reqDeliDate(), req.adjustCount()) == 0) {
 			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
 		}
+		TradeInfo adjusted = trades.findByTradeId(tradeId).orElseThrow(() -> new ApiException(ErrorCode.TRADE_NOT_FOUND));
+		return respond(me, adjusted, TradeStats.QUOTE_REQUESTED);
+	}
+
+	/** 내가 지금 답할 수 있는 협상 중 견적. 남은 404, 차례가 아니면 403, 본 횟수가 낡았으면 409 */
+	private TradeInfo quoteOnMyTurn(String me, String tradeId, int adjustCount) {
+		TradeInfo trade = trades.findByTradeId(tradeId)
+			.filter(t -> me.equals(t.getUserId()) || me.equals(t.getSellerId()))
+			.orElseThrow(() -> new ApiException(ErrorCode.TRADE_NOT_FOUND));
+		if (trade.getTradeType() != TradeType.QUOTE || trade.getTradeStats() != TradeStats.QUOTE_REQUESTED) {
+			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
+		}
+		if (!me.equals(QuoteTurns.turnUserId(trade))) {
+			throw new ApiException(ErrorCode.FORBIDDEN);
+		}
+		if (trade.adjustCount() != adjustCount) {
+			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
+		}
+		return trade;
+	}
+
+	private TradeResponse reply(String me, String tradeId, int adjustCount, boolean accepted) {
+		TradeInfo trade = quoteOnMyTurn(me, tradeId, adjustCount);
 		// 수락하면 그 수량을 구매자 몫으로 묶는다 (재고 부족·거래완료면 409 — 판매자에게 알린다). 매물 단가는 안 바꾼다:
 		// 수락 단가는 이 거래 안에서만 쓴다 (2026-11-02)
 		if (accepted) {
@@ -421,7 +467,7 @@ public class TradeService {
 		}
 		// 동시 수락·거절·취소 중 하나만 — 지면 묶은 수량도 같이 롤백된다
 		TradeStats result = accepted ? TradeStats.QUOTE_ACCEPTED : TradeStats.QUOTE_REJECTED;
-		if (trades.updateStatus(tradeId, TradeStats.QUOTE_REQUESTED, result) == 0) {
+		if (trades.replyQuote(tradeId, result, adjustCount) == 0) {
 			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
 		}
 		TradeResponse replied = respond(me, trade, result);
