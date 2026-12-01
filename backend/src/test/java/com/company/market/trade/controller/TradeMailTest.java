@@ -174,7 +174,7 @@ class TradeMailTest {
 		assertThat(mailer.sent).singleElement().satisfies(m -> {
 			assertThat(m.to()).isEqualTo("mailseller@example.com");
 			assertThat(m.subject()).contains("견적 요청");
-			assertThat(m.body()).contains("서버 R740").contains("900");
+			assertThat(m.body()).contains("서버 R740").contains("900").contains("/my/activity?tab=requests");
 			assertThat(m.body()).doesNotContain("mailbuyer@example.com");
 		});
 	}
@@ -186,6 +186,7 @@ class TradeMailTest {
 		action(seller, quoteId(), "accept").andExpect(status().isOk());
 		assertThat(mailer.sent.get(1).to()).isEqualTo("mailbuyer@example.com");
 		assertThat(mailer.sent.get(1).subject()).contains("수락");
+		assertThat(mailer.sent.get(1).body()).contains("/my/activity?tab=purchases");
 
 		jdbc.update("delete from trd_trade_info");
 		mailer.sent.clear();

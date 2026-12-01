@@ -14,7 +14,7 @@ final class TradeMailComposer {
 	/** toSeller: 받는 사람이 판매자인가 (링크·문구가 갈린다). counterpart: 상대 표시 이름(없으면 null) */
 	static Mail compose(TradeMailEvent e, boolean toSeller, String counterpart, String appUrl) {
 		String who = counterpart == null ? "상대방" : counterpart;
-		String link = appUrl + (toSeller ? "/my/sales" : "/my/purchases");
+		String link = appUrl + "/my/activity?tab=" + (toSeller ? "requests" : "purchases");
 		String item = "상품: %s\n수량: %s개\n".formatted(e.prodName(), won(e.quantity()));
 		return switch (e.kind()) {
 			case QUOTE_REQUESTED -> new Mail("[커널마켓] 견적 요청이 왔어요 — " + e.prodName(),
