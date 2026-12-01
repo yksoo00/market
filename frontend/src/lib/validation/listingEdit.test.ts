@@ -8,7 +8,7 @@ const base: ListingEditValues = {
   prodBrand: "Dell",
   prodNo: "",
   prodState: "미개봉",
-  mfgYm: "",
+  makeDate: "",
   usePeriod: "",
   salesUnitPrice: "1000",
   salesQuantity: "10",

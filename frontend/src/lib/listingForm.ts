@@ -25,7 +25,7 @@ export function toCreateRequest(v: ListingFormOutput): ListingCreateRequest {
     salesQuantity: v.salesQuantity,
   };
   const optional: Partial<ListingCreateRequest> = {
-    mfgYm: v.mfgYm ? v.mfgYm.replace("-", "") : undefined,
+    makeDate: v.makeDate ? v.makeDate.replaceAll("-", "") : undefined,
     usePeriod: v.prodState === USED_STATE ? Number(v.usePeriod) : undefined,
     prodNo: picked ? undefined : v.prodNo,
     prodSpecInfo: picked ? undefined : v.prodSpecInfo,

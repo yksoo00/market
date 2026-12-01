@@ -128,8 +128,8 @@
 | certificate_of_authenticity | varchar(100) | | 정품인증서 경로정보. 정의서 물리명 CERTIFICATE OF AUTHENTICITY 를 밑줄로 (2026-10-27, 전엔 prod_coa) |
 | dt_update | varchar(14) | | 최종갱신일시 |
 | dt_expire | varchar(14) | | 거래완료일시 |
-| prod_mufc_ym | varchar(6) | | 제조년월 yyyyMM (2026-11-30, 정의서 밖) |
-| use_period | integer ? | | 사용기간(개월) (2026-11-30, 정의서 밖) |
+| make_date | varchar(10) | | 제조년월일 yyyyMMdd (정의서 MAKE_DATE, 2026-12-01, 전엔 prod_mufc_ym) |
+| used_month | integer ? | | 사용월수 — 사용기간(개월), API 이름은 usePeriod (정의서 USED_MONTH, 2026-12-01, 전엔 use_period) |
 | spare_col | varchar(100) | | |
 
 경로정보 컬럼(사진·데이터시트·대체품·테스트리포트·정품인증서)은 URL이 아니라 **저장소 키** — `POST /api/v1/uploads`가 돌려준 `public|private/listings/<종류>/yyyy/MM/<uuid>.<ext>` (최대 80자). 파일은 `GET /api/v1/files/{key}`로 연다 (security.md "파일 업로드", decisions.md 2026-10-02).
@@ -178,6 +178,7 @@
 | req_deli_date | varchar(10) | not null | 납품희망일 yyyyMMdd (2026-11-20 부터 숫자만 — 입력은 2026-10-10·2026.10.10 도 받아 바꿔 저장). 구매·견적 모두 구매자 입력(필수), 화면 기본값은 제공가능일. 장바구니 행은 제공가능일 (2026-10-27, 그 전 빈 행은 제공가능일로 채움) |
 | remarks | varchar(100) | | 요청사항 (견적은 비고) |
 | trade_stats | varchar(10) | not null | 거래상태: 위 표 |
+| adjust_count | integer ? | default 0 | 조정회수 (정의서 ADJUST_COUNT, 2026-12-01). 컬럼만 있고 올리는 코드는 아직 없다 |
 | spare_col | varchar(100) | | |
 
 인덱스: `ix_trd_trade_info_listing (seller_id, prod_reg_date, prod_id)` (판매자 목록·매물별 요청 건수). `ix_trd_trade_info_trade_id (trade_id)` — 거래ID 로만 찾는 조회용 일반 인덱스(중복 금지 아님, 정의서 밖, 2026-10-27 사용자 승인). 부분 unique `ux_trd_trade_info_one_quote`(견적)·`ux_trd_trade_info_one_compare`(비교용) 도 `(user_id, seller_id, prod_reg_date, prod_id)`. 외래키 없음 — 매물 삭제 때 남은 거래 행이 있으면 서버가 409 `LISTING_HAS_TRADES`. 구매자 목록은 PK 앞부분 `user_id`.

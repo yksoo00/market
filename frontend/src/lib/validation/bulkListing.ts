@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { normalizeDate } from "@/lib/date";
-import { MAX_DESCRIPTION, MAX_PRICE, MAX_QUANTITY, MAX_USE_PERIOD, PROD_STATES, USED_STATE } from "@/lib/validation/listing";
+import { MAX_DESCRIPTION, MAX_PRICE, MAX_QUANTITY, MAX_USE_PERIOD, MIN_MAKE_DATE, PROD_STATES, USED_STATE } from "@/lib/validation/listing";
 import { listing } from "@/messages/listing";
 
 // 엑셀 다량 등록 줄 한 개의 입력 규칙. 수치는 매물 등록 폼(validation/listing.ts)·백엔드 ListingCreateRequest 와 같다.
@@ -22,7 +22,7 @@ export type BulkFields = {
   orderUnit: string;
   deliveryDate: string;
   description: string;
-  mfgYm: string;
+  makeDate: string;
   usePeriod: string;
 };
 
@@ -40,7 +40,7 @@ export const BULK_INPUT_FIELDS = [
   "orderUnit",
   "deliveryDate",
   "description",
-  "mfgYm",
+  "makeDate",
   "usePeriod",
 ] as const satisfies readonly (keyof BulkFields)[];
 
@@ -81,14 +81,15 @@ function bulkRowSchema(today: string) {
         .refine((s) => normalizeDate(s) !== null, v.date)
         .refine((s) => (normalizeDate(s) ?? "9999-12-31") >= today, v.deliveryDate),
       description: text(MAX_DESCRIPTION, v.description),
-      mfgYm: z.string(),
+      makeDate: z.string(),
       usePeriod: z.string(),
     })
     .superRefine((d, ctx) => {
-      // 엑셀의 2024-03·2024.03·202403 을 모두 받는다 (서버 ListingBulkService.yearMonth)
-      const ym = d.mfgYm.trim().replace(/^(\d{4})[-./]?(\d{2})$/, "$1-$2");
-      if (ym !== "" && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym) || ym < "1980-01" || ym > today.slice(0, 7))) {
-        ctx.addIssue({ code: "custom", path: ["mfgYm"], message: v.mfgYm });
+      // 2024-03-15·2024.03.15·20240315 를 받는다. 일이 없는 202403 은 오류 (서버 ListingBulkService.compactDate)
+      const made = d.makeDate.trim();
+      const madeDate = normalizeDate(made);
+      if (made !== "" && (madeDate === null || madeDate < MIN_MAKE_DATE || madeDate > today)) {
+        ctx.addIssue({ code: "custom", path: ["makeDate"], message: v.makeDate });
       }
       const use = d.usePeriod.trim();
       if (d.prodState === USED_STATE) {

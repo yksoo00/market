@@ -26,7 +26,7 @@ const e = listing.edit;
 
 // 서버 fields 를 붙일 수 있는 칸. 서버 필드명 = 요청 필드명 = 폼 칸 이름
 const fields = [
-  "prodName", "prodBrand", "prodNo", "prodState", "mfgYm", "usePeriod", "salesUnitPrice", "salesQuantity", "stockQuantity", "minOrderQuantity", "orderUnit", "deliveryDate",
+  "prodName", "prodBrand", "prodNo", "prodState", "makeDate", "usePeriod", "salesUnitPrice", "salesQuantity", "stockQuantity", "minOrderQuantity", "orderUnit", "deliveryDate",
   "description", "photos", "listingDataSheet",
 ] as const;
 

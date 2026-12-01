@@ -9,7 +9,7 @@ const valid: ListingFormInput = {
   prodName: "PowerEdge R740",
   prodBrand: "Dell",
   prodState: "미개봉",
-  mfgYm: "",
+  makeDate: "",
   usePeriod: "",
   salesUnitPrice: "1000",
   salesQuantity: "1",
@@ -98,10 +98,9 @@ describe("listingFormSchema", () => {
     expect(parse({ prodState: "미개봉", usePeriod: "999" }).success).toBe(true);
   });
 
-  it("제조년월은 선택, 1980-01 ~ 이번 달", () => {
-    expect(parse({ mfgYm: "" }).success).toBe(true);
-    expect(parse({ mfgYm: "1980-01" }).success).toBe(true);
-    for (const bad of ["1979-12", "2999-01", "2024-13", "202403"]) expect(errorPaths({ mfgYm: bad })).toEqual(["mfgYm"]);
+  it("제조년월일은 선택, 1980-01-01 ~ 오늘의 실제 날짜", () => {
+    for (const ok of ["", "1980-01-01", "2024-02-29", "2026-10-02"]) expect(parse({ makeDate: ok }).success).toBe(true);
+    for (const bad of ["1979-12-31", "2999-01-01", "2023-02-29", "2024-03", "20240315"]) expect(errorPaths({ makeDate: bad })).toEqual(["makeDate"]);
   });
 
   it("상품상태는 드롭다운 값만, 안 고르면 필수 오류", () => {

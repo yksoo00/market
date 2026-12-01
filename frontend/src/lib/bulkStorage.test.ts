@@ -41,7 +41,7 @@ const row = (rowNo: number): BulkRowApi => ({
   orderUnit: null,
   deliveryDate: "2026-12-01",
   description: null,
-  mfgYm: null,
+  makeDate: null,
   usePeriod: null,
 });
 

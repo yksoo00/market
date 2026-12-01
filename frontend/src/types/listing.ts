@@ -20,7 +20,7 @@ export interface ListingCreateRequest {
   /** 드롭다운 값 (lib/validation/listing PROD_STATES) */
   prodState: string;
   /** yyyyMM */
-  mfgYm?: string;
+  makeDate?: string;
   /** 사용기간(개월). 중고만 */
   usePeriod?: number;
   salesUnitPrice: number;
@@ -114,7 +114,7 @@ export interface ListingDetail {
   tradeType: string;
   prodState: string;
   /** yyyyMM */
-  mfgYm: string | null;
+  makeDate: string | null;
   usePeriod: number | null;
   salesUnitPrice: number;
   salesQuantity: number;
@@ -147,7 +147,7 @@ export interface ListingDetail {
 export interface ListingUpdateRequest {
   prodState?: string;
   /** yyyyMM, "" = 비우기 */
-  mfgYm?: string;
+  makeDate?: string;
   usePeriod?: number;
   salesUnitPrice?: number;
   salesQuantity?: number;

@@ -12,7 +12,7 @@ const ok: BulkFields = {
   prodNo: "",
   categoryCode: "",
   prodState: "미개봉",
-  mfgYm: "",
+  makeDate: "",
   usePeriod: "",
   salesUnitPrice: "500000",
   salesQuantity: "3",
@@ -41,6 +41,11 @@ describe("validateBulkRow", () => {
     expect(check({ prodNo: "a".repeat(21) }).prodNo).toBe(v.prodNo);
     expect(check({ categoryCode: "a".repeat(13) }).categoryCode).toBe(v.categoryCode);
     expect(check({ description: "a".repeat(201) }).description).toBe(v.description);
+  });
+
+  it("제조년월일은 구분 문자를 허용하고 일까지 있어야 한다", () => {
+    for (const ok of ["", "20240315", "2024.03.15", "2024-03-15"]) expect(check({ makeDate: ok }).makeDate).toBeUndefined();
+    for (const bad of ["202403", "2024-03", "2023-02-29", "19791231", "20261106"]) expect(check({ makeDate: bad }).makeDate).toBe(v.makeDate);
   });
 
   it("상품상태는 목록 값만", () => {
