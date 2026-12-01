@@ -390,6 +390,136 @@ class AuthApiTest {
 
 	}
 
+	@Nested
+	@DisplayName("로그인 방어")
+	class LoginDefense {
+
+		static final String WRONG = "wrong-wrong-1!";
+
+		String code(MockHttpServletRequestBuilder request) throws Exception {
+			String body = mvc.perform(request).andReturn().getResponse().getContentAsString();
+			var matcher = java.util.regex.Pattern.compile("\"code\":\"([A-Z_]+)\"").matcher(body);
+			return matcher.find() ? matcher.group(1) : "OK";
+		}
+
+		MockHttpServletRequestBuilder from(MockHttpServletRequestBuilder request, String ip) {
+			return request.with(r -> { r.setRemoteAddr(ip); return r; });
+		}
+
+		MockHttpServletRequestBuilder businessRequest(String loginId, String password) {
+			return post("/api/v1/auth/login/business").contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"loginId":"%s","password":"%s","remember":true}""".formatted(loginId, password));
+		}
+
+		void failTimes(String loginId, int times) throws Exception {
+			for (int i = 0; i < times; i++) {
+				assertThat(code(loginRequest(loginId, WRONG, true))).isEqualTo("INVALID_CREDENTIALS");
+			}
+		}
+
+		@Test
+		@DisplayName("5번 틀리면 맞는 비밀번호도 429 LOCKED, 10분")
+		void fiveFailuresLockEvenCorrectPassword() throws Exception {
+			failTimes("tester1", 5);
+
+			mvc.perform(loginRequest("tester1", PASSWORD, true)).andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("LOCKED"));
+			assertThat(redis.getExpire("login:lock:tester1")).isBetween(1L, 600L);
+		}
+
+		@Test
+		@DisplayName("성공하면 실패 횟수를 지운다")
+		void successResetsFailureCount() throws Exception {
+			failTimes("tester1", 4);
+			loginOk();
+			failTimes("tester1", 4);
+			loginOk();
+		}
+
+		@Test
+		@DisplayName("없는 아이디도 똑같이 잠긴다")
+		void unknownIdLocksToo() throws Exception {
+			failTimes("nobody1", 5);
+
+			assertThat(code(loginRequest("nobody1", WRONG, true))).isEqualTo("LOCKED");
+		}
+
+		@Test
+		@DisplayName("대소문자를 바꾸거나 다른 탭으로 시도해도 같은 횟수")
+		void caseAndTabShareCount() throws Exception {
+			failTimes("TESTER1", 2);
+			failTimes("tester1", 1);
+			assertThat(code(businessRequest("Tester1", WRONG))).isEqualTo("INVALID_CREDENTIALS");
+			assertThat(code(businessRequest("tester1", WRONG))).isEqualTo("INVALID_CREDENTIALS");
+
+			assertThat(code(loginRequest("tester1", PASSWORD, true))).isEqualTo("LOCKED");
+		}
+
+		@Test
+		@DisplayName("잠긴 동안의 시도는 잠금을 늘리지 않는다")
+		void lockedAttemptDoesNotExtendLock() throws Exception {
+			failTimes("tester1", 5);
+			redis.expire("login:lock:tester1", java.time.Duration.ofSeconds(100));
+
+			assertThat(code(loginRequest("tester1", WRONG, true))).isEqualTo("LOCKED");
+			assertThat(redis.getExpire("login:lock:tester1")).isBetween(1L, 100L);
+		}
+
+		@Test
+		@DisplayName("동시에 30번 보내도 비밀번호 확인은 5번까지")
+		void concurrentAttemptsCheckPasswordAtMostFiveTimes() throws Exception {
+			var pool = java.util.concurrent.Executors.newFixedThreadPool(30);
+			try {
+				var start = new java.util.concurrent.CountDownLatch(1);
+				var results = new java.util.ArrayList<java.util.concurrent.Future<String>>();
+				for (int i = 0; i < 30; i++) {
+					String ip = "10.9.0." + i;
+					results.add(pool.submit(() -> {
+						start.await();
+						return code(from(loginRequest("tester1", WRONG, true), ip));
+					}));
+				}
+				start.countDown();
+				var codes = new java.util.ArrayList<String>();
+				for (var result : results) {
+					codes.add(result.get(60, java.util.concurrent.TimeUnit.SECONDS));
+				}
+
+				assertThat(codes).containsOnly("INVALID_CREDENTIALS", "LOCKED");
+				assertThat(codes.stream().filter("INVALID_CREDENTIALS"::equals).count()).isLessThanOrEqualTo(5);
+			}
+			finally {
+				pool.shutdownNow();
+			}
+		}
+
+		@Test
+		@DisplayName("같은 IP 는 1분에 20번, 21번째는 429. 계정 횟수는 안 오르고 refresh 는 안 막는다")
+		void twentyFirstRequestFromIpIsRateLimited() throws Exception {
+			for (int i = 0; i < 20; i++) {
+				assertThat(code(from(loginRequest("nobody" + i, WRONG, true), "10.1.1.1"))).isEqualTo("INVALID_CREDENTIALS");
+			}
+
+			mvc.perform(from(loginRequest("tester1", PASSWORD, true), "10.1.1.1")).andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+			assertThat(redis.hasKey("login:fail:user:tester1")).isFalse();
+			assertThat(redis.getExpire("login:ip:10.1.1.1")).isBetween(1L, 60L);
+			assertThat(code(from(loginRequest("tester1", WRONG, true), "10.1.1.2"))).isEqualTo("INVALID_CREDENTIALS");
+			mvc.perform(from(post("/api/v1/auth/refresh"), "10.1.1.1")).andExpect(status().isUnauthorized());
+		}
+
+		@Test
+		@DisplayName("잠금 로그는 WARN 이고 아이디를 남기지 않는다")
+		void lockLogHasNoLoginId(CapturedOutput output) throws Exception {
+			failTimes("tester1", 5);
+
+			assertThat(output).contains("WARN").contains("로그인 잠금");
+			assertThat(output.getOut()).doesNotContain("tester1");
+		}
+
+	}
+
 	@Test
 	@DisplayName("모르는 경로: 로그인 전엔 401(경로 존재를 안 알려줌), 로그인 후엔 404 JSON")
 	void unknownPath() throws Exception {
