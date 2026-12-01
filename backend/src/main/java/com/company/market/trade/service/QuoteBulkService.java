@@ -174,7 +174,8 @@ public class QuoteBulkService {
 				throw new ApiException(ErrorCode.TRADE_OUT_OF_STOCK);
 			}
 			events.publishEvent(new TradeMailEvent(accept ? Kind.QUOTE_ACCEPTED : Kind.QUOTE_REJECTED, t.getTradeId(), t.getUserId(), t.getSellerId(),
-					sellerId, listing.prodName(), t.getSalesUnitPrice(), t.getOrderUnitPrice(), t.getOrderQuantity()));
+					sellerId, listing.prodName(), t.getSalesUnitPrice(), t.getOrderUnitPrice(), t.getOrderQuantity(), t.getReqDeliDate(),
+					t.adjustCount(), null, null));
 			out.put(t.getTradeId(), new QuoteReplyResponse.Result(t.getTradeId(), true, result.code(), null, null));
 		}
 		return out;

@@ -6,14 +6,18 @@ package com.company.market.trade.service;
  * actorId 는 그 동작을 한 사람(거래 취소처럼 받는 사람이 누가 했느냐로 갈릴 때).
  */
 public record TradeMailEvent(Kind kind, String tradeId, String buyerId, String sellerId, String actorId, String prodName,
-		Integer salesUnitPrice, int unitPrice, int quantity) {
+		Integer salesUnitPrice, int unitPrice, int quantity, String reqDeliDate, int adjustCount,
+		/** 조정 전 값 — 견적 조정에서만, 나머지는 null */
+		Integer prevUnitPrice, String prevReqDeliDate) {
 
 	public enum Kind {
 		/** → 판매자 */
 		QUOTE_REQUESTED,
-		/** → 구매자 */
+		/** → 조정하지 않은 쪽 */
+		QUOTE_ADJUSTED,
+		/** → 수락하지 않은 쪽 */
 		QUOTE_ACCEPTED,
-		/** → 구매자 */
+		/** → 거절하지 않은 쪽 */
 		QUOTE_REJECTED,
 		/** → 판매자 */
 		QUOTE_CANCELED,

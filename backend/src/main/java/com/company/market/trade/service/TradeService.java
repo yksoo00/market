@@ -438,7 +438,12 @@ public class TradeService {
 			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
 		}
 		TradeInfo adjusted = trades.findByTradeId(tradeId).orElseThrow(() -> new ApiException(ErrorCode.TRADE_NOT_FOUND));
-		return respond(me, adjusted, TradeStats.QUOTE_REQUESTED);
+		TradeResponse response = respond(me, adjusted, TradeStats.QUOTE_REQUESTED);
+		// 갱신 쿼리가 영속성 컨텍스트를 비워 trade 는 갱신 전 값 그대로다 — 이전 값은 거기서, 새 값은 다시 읽은 행에서
+		events.publishEvent(new TradeMailEvent(Kind.QUOTE_ADJUSTED, tradeId, adjusted.getUserId(), adjusted.getSellerId(), me,
+				response.prodName(), adjusted.getSalesUnitPrice(), adjusted.getOrderUnitPrice(), adjusted.getOrderQuantity(),
+				adjusted.getReqDeliDate(), adjusted.adjustCount(), trade.getOrderUnitPrice(), trade.getReqDeliDate()));
+		return response;
 	}
 
 	/** 내가 지금 답할 수 있는 협상 중 견적. 남은 404, 차례가 아니면 403, 본 횟수가 낡았으면 409 */
@@ -477,7 +482,8 @@ public class TradeService {
 
 	private void mail(Kind kind, TradeInfo trade, String actorId, String prodName) {
 		events.publishEvent(new TradeMailEvent(kind, trade.getTradeId(), trade.getUserId(), trade.getSellerId(), actorId,
-				prodName, trade.getSalesUnitPrice(), trade.getOrderUnitPrice(), trade.getOrderQuantity()));
+				prodName, trade.getSalesUnitPrice(), trade.getOrderUnitPrice(), trade.getOrderQuantity(), trade.getReqDeliDate(),
+				trade.adjustCount(), null, null));
 	}
 
 	/** 구매 때 상품 이름 (거래에 복사된 상품ID 의 마스터) */
