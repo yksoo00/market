@@ -7,7 +7,9 @@ const base: ListingEditValues = {
   prodName: "R740",
   prodBrand: "Dell",
   prodNo: "",
-  prodState: "신품",
+  prodState: "미개봉",
+  mfgYm: "",
+  usePeriod: "",
   salesUnitPrice: "1000",
   salesQuantity: "10",
   stockQuantity: "10",
@@ -80,8 +82,8 @@ describe("listingEditSchema", () => {
 
   it("상품상태는 목록 값만 — 옛 값이 매핑되지 않아 빈 값이면 오류", () => {
     expect(errorPaths({ prodState: "" })).toEqual(["prodState"]);
-    expect(errorPaths({ prodState: "신품대비 70%" })).toEqual(["prodState"]);
-    expect(parse({ prodState: "신품대비 70~79%" }).success).toBe(true);
+    expect(errorPaths({ prodState: "양호" })).toEqual(["prodState"]);
+    expect(parse({ prodState: "미개봉" }).success).toBe(true);
   });
 
   it("제공가능일은 필수(비우면 오류), 오늘 이후 통과, 지난 날짜는 오류", () => {

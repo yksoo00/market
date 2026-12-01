@@ -15,7 +15,9 @@ const detail: ListingDetail = {
   warrantyMethod: null,
   alterProdName: null,
   tradeType: "등록",
-  prodState: "신품대비 70%",
+  prodState: "양호",
+  mfgYm: null,
+  usePeriod: null,
   salesUnitPrice: 1000,
   salesQuantity: 12,
   minOrderQuantity: 1,
@@ -38,6 +40,13 @@ const detail: ListingDetail = {
   warrantyUntil: null,
 };
 
+describe("applyDetailToItem 사용기간", () => {
+  it("상태와 함께 사용기간도 새 값으로", () => {
+    const item = { userId: detail.userId, regDate: detail.regDate, prodState: "중고", usePeriod: 12 } as ListingSearchItem;
+    expect(applyDetailToItem(item, { ...detail, prodState: "중고", usePeriod: 24 }).usePeriod).toBe(24);
+  });
+});
+
 describe("applyDetailToItem", () => {
   const item: ListingSearchItem = {
     userId: detail.userId,
@@ -55,10 +64,11 @@ describe("applyDetailToItem", () => {
     hasReplaceProd: false,
     hasTestReport: false,
     hasCertificate: false,
-    prodState: "신품",
+    prodState: "미개봉",
     stockQuantity: null,
     salesUnitPrice: 1,
     deliveryDate: null,
+    usePeriod: null,
     tradeStatus: "available",
     minOrderQuantity: 5,
     orderUnit: 10,
@@ -77,7 +87,7 @@ describe("applyDetailToItem", () => {
       hasReplaceProd: true,
       hasTestReport: true,
       hasCertificate: false,
-      prodState: "신품대비 70%",
+      prodState: "양호",
       salesUnitPrice: 1000,
       minOrderQuantity: 1,
       orderUnit: 1,

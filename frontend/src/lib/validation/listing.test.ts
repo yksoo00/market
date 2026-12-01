@@ -8,7 +8,9 @@ const valid: ListingFormInput = {
   categoryCode: "ELEC0001",
   prodName: "PowerEdge R740",
   prodBrand: "Dell",
-  prodState: "신품",
+  prodState: "미개봉",
+  mfgYm: "",
+  usePeriod: "",
   salesUnitPrice: "1000",
   salesQuantity: "1",
   deliveryDate: "2026-10-02",
@@ -89,10 +91,23 @@ describe("listingFormSchema", () => {
     expect(parse({ salesQuantity: "5", minOrderQuantity: "5" }).success).toBe(true);
   });
 
+  it("사용기간은 중고만 필수(0~600), 다른 상태에 남은 값은 검사하지 않는다", () => {
+    expect(errorPaths({ prodState: "중고", usePeriod: "" })).toEqual(["usePeriod"]);
+    for (const bad of ["601", "-1", "1.5"]) expect(errorPaths({ prodState: "중고", usePeriod: bad })).toEqual(["usePeriod"]);
+    for (const ok of ["0", "600"]) expect(parse({ prodState: "중고", usePeriod: ok }).success).toBe(true);
+    expect(parse({ prodState: "미개봉", usePeriod: "999" }).success).toBe(true);
+  });
+
+  it("제조년월은 선택, 1980-01 ~ 이번 달", () => {
+    expect(parse({ mfgYm: "" }).success).toBe(true);
+    expect(parse({ mfgYm: "1980-01" }).success).toBe(true);
+    for (const bad of ["1979-12", "2999-01", "2024-13", "202403"]) expect(errorPaths({ mfgYm: bad })).toEqual(["mfgYm"]);
+  });
+
   it("상품상태는 드롭다운 값만, 안 고르면 필수 오류", () => {
-    for (const ok of PROD_STATES) expect(parse({ prodState: ok }).success).toBe(true);
+    for (const ok of PROD_STATES) expect(parse({ prodState: ok, usePeriod: ok === "중고" ? "3" : "" }).success).toBe(true);
     expect(errorPaths({ prodState: "" })).toEqual(["prodState"]);
-    expect(errorPaths({ prodState: "신품대비 70%" })).toEqual(["prodState"]);
+    expect(errorPaths({ prodState: "양호" })).toEqual(["prodState"]);
   });
 
   it("제공가능일은 오늘부터, 없는 날짜 거부", () => {

@@ -80,7 +80,8 @@ public class ListingSearchRepository {
 			Map.entry("brand", "p.prodBrand"),
 			Map.entry("price", "l.salesUnitPrice"),
 			Map.entry("stock", "l.stockQuantity"),
-			Map.entry("state", "l.prodState"),
+			// 글자순이면 '단순 개봉'이 '미개봉'보다 앞서므로 좋은 상태 순위를 직접 준다. 목록 밖 옛 글은 맨 뒤
+			Map.entry("state", "case l.prodState when '미개봉' then 0 when '단순 개봉' then 1 when '중고' then 2 else null end"),
 			Map.entry("category", "p.majorCategory %1$s nulls last, p.middleCategory %1$s nulls last, p.minorCategory"),
 			Map.entry("minOrder", "l.minOrderQuantity"),
 			Map.entry("orderUnit", "l.orderUnit"),
@@ -184,11 +185,8 @@ public class ListingSearchRepository {
 		appendDetailConditions(jpql, params, c);
 	}
 
-	/** 상품상태 "이 구간 이상" — 좋은 상태부터. 등록 폼 목록(ListingCreateRequest.PROD_STATE_PATTERN)과 같은 값 */
-	private static final List<String> STATES = List.of("신품", "신품대비 90~99%", "신품대비 80~89%", "신품대비 70~79%",
-			"신품대비 60~69%", "신품대비 50~59%");
-
-	private static final Map<String, Integer> STATE_RANK = Map.of("new", 1, "90", 2, "80", 3, "70", 4, "60", 5, "50", 6);
+	/** 상품상태 "이 상태 이상" 필터 키 → 해당하는 저장 값 */
+	private static final Map<String, List<String>> STATE_FILTERS = Map.of("sealed", List.of("미개봉"), "opened", List.of("미개봉", "단순 개봉"));
 
 	// has 키 → 매물 컬럼. 검색 결과 표시(ListingService.toSearchItem)와 같게 매물 값만 본다
 	private static final Map<String, String> HAS_COLUMNS = Map.of(
@@ -212,7 +210,16 @@ public class ListingSearchRepository {
 		}
 		if (c.state() != null) {
 			jpql.append(" and l.prodState in :states");
-			params.put("states", STATES.subList(0, STATE_RANK.get(c.state())));
+			params.put("states", STATE_FILTERS.get(c.state()));
+		}
+		if (c.madeFrom() != null) {
+			// yyyyMM 문자열 비교 = 연월 비교. null 은 비교에서 빠진다
+			jpql.append(" and l.mfgYm >= :madeFrom");
+			params.put("madeFrom", c.madeFrom());
+		}
+		if (c.maxUse() != null) {
+			jpql.append(" and (l.prodState in ('미개봉', '단순 개봉') or (l.prodState = '중고' and l.usePeriod <= :maxUse))");
+			params.put("maxUse", c.maxUse());
 		}
 		if (c.brand() != null) {
 			jpql.append(" and lower(p.prodBrand) like lower(:brand) escape '\\'");

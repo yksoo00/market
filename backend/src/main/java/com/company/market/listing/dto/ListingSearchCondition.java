@@ -25,8 +25,8 @@ public record ListingSearchCondition(
 		@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deliveryBy,
 		// 상세 필터 (2026-10-19). 카테고리는 대·중·소 코드 — 고른 분류와 그 아래 전부. 글자 제한이라 LIKE 와일드카드가 들어올 수 없다
 		@Size(max = 12) @Pattern(regexp = "[A-Z0-9]{1,4}(-[A-Z0-9]{1,4}){0,2}") String category,
-		// 상품상태 "이 구간 이상": new=신품, 90=신품대비 90~99% … (ListingSearchRepository.STATES)
-		@Pattern(regexp = "new|90|80|70|60|50") String state,
+		// 상품상태 "이 상태 이상": sealed=미개봉만, opened=단순 개봉 이상 (ListingSearchRepository.STATE_FILTERS)
+		@Pattern(regexp = "sealed|opened") String state,
 		@Size(max = 50) String brand,
 		// 보증기한(일) 이상. 등록 값은 0·30·90·180·360·720·1080 (ListingService.WARRANTY_DAYS)
 		@Min(0) @Max(1080) Integer minWarranty,
@@ -36,6 +36,10 @@ public record ListingSearchCondition(
 		@Pattern(regexp = HAS_PATTERN) String has,
 		// 최소주문수량이 N 이하 = N개만 사도 살 수 있는 매물
 		@Min(1) @Max(100_000) Integer maxMinOrder,
+		// 제조년월 yyyyMM 이후(같은 달 포함). 값이 없는 매물은 제외
+		@Pattern(regexp = "\\d{4}(0[1-9]|1[0-2])") String madeFrom,
+		// 사용기간 N개월 이하. 미개봉·단순 개봉은 0개월로 보고 포함, 값이 없는 중고는 제외
+		@Min(0) @Max(600) Integer maxUse,
 		// true 면 요청자 본인 글만. 로그인 필수 — 본인 id 는 이 값이 아니라 인증 정보에서만 가져온다 (컨트롤러)
 		Boolean mine,
 		// 페이지 번호 방식 (1부터, 설계 2026-10-27 PR 5). 있으면 cursor 는 무시하고 이 페이지를 돌려준다. 범위 밖은 서비스가 400
@@ -63,6 +67,7 @@ public record ListingSearchCondition(
 		status = status == null || status.isBlank() ? "all" : status;
 		category = blankToNull(category);
 		state = blankToNull(state);
+		madeFrom = blankToNull(madeFrom);
 		brand = brand == null || brand.isBlank() ? null : brand.trim();
 		coverage = blankToNull(coverage);
 		has = blankToNull(has);

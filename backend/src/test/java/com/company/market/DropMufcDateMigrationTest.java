@@ -48,7 +48,7 @@ class DropMufcDateMigrationTest {
 				insert into dropmufctest.trd_cart_info (user_id, trade_id, ser_no, cart_type, prod_date, prod_name, prod_no, mufc_date,
 					prod_spec_info, prod_state, prov_date, order_unit_price, order_quantity, req_deli_date, reg_date)
 				values (?, '26110500001', 1, '장바구니', '20261015100000', '상품', 'DROPMUFC01', '20260101',
-					'', '신품', '2026-11-10', 1000, 1, '2026-11-12', '20261105090000')
+					'', '미개봉', '2026-11-10', 1000, 1, '2026-11-12', '20261105090000')
 				""", UUID.randomUUID());
 		flyway(null).migrate();
 	}

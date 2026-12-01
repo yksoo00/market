@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isValidDate } from "@/lib/search";
-import { isInt, MAX_DESCRIPTION, MAX_PHOTOS, MAX_PRICE, MAX_QUANTITY, PROD_STATES, requiredDate } from "@/lib/validation/listing";
+import { isInt, MAX_DESCRIPTION, MAX_PHOTOS, MAX_PRICE, MAX_QUANTITY, PROD_STATES, refineUsage, requiredDate } from "@/lib/validation/listing";
 import { listing } from "@/messages/listing";
 
 const v = listing.validation;
@@ -24,6 +24,8 @@ export function listingEditSchema(today: string, initialDeliveryDate: string, ha
       prodBrand: z.string().trim().min(1, v.required).max(40, v.prodBrand),
       prodNo: z.string().trim().max(20, v.prodNo),
       prodState: z.string().refine((s) => (PROD_STATES as readonly string[]).includes(s), v.prodState),
+      mfgYm: z.string(),
+      usePeriod: z.string(),
       salesUnitPrice: requiredInt(0, MAX_PRICE, v.salesUnitPrice),
       salesQuantity: requiredInt(1, MAX_QUANTITY, v.salesQuantity),
       stockQuantity: requiredInt(0, MAX_QUANTITY, v.stockQuantity),
@@ -36,6 +38,7 @@ export function listingEditSchema(today: string, initialDeliveryDate: string, ha
     })
     // zod 4는 칸 검사가 실패해도 이 단계를 돈다 → 값이 문자열일 때만 비교한다
     .superRefine((d, ctx) => {
+      refineUsage(d, ctx, today);
       if (hadPhotos && d.photos.length === 0) ctx.addIssue({ code: "custom", path: ["photos"], message: v.photosRequired });
       const min = Number(d.minOrderQuantity);
       const sales = Number(d.salesQuantity);

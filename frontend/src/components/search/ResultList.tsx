@@ -21,6 +21,8 @@ import { nextSort, sortStateOf, type ColumnSortValues } from "@/lib/columnSort";
 import { compareBlock, MAX_COMPARE } from "@/lib/compare";
 import { formatPrice } from "@/lib/format";
 import { formatRegDate } from "@/lib/listingDetail";
+import { USED_STATE } from "@/lib/validation/listing";
+import { listing } from "@/messages/listing";
 import { selection, selectionKey, useSelection } from "@/lib/selection";
 import { pendingLabel, salesHref } from "@/lib/tradeCounts";
 import { MAX_CART_ADD } from "@/lib/validation/cart";
@@ -82,7 +84,7 @@ const listColumns: Column[] = [
   { label: c.brand, sort: LISTING_SORT_COLUMNS.brand, width: "w-24", title: (i) => i.prodBrand, cell: (i) => i.prodBrand },
   { label: c.price, sort: LISTING_SORT_COLUMNS.price, width: "w-28", align: "right", mono: true, strong: true, cell: (i) => formatPrice(i.salesUnitPrice) },
   { label: c.quantity, sort: LISTING_SORT_COLUMNS.stock, width: "w-20", align: "right", mono: true, cell: (i) => (i.stockQuantity === null ? DASH : qty.format(i.stockQuantity)) },
-  { label: c.state, sort: LISTING_SORT_COLUMNS.state, width: "w-22", cell: (i, done) => (done ? <CompletedBadge /> : i.prodState) },
+  { label: c.state, sort: LISTING_SORT_COLUMNS.state, width: "w-30", title: (i) => stateText(i), cell: (i, done) => (done ? <CompletedBadge /> : stateText(i)) },
   { label: c.category, sort: LISTING_SORT_COLUMNS.category, width: "w-32", title: (i) => i.categoryPath ?? i.category, cell: (i) => (i.categoryPath ? leafCategoryName(i.categoryPath) : i.category) },
   { label: c.minOrder, sort: LISTING_SORT_COLUMNS.minOrder, width: "w-32", align: "right", mono: true, cell: (i) => (i.minOrderQuantity === null ? DASH : qty.format(i.minOrderQuantity)) },
   { label: c.orderUnit, sort: LISTING_SORT_COLUMNS.orderUnit, width: "w-24", align: "right", mono: true, cell: (i) => (i.orderUnit === null ? DASH : qty.format(i.orderUnit)) },
@@ -480,7 +482,7 @@ export function ResultList({ items, query, total, scope = "search", pendingCount
                   {item.prodNo && <span className="num"> · {item.prodNo}</span>}
                 </p>
                 <div className="flex items-center gap-2 text-xs">
-                  {done ? <CompletedBadge /> : <span className="text-ink-2">{item.prodState}</span>}
+                  {done ? <CompletedBadge /> : <span className="text-ink-2">{stateText(item)}</span>}
                   <span className="tabular-nums text-ink-2">{item.stockQuantity === null ? DASH : `${qty.format(item.stockQuantity)}${r.qtyUnit}`}</span>
                   <span className="num font-semibold">{formatPrice(item.salesUnitPrice)}</span>
                   <span className="ml-auto flex gap-1.5">
@@ -536,6 +538,11 @@ function ExtraChips({ item }: { item: ListingSearchItem }) {
       ))}
     </ul>
   );
+}
+
+/** 중고는 사용기간을 곁에 (2026-11-30). 사용기간이 없는 옛 중고는 상태만 */
+function stateText(item: Pick<ListingSearchItem, "prodState" | "usePeriod">): string {
+  return item.prodState === USED_STATE && item.usePeriod !== null ? listing.detail.usedState(item.usePeriod) : item.prodState;
 }
 
 // 유무만 보이는 열(상품설명·대체품·테스트리포트·정품인증서). 요구 화면대로 O / X

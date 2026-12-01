@@ -140,7 +140,7 @@ class TradeApiTest {
 		productRepository.saveAndFlush(Product.builder().prodId("TRADEAPI01").majorCategory("P01").middleCategory("Q01").minorCategory("R001")
 			.prodName("서버 R740").prodBrand("Dell").regDate(REG_DATE).build());
 		listingRepository.saveAndFlush(Listing.builder().userId(sellerId).regDate(REG_DATE).prodId("TRADEAPI01")
-			.tradeType("등록").prodState("신품대비 90%").salesUnitPrice(price).salesQuantity(stock).stockQuantity(stock)
+			.tradeType("등록").prodState("단순 개봉").salesUnitPrice(price).salesQuantity(stock).stockQuantity(stock)
 			.minOrderQuantity(minOrder).orderUnit(unit).deliveryDate(deliveryDate == null ? "2099-12-31" : deliveryDate).build());
 	}
 
@@ -184,7 +184,7 @@ class TradeApiTest {
 		var row = jdbc.queryForMap("select * from trd_trade_info where user_id = ?", buyerId);
 		assertThat(row.get("seller_id")).isEqualTo(sellerId);
 		assertThat(row.get("prod_id")).isEqualTo("TRADEAPI01");
-		assertThat(row.get("prod_state")).isEqualTo("신품대비 90%");
+		assertThat(row.get("prod_state")).isEqualTo("단순 개봉");
 		assertThat(row.get("sales_unit_price")).isEqualTo(1000);
 		assertThat(row.get("stock_quantity")).isEqualTo(10);
 		assertThat(row.get("prov_date")).isEqualTo("2099-12-31");
@@ -390,7 +390,7 @@ class TradeApiTest {
 		// 판매자 수정: 단가 2000 으로 바꾸고 커밋 전에 멈춘다 (행 잠금을 쥔 채)
 		CompletableFuture<Void> edit = CompletableFuture.runAsync(() -> tx.executeWithoutResult(s -> {
 			listingService.update(sellerId, REG_DATE, sellerId, new ListingUpdateRequest(null, null, 2000, null, null, null,
-					null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+					null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 			edited.countDown();
 			try {
 				release.await(10, TimeUnit.SECONDS);
@@ -647,7 +647,7 @@ class TradeApiTest {
 		productRepository.saveAndFlush(Product.builder().prodId("TRADEAPI02").majorCategory("P01").middleCategory("Q01").minorCategory("R001")
 			.prodName("스위치 C9300").prodBrand("Cisco").regDate(REG_DATE_2).build());
 		listingRepository.saveAndFlush(Listing.builder().userId(sellerId).regDate(REG_DATE_2).prodId("TRADEAPI02")
-			.tradeType("등록").prodState("신품").salesUnitPrice(500).salesQuantity(100).stockQuantity(100)
+			.tradeType("등록").prodState("미개봉").salesUnitPrice(500).salesQuantity(100).stockQuantity(100)
 			.minOrderQuantity(1).orderUnit(1).deliveryDate("2026-12-31").build());
 	}
 

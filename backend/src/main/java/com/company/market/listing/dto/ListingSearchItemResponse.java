@@ -20,6 +20,7 @@ public record ListingSearchItemResponse(
 		boolean hasTestReport,
 		boolean hasCertificate,
 		String prodState,
+		Integer usePeriod,
 		Integer stockQuantity,
 		Integer salesUnitPrice,
 		String deliveryDate,

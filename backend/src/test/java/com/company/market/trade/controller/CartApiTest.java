@@ -119,7 +119,7 @@ class CartApiTest {
 		productRepository.saveAndFlush(Product.builder().prodId(prodId).majorCategory("P01").middleCategory("Q01").minorCategory("R001")
 			.prodName(name).prodBrand("Dell").regDate(regDate).build());
 		listingRepository.saveAndFlush(Listing.builder().userId(sellerId).regDate(regDate).prodId(prodId)
-			.tradeType("등록").prodState("신품").salesUnitPrice(price).salesQuantity(stock).stockQuantity(stock)
+			.tradeType("등록").prodState("미개봉").salesUnitPrice(price).salesQuantity(stock).stockQuantity(stock)
 			.minOrderQuantity(1).orderUnit(1).deliveryDate("20991231").build());
 	}
 
@@ -208,7 +208,7 @@ class CartApiTest {
 		assertThat(cart).containsEntry("user_id", buyerId).containsEntry("trade_id", trade.get("trade_id"))
 			.containsEntry("cart_type", "장바구니").containsEntry("seller_id", sellerId).containsEntry("prod_no", "CARTAPI001")
 			.containsEntry("prod_name", "서버 R740").containsEntry("manufacturer", "Dell").containsEntry("prod_spec_info", "")
-			.containsEntry("prod_state", "신품").containsEntry("prov_date", "20991231").containsEntry("order_unit_price", 1000)
+			.containsEntry("prod_state", "미개봉").containsEntry("prov_date", "20991231").containsEntry("order_unit_price", 1000)
 			.containsEntry("order_quantity", 3).containsEntry("req_deli_date", "20991101").containsEntry("remarks", "빨리");
 		assertThat(cart.get("reg_date").toString()).hasSize(14);
 		assertThat(jdbc.queryForList("select ser_no from trd_cart_info order by ser_no", Integer.class)).containsExactly(1, 2);
@@ -340,11 +340,11 @@ class CartApiTest {
 			String prod = "CARTFULL%02d".formatted(i);
 			jdbc.update("insert into trd_prod_master (prod_id, major_category, middle_category, minor_category, prod_name, prod_brand, reg_date) values (?, 'P01', 'Q01', 'R001', ?, 'Dell', ?)",
 					prod, "상품" + i, reg);
-			jdbc.update("insert into trd_prod_reg (user_id, reg_date, prod_id, trade_type, prod_state, sales_unit_price, sales_quantity, stock_quantity, prov_date) values (?, ?, ?, '등록', '신품', 100, 1, 1, '2099-12-31')",
+			jdbc.update("insert into trd_prod_reg (user_id, reg_date, prod_id, trade_type, prod_state, sales_unit_price, sales_quantity, stock_quantity, prov_date) values (?, ?, ?, '등록', '미개봉', 100, 1, 1, '2099-12-31')",
 					sellerId, reg, prod);
 			jdbc.update("insert into trd_trade_info (user_id, trade_id, trade_type, seller_id, prod_reg_date, prod_id, order_unit_price, order_quantity, prov_date, req_deli_date, trade_stats) values (?, ?, '구매검토', ?, ?, ?, 100, 1, '2099-12-31', '2099-12-31', '장바구니')",
 					buyerId, "260920%05d".formatted(i), sellerId, reg, prod);
-			jdbc.update("insert into trd_cart_info (user_id, trade_id, ser_no, cart_type, seller_id, prod_date, prod_name, prod_no, prod_spec_info, prod_state, prov_date, order_unit_price, order_quantity, req_deli_date, reg_date) values (?, ?, ?, '장바구니', ?, ?, ?, ?, '', '신품', '2099-12-31', 100, 1, '2099-12-31', '20261020000000')",
+			jdbc.update("insert into trd_cart_info (user_id, trade_id, ser_no, cart_type, seller_id, prod_date, prod_name, prod_no, prod_spec_info, prod_state, prov_date, order_unit_price, order_quantity, req_deli_date, reg_date) values (?, ?, ?, '장바구니', ?, ?, ?, ?, '', '미개봉', '2099-12-31', 100, 1, '2099-12-31', '20261020000000')",
 					buyerId, "260920%05d".formatted(i), i + 1, sellerId, reg, "상품" + i, prod);
 		}
 		add(buyer, REG_A, REG_B).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CART_FULL"));

@@ -71,7 +71,7 @@ class CartBulkConditionsServiceTest {
 
 	/** 기본 매물: 신품, 재고 50, 제공가능일 2099-12-31, 보증·증빙 없음 */
 	private Listing.ListingBuilder base(String seller, String regDate, int price) {
-		return Listing.builder().userId(seller).regDate(regDate).prodId(master.getProdId()).tradeType("등록").prodState("신품").salesUnitPrice(price)
+		return Listing.builder().userId(seller).regDate(regDate).prodId(master.getProdId()).tradeType("등록").prodState("미개봉").salesUnitPrice(price)
 			.salesQuantity(50).minOrderQuantity(1).orderUnit(1).deliveryDate("2099-12-31").stockQuantity(50);
 	}
 
@@ -105,20 +105,20 @@ class CartBulkConditionsServiceTest {
 	@Test
 	@DisplayName("최소 상태: 그 단계 이상만 기본으로 뽑히고, 더 낮은 매물은 다른 점과 함께 남는다(더 싸도 안 뽑힘)")
 	void minState() {
-		save(base(sellerA, "20261105100000", 1000).prodState("신품대비 80~89%"));
-		save(base(sellerB, "20261105100001", 900).prodState("신품대비 70~79%"));
+		save(base(sellerA, "20261105100000", 1000).prodState("단순 개봉"));
+		save(base(sellerB, "20261105100001", 900).prodState("중고"));
 
-		CartBulkRowResult r = only(row("신품대비 80~89%", null, null, null, null, null, null, null));
+		CartBulkRowResult r = only(row("단순 개봉", null, null, null, null, null, null, null));
 
 		assertThat(r.chosen().sellerId()).isEqualTo(sellerA.toString());
 		assertThat(option(r, sellerB).reason()).isNull();
 		assertThat(option(r, sellerB).mismatches()).anySatisfy(m -> assertThat(m).contains("상태").contains("낮아요"));
 		assertThat(option(r, sellerA).mismatches()).isEmpty();
-		// "50% 미만"이 최소면 모든 상태가 통과, "신품"이면 신품만
-		CartBulkRowResult anyState = only(row("신품대비 50% 미만", null, null, null, null, null, null, null));
+		// "50% 미만"이 최소면 모든 상태가 통과, "미개봉"이면 신품만
+		CartBulkRowResult anyState = only(row("중고", null, null, null, null, null, null, null));
 		assertThat(anyState.status()).isEqualTo(Status.CHOOSE);
 		assertThat(recommended(anyState)).isEqualTo(sellerB.toString());
-		assertThat(only(row("신품", null, null, null, null, null, null, null)).status()).isEqualTo(Status.CHOOSE);
+		assertThat(only(row("미개봉", null, null, null, null, null, null, null)).status()).isEqualTo(Status.CHOOSE);
 	}
 
 	@Test
@@ -228,9 +228,9 @@ class CartBulkConditionsServiceTest {
 	@Test
 	@DisplayName("카드 순서는 고정: 단가 낮은 순 → 보증 긴 순 → 상태 좋은 순. 맞는 매물이 여럿이면 미리 고르지 않고 맨 위가 추천")
 	void cardOrder() {
-		save(base(sellerA, "20261105100000", 1000).prodState("신품대비 80~89%").warrantyPeriod(360));
-		save(base(sellerB, "20261105100001", 900).prodState("신품대비 70~79%").warrantyPeriod(90));
-		save(base(sellerC, "20261105100002", 1200).prodState("신품").warrantyPeriod(180));
+		save(base(sellerA, "20261105100000", 1000).prodState("단순 개봉").warrantyPeriod(360));
+		save(base(sellerB, "20261105100001", 900).prodState("중고").warrantyPeriod(90));
+		save(base(sellerC, "20261105100002", 1200).prodState("미개봉").warrantyPeriod(180));
 
 		CartBulkRowResult r = only(plain());
 
@@ -243,14 +243,14 @@ class CartBulkConditionsServiceTest {
 	@Test
 	@DisplayName("같은 단가면 보증이 긴 쪽, 그다음 상태가 좋은 쪽이 먼저")
 	void priceTieBreaks() {
-		save(base(sellerA, "20261105100000", 1000).warrantyPeriod(90).prodState("신품"));
-		save(base(sellerB, "20261105100001", 1000).warrantyPeriod(360).prodState("신품대비 70~79%"));
+		save(base(sellerA, "20261105100000", 1000).warrantyPeriod(90).prodState("미개봉"));
+		save(base(sellerB, "20261105100001", 1000).warrantyPeriod(360).prodState("중고"));
 		assertThat(recommended(only(plain()))).isEqualTo(sellerB.toString());
 
 		cleanUp();
 		setUp();
-		save(base(sellerA, "20261105100000", 1000).warrantyPeriod(360).prodState("신품대비 70~79%"));
-		save(base(sellerB, "20261105100001", 1000).warrantyPeriod(360).prodState("신품"));
+		save(base(sellerA, "20261105100000", 1000).warrantyPeriod(360).prodState("중고"));
+		save(base(sellerB, "20261105100001", 1000).warrantyPeriod(360).prodState("미개봉"));
 		assertThat(recommended(only(plain()))).isEqualTo(sellerB.toString());
 	}
 
@@ -332,7 +332,7 @@ class CartBulkConditionsServiceTest {
 	void legacyStateWithCondition() {
 		save(base(sellerA, "20261105100000", 1000).prodState("양호"));
 
-		CartBulkRowResult r = only(row("신품대비 50% 미만", null, null, null, null, null, null, null));
+		CartBulkRowResult r = only(row("중고", null, null, null, null, null, null, null));
 
 		assertThat(r.status()).isEqualTo(Status.CHOOSE);
 		assertThat(option(r, sellerA).mismatches()).anySatisfy(m -> assertThat(m).contains("알 수 없"));

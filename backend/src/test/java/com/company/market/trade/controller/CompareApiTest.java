@@ -116,7 +116,7 @@ class CompareApiTest {
 		productRepository.saveAndFlush(Product.builder().prodId(prodId).majorCategory("P01").middleCategory("Q01")
 			.minorCategory(minor).prodName(name).prodBrand("Dell").regDate(regDate).build());
 		listingRepository.saveAndFlush(Listing.builder().userId(sellerId).regDate(regDate).prodId(prodId)
-			.tradeType("등록").prodState("신품").salesUnitPrice(1000).salesQuantity(10).stockQuantity(stock)
+			.tradeType("등록").prodState("미개봉").salesUnitPrice(1000).salesQuantity(10).stockQuantity(stock)
 			.minOrderQuantity(1).orderUnit(1).deliveryDate("2099-12-31").build());
 		if (stock == 0) {
 			jdbc.update("update trd_prod_reg set dt_expire = '20261029100000' where reg_date = ?", regDate);

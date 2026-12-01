@@ -55,7 +55,7 @@ class DateDigitsMigrationTest {
 			jdbc.update("""
 					insert into datetest.trd_prod_reg (user_id, reg_date, prod_id, trade_type, prod_state, sales_unit_price,
 						sales_quantity, prov_date)
-					values (?, ?, 'DATEMIG01', '등록', '신품', 1000, 10, ?)
+					values (?, ?, 'DATEMIG01', '등록', '미개봉', 1000, 10, ?)
 					""", seller, r[0], r[1]);
 		}
 		flyway(null).migrate();

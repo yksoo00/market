@@ -59,7 +59,7 @@ class ListingBulkParserTest {
 	}
 
 	private static Object[] line(Object name, Object price, Object date) {
-		return new Object[] { name, "Cisco", null, null, "E01-F01-G001", null, "신품", price, 3, null, null, date, "메모" };
+		return new Object[] { name, "Cisco", null, null, "E01-F01-G001", null, "미개봉", price, 3, null, null, date, "메모", null, null };
 	}
 
 	private List<BulkRowDto> parse(byte[] bytes) {
@@ -77,7 +77,7 @@ class ListingBulkParserTest {
 		assertThat(r.prodName()).isEqualTo("스위치 C9300");
 		assertThat(r.prodBrand()).isEqualTo("Cisco");
 		assertThat(r.categoryCode()).isEqualTo("E01-F01-G001");
-		assertThat(r.prodState()).isEqualTo("신품");
+		assertThat(r.prodState()).isEqualTo("미개봉");
 		assertThat(r.salesQuantity()).isEqualTo("3");
 		assertThat(r.deliveryDate()).isEqualTo("2026-12-01");
 		assertThat(r.description()).isEqualTo("메모");
@@ -90,6 +90,17 @@ class ListingBulkParserTest {
 		List<BulkRowDto> rows = parse(workbook(ListingBulkParser.HEADER_LABELS, List.<Object[]>of(line("A", 1, LocalDate.of(2026, 12, 5)))));
 
 		assertThat(rows.get(0).deliveryDate()).isEqualTo("2026-12-05");
+	}
+
+	@Test
+	@DisplayName("제조년월 칸의 날짜 셀(Excel 이 2024-03 을 날짜로 바꾼 것)은 yyyyMM 이 된다")
+	void mfgYmDateCell() throws IOException {
+		Object[] row = line("A", 1, "2026-12-01");
+		row[13] = LocalDate.of(2024, 3, 1);
+
+		List<BulkRowDto> rows = parse(workbook(ListingBulkParser.HEADER_LABELS, List.<Object[]>of(row)));
+
+		assertThat(rows.get(0).mfgYm()).isEqualTo("202403");
 	}
 
 	@Test
@@ -158,7 +169,7 @@ class ListingBulkParserTest {
 	@DisplayName("새 양식(사용자가 아는 칸만)은 상품ID·분류번호·카테고리 코드 칸 없이도 읽는다")
 	void readsNewTemplateWithoutHiddenColumns() throws IOException {
 		assertThat(ListingBulkParser.TEMPLATE_LABELS).doesNotContain("상품ID", "분류번호", "카테고리 코드");
-		Object[] row = { "스위치 C9300", "Cisco", "C9300-24T", "신품", 500000, 3, "2026-12-01", 2, 1, "메모" };
+		Object[] row = { "스위치 C9300", "Cisco", "C9300-24T", "미개봉", 500000, 3, "2026-12-01", 2, 1, "메모" };
 
 		List<BulkRowDto> rows = parse(workbook(ListingBulkParser.TEMPLATE_LABELS, List.<Object[]>of(row)));
 
@@ -166,7 +177,7 @@ class ListingBulkParserTest {
 		assertThat(r.prodName()).isEqualTo("스위치 C9300");
 		assertThat(r.prodBrand()).isEqualTo("Cisco");
 		assertThat(r.prodNo()).isEqualTo("C9300-24T");
-		assertThat(r.prodState()).isEqualTo("신품");
+		assertThat(r.prodState()).isEqualTo("미개봉");
 		assertThat(r.salesUnitPrice()).isEqualTo("500000");
 		assertThat(r.salesQuantity()).isEqualTo("3");
 		assertThat(r.deliveryDate()).isEqualTo("2026-12-01");
@@ -182,7 +193,7 @@ class ListingBulkParserTest {
 	@DisplayName("필수(*) 6칸만 있는 양식도 읽는다. 선택 칸 헤더가 없어도 거절하지 않는다")
 	void readsOnlyRequiredColumns() throws IOException {
 		List<String> required = List.of("상품명*", "제조사*", "상품상태*", "단가*", "수량*", "제공가능일*");
-		Object[] row = { "스위치", "Cisco", "신품", 1000, 2, "2026-12-01" };
+		Object[] row = { "스위치", "Cisco", "미개봉", 1000, 2, "2026-12-01" };
 
 		List<BulkRowDto> rows = parse(workbook(required, List.<Object[]>of(row)));
 

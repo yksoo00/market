@@ -27,6 +27,7 @@ interface FieldBase {
 /** 팝업 안에서 한 번에 [적용]하는 묶음(group)의 칸 */
 export type GroupItem =
   | { kind: "date"; key: string; label: string; suffix?: string }
+  | { kind: "month"; key: string; label: string; suffix?: string }
   | { kind: "select"; key: string; label: string; options: { value: string; label: string }[] }
   | { kind: "text"; key: string; label: string; placeholder?: string }
   | { kind: "number"; key: string; label: string; suffix?: string }

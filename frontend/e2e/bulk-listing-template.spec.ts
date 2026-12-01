@@ -51,7 +51,7 @@ async function register(page: Page, prodName: string) {
   await page.getByRole("button", { name: "인텔 CPU" }).click();
   await page.locator('input[name="prodBrand"]').fill("Dell");
   await page.locator('input[name="prodName"]').fill(prodName);
-  await page.locator("#prodState").selectOption("신품");
+  await page.locator("#prodState").selectOption("미개봉");
   await page.locator('input[name="salesUnitPrice"]').fill("10000");
   await page.locator('input[type="file"][accept*=".jpg"]').setInputFiles({
     name: "main.jpg",
@@ -70,7 +70,7 @@ const HEADERS = ["상품명*", "제조사*", "상품번호", "상품상태*", "�
 
 function line(name: string, quantity: string): (string | null)[] {
   const date = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
-  return [name, "Dell", null, "신품", "20000", quantity, date, null, null, null];
+  return [name, "Dell", null, "미개봉", "20000", quantity, date, null, null, null];
 }
 
 test("새 양식: 사용자가 모르는 칸 없이 올리고 → 새 상품은 화면에서 카테고리를 골라 → 확정", async ({ page }) => {

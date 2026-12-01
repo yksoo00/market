@@ -3,6 +3,7 @@ package com.company.market.listing.controller;
 import com.company.market.TestUids;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
@@ -126,7 +127,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 X","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":500000,"salesQuantity":3,
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":500000,"salesQuantity":3,
 					 "photos":["%s","%s"]}
 					""".formatted(p1, p2)))
 			.andExpect(status().isCreated())
@@ -154,7 +155,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 N","prodBrand":"삼성",
-					 "tradeType":"등록","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					 "tradeType":"등록","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.deliveryDate").value("제공가능일을 입력해 주세요."));
@@ -176,7 +177,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 Y","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":2000000000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":2000000000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.salesUnitPrice").isString());
@@ -199,7 +200,7 @@ class ListingApiTest {
 			mvc.perform(post("/api/v1/listings").cookie(authCookie)
 					.contentType(MediaType.APPLICATION_JSON).content("""
 						{"categoryCode":"P01-Q01-R001","prodName":"노트북 Z1","prodBrand":"삼성",
-						 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1%s}
+						 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1%s}
 						""".formatted(photos)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fields.photos").value("대표 사진을 올려 주세요."));
@@ -209,7 +210,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(other).with(mainPhoto(other))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 Z2","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1,
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1,
 					 "photos":["%s","%s","%s","%s"]}
 					""".formatted(uploaded(other, UploadKind.LISTING_PHOTO), uploaded(other, UploadKind.LISTING_PHOTO),
 						uploaded(other, UploadKind.LISTING_PHOTO), uploaded(other, UploadKind.LISTING_PHOTO))))
@@ -223,7 +224,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 P1","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1,
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1,
 					 "photos":["a.jpg","b.jpg","c.jpg","d.jpg","e.jpg"]}
 					"""))
 			.andExpect(status().isBadRequest())
@@ -233,7 +234,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 P2","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1,
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1,
 					 "photos":["%s"]}
 					""".formatted(tooLong)))
 			.andExpect(status().isBadRequest())
@@ -246,7 +247,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 P3","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1,
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1,
 					 "photos":["  "]}
 					"""))
 			.andExpect(status().isBadRequest())
@@ -259,7 +260,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 P4","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":5,
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":5,
 					 "minOrderQuantity":10}
 					"""))
 			.andExpect(status().isBadRequest())
@@ -274,7 +275,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 T","prodBrand":"삼성 ",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data.prodId").value(prodId));
@@ -282,7 +283,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(otherUserCookie()).with(mainPhoto(otherUserCookie()))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":" 노트북 T","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data.prodId").value(prodId));
@@ -296,7 +297,7 @@ class ListingApiTest {
 		MvcResult created = mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 G","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isCreated()).andReturn();
 		String regDate = created.getResponse().getContentAsString().replaceAll(".*\"regDate\":\"([^\"]+)\".*", "$1");
@@ -325,7 +326,7 @@ class ListingApiTest {
 			mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 					.contentType(MediaType.APPLICATION_JSON).content("""
 						{"categoryCode":"%s","prodName":"노트북 C2","prodBrand":"삼성",
-						 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+						 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 						""".formatted(code)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fields.categoryCode").value("없는 카테고리 코드입니다."));
@@ -338,7 +339,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 S","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":7,"stockQuantity":2}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":7,"stockQuantity":2}
 					"""))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data.stockQuantity").value(7));
@@ -353,7 +354,7 @@ class ListingApiTest {
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 D","prodBrand":"삼성",
 					 "prodNo":"MODEL-1","prodSpecInfo":"i7/16GB/512GB",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1,
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1,
 					 "listingDataSheet":"%s"}
 					""".formatted(sheet)))
 			.andExpect(status().isCreated())
@@ -372,7 +373,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 K1","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1,
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1,
 					 "photos":["%s","%s"],"listingDataSheet":"%s","productDataSheet":"%s"}
 					""".formatted(p1, p2, sheet, sheet)))
 			.andExpect(status().isCreated())
@@ -508,19 +509,67 @@ class ListingApiTest {
 	}
 
 	@Test
-	@DisplayName("상품상태는 드롭다운 구간 값(신품, 신품대비 90~99% … 50~59%, 50% 미만)만 받는다")
+	@DisplayName("상품상태는 미개봉·단순 개봉·중고만 받는다")
 	void prodStateFormat() throws Exception {
 		String regDate = createListing(authCookie);
-		for (String ok : new String[] { "신품", "신품대비 90~99%", "신품대비 80~89%", "신품대비 70~79%", "신품대비 60~69%",
-				"신품대비 50~59%", "신품대비 50% 미만" }) {
+		for (String ok : new String[] { "미개봉", "단순 개봉" }) {
 			patchListing(regDate, "{\"prodState\":\"%s\"}".formatted(ok)).andExpect(status().isOk());
 		}
-		for (String bad : new String[] { "new", "신품대비 70%", "신품대비 40~49%", "신품대비 90~100%", "신품대비 50%미만" }) {
+		patchListing(regDate, "{\"prodState\":\"중고\",\"usePeriod\":3}").andExpect(status().isOk());
+		for (String bad : new String[] { "new", "신품", "신품대비 80~89%", "단순개봉" }) {
 			patchListing(regDate, "{\"prodState\":\"%s\"}".formatted(bad)).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fields.prodState").isString());
 		}
 		createWithFields("노트북 S1", "\"prodState\":\"양호\"").andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.prodState").isString());
+	}
+
+	@Test
+	@DisplayName("사용기간: 중고는 필수(0~600), 다른 상태는 보내면 400")
+	void usePeriodRules() throws Exception {
+		createWithFields("노트북 U1", "\"prodState\":\"중고\"").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.fields.usePeriod").value("중고는 사용기간을 입력해 주세요."));
+		createWithFields("노트북 U2", "\"prodState\":\"미개봉\",\"usePeriod\":1").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.fields.usePeriod").value("사용기간은 중고일 때만 입력합니다."));
+		for (int bad : new int[] { -1, 601 }) {
+			createWithFields("노트북 U3", "\"prodState\":\"중고\",\"usePeriod\":%d".formatted(bad)).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields.usePeriod").value("사용기간은 0~600개월입니다."));
+		}
+		String regDate = createListing(authCookie);
+		for (int ok : new int[] { 0, 600 }) {
+			patchListing(regDate, "{\"prodState\":\"중고\",\"usePeriod\":%d}".formatted(ok)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.usePeriod").value(ok));
+		}
+		patchListing(regDate, "{\"prodState\":\"미개봉\"}").andExpect(status().isOk());
+		assertThat(jdbc.queryForObject("select use_period from trd_prod_reg where user_id = ? and reg_date = ?", Integer.class,
+				userId, regDate)).isNull();
+	}
+
+	@Test
+	@DisplayName("사용기간이 빈 옛 중고 매물은 재고만 고쳐도 사용기간을 요구하고, 상태를 바꾸면 통과")
+	void legacyUsedListingNeedsUsePeriod() throws Exception {
+		String regDate = createListing(authCookie);
+		jdbc.update("update trd_prod_reg set prod_state = '중고' where user_id = ? and reg_date = ?", userId, regDate);
+		patchListing(regDate, "{\"stockQuantity\":1}").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.fields.usePeriod").isString());
+		patchListing(regDate, "{\"stockQuantity\":1,\"usePeriod\":14}").andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("제조년월: 198001 ~ 한국 날짜의 이번 달, 수정에서 빈 글자는 비우기")
+	void mfgYmRules() throws Exception {
+		YearMonth now = YearMonth.now(ZoneId.of("Asia/Seoul"));
+		DateTimeFormatter ym = DateTimeFormatter.ofPattern("yyyyMM");
+		for (String bad : new String[] { now.plusMonths(1).format(ym), "202413", "202400", "197912", "2024-3" }) {
+			createWithFields("노트북 Y1", "\"mfgYm\":\"%s\"".formatted(bad)).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields.mfgYm").isString());
+		}
+		String regDate = createListing(authCookie);
+		for (String ok : new String[] { "198001", now.format(ym) }) {
+			patchListing(regDate, "{\"mfgYm\":\"%s\"}".formatted(ok)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.mfgYm").value(ok));
+		}
+		patchListing(regDate, "{\"mfgYm\":\"\"}").andExpect(status().isOk()).andExpect(jsonPath("$.data.mfgYm").doesNotExist());
 	}
 
 	@Test
@@ -633,7 +682,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie)).header("Idempotency-Key", key)
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 I3","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1,"minOrderQuantity":5}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1,"minOrderQuantity":5}
 					"""))
 			.andExpect(status().isBadRequest());
 
@@ -649,7 +698,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(otherUserCookie()).with(mainPhoto(otherUserCookie())).header("Idempotency-Key", key)
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 I5","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data.prodName").value("노트북 I5"));
@@ -666,7 +715,7 @@ class ListingApiTest {
 		return mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie)).header("Idempotency-Key", key)
 			.contentType(MediaType.APPLICATION_JSON).content("""
 				{"categoryCode":"P01-Q01-R001","prodName":"%s","prodBrand":"삼성",
-				 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+				 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 				""".formatted(prodName)));
 	}
 
@@ -674,7 +723,7 @@ class ListingApiTest {
 		return mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 			.contentType(MediaType.APPLICATION_JSON).content("""
 				{"categoryCode":"P01-Q01-R001","prodName":"%s","prodBrand":"삼성",
-				 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1,%s}
+				 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1,%s}
 				""".formatted(prodName, extraJson)));
 	}
 
@@ -682,7 +731,7 @@ class ListingApiTest {
 		return mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 			.contentType(MediaType.APPLICATION_JSON).content("""
 				{"categoryCode":"P01-Q01-R001","prodName":"%s","prodBrand":"삼성",
-				 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1,
+				 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1,
 				 "photos":["%s"]}
 				""".formatted(prodName, photoKey)));
 	}
@@ -819,7 +868,7 @@ class ListingApiTest {
 		MvcResult created = mvc.perform(post("/api/v1/listings").cookie(cookie).with(mainPhoto(cookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 U","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":500000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":500000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isCreated()).andReturn();
 		return created.getResponse().getContentAsString().replaceAll(".*\"regDate\":\"([^\"]+)\".*", "$1");
@@ -868,7 +917,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"NOPE-CODE","prodName":"노트북 C1","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":500000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":500000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.categoryCode").value("없는 카테고리 코드입니다."));
@@ -891,7 +940,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001X","prodName":"노트북 C2","prodBrand":"삼성",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":500000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":500000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.categoryCode").isString());
@@ -1048,7 +1097,7 @@ class ListingApiTest {
 		MvcResult created = mvc.perform(post("/api/v1/listings").cookie(cookie).with(mainPhoto(cookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"%s","prodBrand":"%s","prodNo":%s,
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":500000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":500000,"salesQuantity":1}
 					""".formatted(name, brand, prodNo == null ? "null" : "\"" + prodNo + "\"")))
 			.andExpect(status().isCreated()).andReturn();
 		return created.getResponse().getContentAsString().replaceAll(".*\"regDate\":\"([^\"]+)\".*", "$1");
@@ -1141,7 +1190,7 @@ class ListingApiTest {
 			ResultActions result = mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 B%d","prodBrand":"%s",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					""".formatted(length, "가".repeat(length))));
 			if (length == 41) {
 				result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.prodBrand").isString());
@@ -1165,7 +1214,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(other).with(mainPhoto(other))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"노트북 L60","prodBrand":"삼성","prodUsefulLife":60,
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isCreated());
 	}
@@ -1197,7 +1246,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie)
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"prodId":"KP-2026-900007","prodClassNo":"X","prodUsefulLife":3,"warrantyMethod":"W","alterProdName":"A",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data.prodId").value("KP-2026-900007"))
@@ -1224,10 +1273,10 @@ class ListingApiTest {
 		createProduct(otherUserCookie(), "노트북 U", "삼성", "OLD");
 		String mine = createProduct(authCookie, "노트북 U", "삼성", null);
 
-		patchListing(mine, "{\"prodNo\":\"N-3\",\"prodState\":\"신품대비 90~99%\"}")
+		patchListing(mine, "{\"prodNo\":\"N-3\",\"prodState\":\"단순 개봉\"}")
 			.andExpect(status().isUnprocessableEntity());
 
-		assertThat(jdbc.queryForObject("select prod_state from trd_prod_reg where user_id = ? and reg_date = ?", String.class, userId, mine)).isEqualTo("신품");
+		assertThat(jdbc.queryForObject("select prod_state from trd_prod_reg where user_id = ? and reg_date = ?", String.class, userId, mine)).isEqualTo("미개봉");
 	}
 
 	@Test
@@ -1302,7 +1351,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie)
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"prodId":"KP-2026-900001","categoryCode":"NOPE","prodName":"무시될 이름","prodBrand":"무시",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data.prodId").value("KP-2026-900001"))
@@ -1325,7 +1374,7 @@ class ListingApiTest {
 
 		mvc.perform(post("/api/v1/listings").cookie(authCookie)
 				.contentType(MediaType.APPLICATION_JSON).content("""
-					{"prodId":"KP-2026-900001","tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1,
+					{"prodId":"KP-2026-900001","tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1,
 					 "photos":["%s"],"listingDataSheet":"%s"}
 					""".formatted(photo, sheet)))
 			.andExpect(status().isCreated())
@@ -1343,7 +1392,7 @@ class ListingApiTest {
 
 		mvc.perform(post("/api/v1/listings").cookie(authCookie)
 				.contentType(MediaType.APPLICATION_JSON).content("""
-					{"prodId":"KP-2026-900001","tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					{"prodId":"KP-2026-900001","tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.photos").value("대표 사진을 올려 주세요."));
@@ -1354,7 +1403,7 @@ class ListingApiTest {
 	void unknownProdIdIsBadRequest() throws Exception {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
-					{"prodId":"KP-2026-999999","tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					{"prodId":"KP-2026-999999","tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.prodId").value("없는 상품입니다."));
@@ -1365,7 +1414,7 @@ class ListingApiTest {
 	void directInputRequiresProductFields() throws Exception {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
-					{"tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1}
+					{"tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
 					"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.categoryCode").value("필수 입력입니다."))
@@ -1381,7 +1430,7 @@ class ListingApiTest {
 		mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
 				.contentType(MediaType.APPLICATION_JSON).content("""
 					{"categoryCode":"P01-Q01-R001","prodName":"새 마스터","prodBrand":"새제조사",
-					 "tradeType":"등록","deliveryDate":"20991231","prodState":"신품","salesUnitPrice":1000,"salesQuantity":1,"listingDataSheet":"%s"}
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1,"listingDataSheet":"%s"}
 					""".formatted(sheet)))
 			.andExpect(status().isCreated());
 

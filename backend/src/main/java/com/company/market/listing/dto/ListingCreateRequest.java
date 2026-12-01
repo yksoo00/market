@@ -42,19 +42,22 @@ public record ListingCreateRequest(
 		@Size(max = 100) String listingDataSheet,
 		// 대표 사진(첫 장) 필수 — 등록 화면의 규칙과 같다. 단 마스터를 골랐고 그 마스터에 사진이 있으면 비워도 된다(서비스가 검사).
 		// 수정(ListingUpdateRequest)은 옛 매물도 열 수 있어 필수로 하지 않는다
-		@Size(max = 4) List<@NotBlank @Size(max = 100) String> photos) {
+		@Size(max = 4) List<@NotBlank @Size(max = 100) String> photos,
+		// 제조년월 yyyyMM(선택)·사용기간 개월(중고만 필수). 상태와의 관계·연월 범위는 서비스(UsageRules)
+		@Size(max = 6) String mfgYm,
+		@Min(value = 0, message = USE_PERIOD_RANGE) @Max(value = 600, message = USE_PERIOD_RANGE) Integer usePeriod) {
 
 	public ListingCreateRequest {
 		deliveryDate = com.company.market.common.time.KoreanDates.normalizeDateOrKeep(deliveryDate);
+		mfgYm = mfgYm == null || mfgYm.isBlank() ? null : mfgYm.trim();
 	}
 
-	/**
-	 * 등록 폼 드롭다운의 구간 값만 (2026-10-06, security.md "매물"). 위쪽은 10% 단위로 촘촘하게, 50% 미만은 하나로.
-	 * 자유 숫자(신품대비 N%)를 받으면 비교·필터가 어려워 구간으로 고정한다. 옛 값(신품대비 70% 등)은 DB 에 남지만 새로 쓸 수 없다
-	 */
-	public static final String PROD_STATE_PATTERN = "^(신품|신품대비 (90~99|80~89|70~79|60~69|50~59)%|신품대비 50% 미만)$";
+	public static final String USE_PERIOD_RANGE = "사용기간은 0~600개월입니다.";
 
-	public static final String PROD_STATE_MESSAGE = "상품상태는 목록에서 고른 값이어야 합니다 (신품, 신품대비 90~99% … 50% 미만).";
+	/** 등록 폼 드롭다운 값만 (2026-11-30, security.md "매물"). 옛 값은 마이그레이션이 바꿨다 (V202611301200) */
+	public static final String PROD_STATE_PATTERN = "^(미개봉|단순 개봉|중고)$";
+
+	public static final String PROD_STATE_MESSAGE = "상품상태는 목록에서 고른 값이어야 합니다 (미개봉, 단순 개봉, 중고).";
 
 	/** 형식만 본다 — 입력이 올바른 날짜면 생성자가 먼저 yyyyMMdd 로 바꾸므로 여기서는 8자리 숫자만 통과한다. 빈 값은 각 요청이 따로 막는다 (제공가능일은 정의서 NOT NULL 이라 등록·수정 모두 필수, 2026-10-27) */
 	public static final String DELIVERY_DATE_PATTERN = "^(\\d{8})?$";

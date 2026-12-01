@@ -28,7 +28,9 @@ public record BulkRowDto(
 		@Valid BulkFile photo2,
 		@Valid BulkFile photo3,
 		@Valid BulkFile photo4,
-		@Valid BulkFile dataSheet) {
+		@Valid BulkFile dataSheet,
+		@Size(max = MAX_TEXT) String mfgYm,
+		@Size(max = MAX_TEXT) String usePeriod) {
 
 	/**
 	 * 칸마다 정확한 길이 검사는 ListingCreateRequest 가 한다. 여기는 그 검사 전에 정규식·검증이 거대한 글자를 도는 일을 막는 바깥 한도
@@ -41,7 +43,7 @@ public record BulkRowDto(
 			String prodState, String salesUnitPrice, String salesQuantity, String minOrderQuantity, String orderUnit, String deliveryDate,
 			String description) {
 		this(rowNo, prodId, prodName, prodBrand, prodClassNo, prodNo, categoryCode, prodState, salesUnitPrice, salesQuantity,
-				minOrderQuantity, orderUnit, deliveryDate, description, null, null, null, null, null);
+				minOrderQuantity, orderUnit, deliveryDate, description, null, null, null, null, null, null, null);
 	}
 
 	/** 첨부 칸 이름 — BulkRowResult.fields 의 키와 같다. 순서는 사진1~4, 데이터시트 */
@@ -55,7 +57,7 @@ public record BulkRowDto(
 	/** files() 와 같은 순서의 5칸으로 첨부만 바꾼 새 줄 */
 	public BulkRowDto withFiles(BulkFile[] f) {
 		return new BulkRowDto(rowNo, prodId, prodName, prodBrand, prodClassNo, prodNo, categoryCode, prodState, salesUnitPrice,
-				salesQuantity, minOrderQuantity, orderUnit, deliveryDate, description, f[0], f[1], f[2], f[3], f[4]);
+				salesQuantity, minOrderQuantity, orderUnit, deliveryDate, description, f[0], f[1], f[2], f[3], f[4], mfgYm, usePeriod);
 	}
 
 }
