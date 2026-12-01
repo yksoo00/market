@@ -99,9 +99,10 @@ public class Listing implements Persistable<ListingId> {
 
 	private String spareCol;
 
-	@Column(name = "prod_mufc_ym")
-	private String mfgYm;
+	@Column(name = "make_date")
+	private String makeDate;
 
+	@Column(name = "used_month")
 	private Integer usePeriod;
 
 	protected Listing() {
@@ -113,7 +114,7 @@ public class Listing implements Persistable<ListingId> {
 			String deliveryDate, Integer stockQuantity, String prodDescription, String prodDataSheet,
 			String prodPhoto1, String prodPhoto2, String prodPhoto3, String prodImage4, Integer warrantyPeriod,
 			String warrantyCoverage, String replaceProd, String testReport, String certificateOfAuthen,
-			String spareCol, String mfgYm, Integer usePeriod) {
+			String spareCol, String makeDate, Integer usePeriod) {
 		this.userId = userId;
 		this.regDate = regDate;
 		this.prodId = prodId;
@@ -137,7 +138,7 @@ public class Listing implements Persistable<ListingId> {
 		this.testReport = testReport;
 		this.certificateOfAuthen = certificateOfAuthen;
 		this.spareCol = spareCol;
-		this.mfgYm = mfgYm;
+		this.makeDate = makeDate;
 		this.usePeriod = usePeriod;
 	}
 
@@ -157,8 +158,8 @@ public class Listing implements Persistable<ListingId> {
 		if (req.prodState() != null) {
 			this.prodState = req.prodState();
 		}
-		if (req.mfgYm() != null) {
-			this.mfgYm = emptyToNull(req.mfgYm().strip());
+		if (req.makeDate() != null) {
+			this.makeDate = emptyToNull(req.makeDate().strip());
 		}
 		if (req.usePeriod() != null) {
 			this.usePeriod = req.usePeriod();

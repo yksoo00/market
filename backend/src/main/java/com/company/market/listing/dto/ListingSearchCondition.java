@@ -36,7 +36,7 @@ public record ListingSearchCondition(
 		@Pattern(regexp = HAS_PATTERN) String has,
 		// 최소주문수량이 N 이하 = N개만 사도 살 수 있는 매물
 		@Min(1) @Max(100_000) Integer maxMinOrder,
-		// 제조년월 yyyyMM 이후(같은 달 포함). 값이 없는 매물은 제외
+		// 제조년월일(yyyyMMdd)이 이 연월 이후(같은 달 포함). 값이 없는 매물은 제외
 		@Pattern(regexp = "\\d{4}(0[1-9]|1[0-2])") String madeFrom,
 		// 사용기간 N개월 이하. 미개봉·단순 개봉은 0개월로 보고 포함, 값이 없는 중고는 제외
 		@Min(0) @Max(600) Integer maxUse,

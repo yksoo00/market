@@ -112,3 +112,10 @@ describe("toCreateRequest", () => {
     });
   });
 });
+
+describe("toCreateRequest 제조년월일", () => {
+  it("하이픈을 빼고 yyyyMMdd 로 보내고, 비우면 보내지 않는다", () => {
+    expect(toCreateRequest(output({ makeDate: "2024-03-15" })).makeDate).toBe("20240315");
+    expect(toCreateRequest(output({ makeDate: "" })).makeDate).toBeUndefined();
+  });
+});

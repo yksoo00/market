@@ -592,12 +592,12 @@ class ListingSearchApiTest {
 	}
 
 	@Test
-	@DisplayName("제조년월은 고른 연월 이후, 값 없는 매물 제외")
+	@DisplayName("제조년월일은 고른 연월 이후, 값 없는 매물 제외")
 	void madeFrom() throws Exception {
 		saveFour();
-		jdbc.update("update trd_prod_reg set prod_mufc_ym = '202403' where reg_date = ?", A);
-		jdbc.update("update trd_prod_reg set prod_mufc_ym = '202501' where reg_date = ?", B);
-		jdbc.update("update trd_prod_reg set prod_mufc_ym = '202402' where reg_date = ?", C);
+		jdbc.update("update trd_prod_reg set make_date = '20240301' where reg_date = ?", A);
+		jdbc.update("update trd_prod_reg set make_date = '20250115' where reg_date = ?", B);
+		jdbc.update("update trd_prod_reg set make_date = '20240229' where reg_date = ?", C);
 		assertThat(regDates("madeFrom", "202403")).containsExactly(A, B);
 		expectInvalid("madeFrom", "madeFrom", "2024-03");
 		expectInvalid("madeFrom", "madeFrom", "202413");
@@ -608,8 +608,8 @@ class ListingSearchApiTest {
 	void maxUse() throws Exception {
 		saveFour();
 		jdbc.update("update trd_prod_reg set prod_state = '미개봉' where reg_date = ?", A);
-		jdbc.update("update trd_prod_reg set prod_state = '중고', use_period = 12 where reg_date = ?", B);
-		jdbc.update("update trd_prod_reg set prod_state = '중고', use_period = 13 where reg_date = ?", C);
+		jdbc.update("update trd_prod_reg set prod_state = '중고', used_month = 12 where reg_date = ?", B);
+		jdbc.update("update trd_prod_reg set prod_state = '중고', used_month = 13 where reg_date = ?", C);
 		jdbc.update("update trd_prod_reg set prod_state = '중고' where reg_date = ?", D);
 		assertThat(regDates("maxUse", "12")).containsExactly(A, B);
 		assertThat(regDates("maxUse", "0")).containsExactly(A);

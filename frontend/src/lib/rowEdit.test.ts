@@ -16,7 +16,7 @@ const detail: ListingDetail = {
   alterProdName: null,
   tradeType: "등록",
   prodState: "양호",
-  mfgYm: null,
+  makeDate: null,
   usePeriod: null,
   salesUnitPrice: 1000,
   salesQuantity: 12,

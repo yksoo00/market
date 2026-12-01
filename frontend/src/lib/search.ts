@@ -41,7 +41,7 @@ export interface SearchQuery {
   // 상세 필터 (2026-10-19)
   state?: StateFilter;
   brand?: string;
-  /** 제조년월 이 연월 이후 (yyyyMM) */
+  /** 제조년월일이 이 연월 이후 (yyyyMM) */
   madeFrom?: string;
   /** 사용기간 이 개월 이하 */
   maxUse?: number;
