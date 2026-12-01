@@ -77,7 +77,12 @@ public class RefreshSessionStore {
 		if (matchesCurrent) {
 			redis.opsForValue().set(key + ":prev", hash, PREVIOUS_GRACE);
 		}
-		Issued next = issue(p.userId(), p.deviceId(), current.remember());
+		// 키가 남아 있을 때만 덮어쓴다 — 위에서 읽은 뒤 로그아웃이 끼어들면 새로 저장해 끊은 세션이 되살아난다
+		String secret = newSecret();
+		if (!Boolean.TRUE.equals(redis.opsForValue().setIfPresent(key, new Stored(hasher.hash(secret), current.remember()).serialize(), ttl))) {
+			return Optional.empty();
+		}
+		Issued next = new Issued(token(p.userId(), p.deviceId(), secret), p.deviceId());
 		return Optional.of(new Rotated(p.userId(), next.token(), next.deviceId(), current.remember()));
 	}
 
@@ -123,12 +128,20 @@ public class RefreshSessionStore {
 		}
 	}
 
-	private Issued issue(String userId, UUID deviceId, boolean remember) {
+	private String newSecret() {
 		byte[] bytes = new byte[32];
 		random.nextBytes(bytes);
-		String secret = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+	}
+
+	private static String token(String userId, UUID deviceId, String secret) {
+		return userId + "." + deviceId + "." + secret;
+	}
+
+	private Issued issue(String userId, UUID deviceId, boolean remember) {
+		String secret = newSecret();
 		redis.opsForValue().set(key(userId, deviceId), new Stored(hasher.hash(secret), remember).serialize(), ttl);
-		return new Issued(userId + "." + deviceId + "." + secret, deviceId);
+		return new Issued(token(userId, deviceId, secret), deviceId);
 	}
 
 	private static String key(String userId, UUID deviceId) {

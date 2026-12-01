@@ -46,8 +46,7 @@ public class AuthService {
 
 	public LoginResult login(String loginId, String password, boolean remember, String ip) {
 		attempts.acquire(loginId, ip);
-		Optional<User> user = users.findByLoginId(loginId).filter(u -> u.getKind() == UserKind.PERSONAL);
-		return authenticate(loginId, user, password, remember, ip);
+		return authenticate(loginId, UserKind.PERSONAL, password, remember, ip);
 	}
 
 	/**
@@ -56,14 +55,22 @@ public class AuthService {
 	 */
 	public LoginResult loginBusiness(String loginId, String password, boolean remember, String ip) {
 		attempts.acquire(loginId, ip);
-		Optional<User> user = users.findByLoginId(loginId).filter(u -> u.getKind() == UserKind.BUSINESS);
-		return authenticate(loginId, user, password, remember, ip);
+		return authenticate(loginId, UserKind.BUSINESS, password, remember, ip);
 	}
 
-	private LoginResult authenticate(String loginId, Optional<User> found, String password, boolean remember, String ip) {
-		String hash = found.map(User::getPasswordHash).orElse(DUMMY_HASH);
-		// 소셜 전용 계정은 password_hash 가 null → 아이디/비번 로그인 불가
-		boolean matches = hash != null && passwordEncoder.matches(password, hash);
+	private LoginResult authenticate(String loginId, UserKind kind, String password, boolean remember, String ip) {
+		Optional<User> found;
+		boolean matches;
+		try {
+			found = users.findByLoginId(loginId).filter(u -> u.getKind() == kind);
+			String hash = found.map(User::getPasswordHash).orElse(DUMMY_HASH);
+			// 소셜 전용 계정은 password_hash 가 null → 아이디/비번 로그인 불가
+			matches = hash != null && passwordEncoder.matches(password, hash);
+		}
+		catch (RuntimeException e) {
+			attempts.release(loginId);
+			throw e;
+		}
 		if (found.isEmpty() || !matches) {
 			log.info("로그인 실패 userId={} ip={}", found.map(u -> u.getId().toString()).orElse("-"), ip);
 			attempts.recordFailure(loginId, ip);

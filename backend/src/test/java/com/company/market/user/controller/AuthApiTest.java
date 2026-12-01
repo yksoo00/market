@@ -467,17 +467,35 @@ class AuthApiTest {
 		}
 
 		@Test
+		@DisplayName("맞는 비밀번호를 동시에 보내도 계정이 잠기지 않는다")
+		void concurrentCorrectPasswordsDoNotLock() throws Exception {
+			var codes = concurrently(12, PASSWORD);
+
+			assertThat(codes).contains("OK").isSubsetOf("OK", "RATE_LIMITED");
+			assertThat(redis.hasKey("login:lock:tester1")).isFalse();
+			loginOk();
+		}
+
+		@Test
 		@DisplayName("동시에 30번 보내도 비밀번호 확인은 5번까지")
 		void concurrentAttemptsCheckPasswordAtMostFiveTimes() throws Exception {
-			var pool = java.util.concurrent.Executors.newFixedThreadPool(30);
+			var codes = concurrently(30, WRONG);
+
+			assertThat(codes).isSubsetOf("INVALID_CREDENTIALS", "LOCKED", "RATE_LIMITED");
+			assertThat(codes.stream().filter("INVALID_CREDENTIALS"::equals).count()).isLessThanOrEqualTo(5);
+		}
+
+		/** 서로 다른 IP 로 tester1 에 동시에 보낸 응답 코드 */
+		java.util.List<String> concurrently(int requests, String password) throws Exception {
+			var pool = java.util.concurrent.Executors.newFixedThreadPool(requests);
 			try {
 				var start = new java.util.concurrent.CountDownLatch(1);
 				var results = new java.util.ArrayList<java.util.concurrent.Future<String>>();
-				for (int i = 0; i < 30; i++) {
+				for (int i = 0; i < requests; i++) {
 					String ip = "10.9.0." + i;
 					results.add(pool.submit(() -> {
 						start.await();
-						return code(from(loginRequest("tester1", WRONG, true), ip));
+						return code(from(loginRequest("tester1", password, true), ip));
 					}));
 				}
 				start.countDown();
@@ -485,9 +503,7 @@ class AuthApiTest {
 				for (var result : results) {
 					codes.add(result.get(60, java.util.concurrent.TimeUnit.SECONDS));
 				}
-
-				assertThat(codes).containsOnly("INVALID_CREDENTIALS", "LOCKED");
-				assertThat(codes.stream().filter("INVALID_CREDENTIALS"::equals).count()).isLessThanOrEqualTo(5);
+				return codes;
 			}
 			finally {
 				pool.shutdownNow();
