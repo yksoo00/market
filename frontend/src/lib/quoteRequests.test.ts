@@ -14,6 +14,7 @@ const item = (tradeId: string, regDate: string, orderQuantity: number, stockQuan
   reqDeliDate: "2099-12-31",
   remarks: null,
   stockQuantity,
+  adjustCount: 0,
 });
 
 describe("groupQuoteRequests", () => {

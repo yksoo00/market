@@ -76,7 +76,7 @@ public class QuoteBulkService {
 			}
 			items.add(new QuoteRequestListResponse.Item(t.getTradeId(), t.getProdRegDate(), listing.prodName(), nicknames.get(t.getUserId()),
 					t.getOrderQuantity(), t.getSalesUnitPrice(), t.getOrderUnitPrice(), (long) t.getOrderUnitPrice() * t.getOrderQuantity(),
-					t.getReqDeliDate(), t.getRemarks(), listing.stockQuantity()));
+					t.getReqDeliDate(), t.getRemarks(), listing.stockQuantity(), t.adjustCount()));
 		}
 		return new QuoteRequestListResponse(items, total);
 	}

@@ -167,6 +167,7 @@ class QuoteBulkReplyApiTest {
 			.andExpect(jsonPath("$.data.items[0].buyerNickname").value("bulkbuyer1"))
 			.andExpect(jsonPath("$.data.items[0].orderQuantity").value(6))
 			.andExpect(jsonPath("$.data.items[0].orderUnitPrice").value(900))
+			.andExpect(jsonPath("$.data.items[0].adjustCount").value(0))
 			.andExpect(jsonPath("$.data.items[0].salesUnitPrice").value(1000))
 			.andExpect(jsonPath("$.data.items[0].stockQuantity").value(10))
 			.andExpect(jsonPath("$.data.items[2].stockQuantity").value(100));

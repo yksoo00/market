@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cn } from "cn";
+import { ArrowLeftRight, Check, X, type LucideIcon } from "lucide-react";
 import { DetailFilter } from "@/components/common/DetailFilter";
 import { NoticeDialog, useNotice } from "@/components/common/NoticeDialog";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Pager } from "@/components/common/Pager";
 import { ResultDialog } from "@/components/common/ResultDialog";
 import { SortableTh } from "@/components/common/SortableTh";
 import { rememberXScroll, StickyXScroll } from "@/components/common/StickyXScroll";
+import { AdjustDialog } from "@/components/trade/AdjustDialog";
 import { PurchaseDialog } from "@/components/trade/PurchaseDialog";
 import { QuoteDialog } from "@/components/trade/QuoteDialog";
 import { QuoteRequestsDialog } from "@/components/trade/QuoteRequestsDialog";
@@ -23,7 +25,7 @@ import { historyFieldFromApi, tradeSearchField } from "@/lib/historyFilter";
 import { formatPrice } from "@/lib/format";
 import { tabPageHref } from "@/lib/myTabs";
 import { listingHref } from "@/lib/search";
-import { rowActions, type RowAction } from "@/lib/tradeActions";
+import { isMyQuoteTurn, rowActions, type RowAction } from "@/lib/tradeActions";
 import { emptyTradeFilter, TRADE_SORT_COLUMNS, TRADE_SORTS, TRADE_STATUS_VALUES, tradeFields, type TradeSortColumn } from "@/lib/tradeFilter";
 import { listFilterSchema } from "@/lib/validation/historyFilter";
 import { common } from "@/messages/common";
@@ -89,6 +91,8 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
   // 수락된 견적 줄의 [구매] — 바뀐 매물을 지금 구매 모달로 산다
   const [buying, setBuying] = useState<Trade | null>(null);
   const [purchased, setPurchased] = useState(false);
+  // 협상 중 견적 줄의 [조정]
+  const [adjusting, setAdjusting] = useState<Trade | null>(null);
   // 거절된 견적 줄의 [재요청] — 같은 매물에 견적 요청 모달을 다시 연다 (서버가 기존 견적 행을 덮어쓴다)
   const [requoting, setRequoting] = useState<Trade | null>(null);
   const [requoted, setRequoted] = useState(false);
@@ -128,11 +132,14 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
     setAttempt((n) => n + 1);
   };
 
-  const confirmText: Record<Exclude<RowAction, "buy" | "requote">, (item: Trade) => string> = {
+  const replaceRow = (updated: Trade) =>
+    setLoad((prev) => (prev.kind === "ready" ? { ...prev, items: prev.items.map((i) => (i.tradeId === updated.tradeId ? updated : i)) } : prev));
+
+  const confirmText: Record<Exclude<RowAction, "buy" | "requote" | "adjust">, (item: Trade) => string> = {
     complete: () => t.confirmComplete,
     cancel: (item) =>
       item.tradeStats === "quoteAccepted" ? t.confirmCancelAccepted : item.tradeStats.startsWith("quote") ? t.confirmCancelQuote : t.confirmCancel,
-    accept: () => t.confirmAccept,
+    accept: () => (asBuyer ? t.confirmAcceptAsBuyer : t.confirmAccept),
     reject: () => t.confirmReject,
   };
 
@@ -145,9 +152,17 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
       setRequoting(item);
       return;
     }
+    if (what === "adjust") {
+      setAdjusting(item);
+      return;
+    }
     if (!window.confirm(confirmText[what](item))) return;
     setBusy(item.tradeId);
-    const res = await (what === "cancel" ? tradesApi.cancel(item.tradeId) : tradesApi[what](item.tradeId));
+    const res = await (what === "cancel"
+      ? tradesApi.cancel(item.tradeId)
+      : what === "complete"
+        ? tradesApi.complete(item.tradeId)
+        : tradesApi[what](item.tradeId, item.adjustCount));
     setBusy(null);
     if (res.ok) {
       setLoad((prev) => {
@@ -161,7 +176,8 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
     }
     showNotice({ tone: "error", title: common.notice.tradeActionFailed, message: trade.errors[res.code] ?? res.message });
     // 상대가 먼저 처리했으면(지워졌으면 404) 지금 상태를 다시 보여 준다
-    if (res.code === "TRADE_NOT_PENDING" || res.code === "TRADE_NOT_FOUND") setAttempt((n) => n + 1);
+    // 낡은 화면은 차례가 아니라서 403 이 될 수도 있다
+    if (res.code === "TRADE_NOT_PENDING" || res.code === "TRADE_NOT_FOUND" || res.code === "FORBIDDEN") setAttempt((n) => n + 1);
   };
 
   return (
@@ -220,6 +236,21 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
       )}
       {bulkOpen && <QuoteRequestsDialog open onOpenChange={(next) => !next && setBulkOpen(false)} onChanged={reload} />}
       <Body load={load} asBuyer={asBuyer} sortTh={th} busy={busy} onAct={act} onRetry={reload} onShowRemarks={showRemarks} firstPageHref={page > 1 ? hrefFor(1) : null} filtered={filtered} />
+      {adjusting && (
+        <AdjustDialog
+          item={adjusting}
+          onClose={() => setAdjusting(null)}
+          onAdjusted={(updated) => {
+            setAdjusting(null);
+            replaceRow(updated);
+          }}
+          onStale={(message) => {
+            setAdjusting(null);
+            showNotice({ tone: "error", title: common.notice.tradeActionFailed, message });
+            setAttempt((n) => n + 1);
+          }}
+        />
+      )}
       {buying && (
         <PurchaseDialog
           sellerId={buying.sellerId}
@@ -344,8 +375,10 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
   const actions = (item: Trade) => {
     const list = rowActions(item, asBuyer);
     if (list.length === 0) return null;
+    const waiting = item.tradeStats === "quoteRequested" && !isMyQuoteTurn(item.adjustCount, asBuyer);
     return (
-      <div className="flex gap-1.5 justify-end">
+      <div className="flex flex-wrap items-center gap-1.5 justify-end">
+        {waiting && <span className="text-[12px] text-ink-3">{t.waiting}</span>}
         {list.map((what) => (
           <button
             key={what}
@@ -354,12 +387,13 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
             disabled={busy !== null}
             aria-label={actionAria[what](item.prodName)}
             className={cn(
-              "h-8 px-3 rounded-md text-[13px] disabled:opacity-40",
+              "h-8 px-3 inline-flex items-center gap-1 rounded-md text-[13px] whitespace-nowrap disabled:opacity-40",
               primaryActions.has(what)
                 ? "bg-primary text-white font-bold hover:bg-primary-dark"
                 : "border border-line font-medium text-ink-2 hover:bg-bg",
             )}
           >
+            <ActionIcon what={what} />
             {t[what]}
           </button>
         ))}
@@ -425,6 +459,7 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
                 <td className="px-3 py-2.5 font-mono tabular-nums">{item.reqDeliDate ?? "-"}</td>
                 <td className="px-3 py-2.5">
                   <StatsBadge stats={item.tradeStats} />
+                  <AdjustCount item={item} />
                 </td>
                 <td className="px-3 py-2.5">{actions(item)}</td>
               </tr>
@@ -440,6 +475,7 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
                 {item.prodName}
               </Link>
               <StatsBadge stats={item.tradeStats} />
+              <AdjustCount item={item} />
             </div>
             <p className="text-[12px] text-ink-2">
               {counterpart} {item.counterpartNickname ?? "-"} · {c.reqDeliDate} <span className="font-mono">{item.reqDeliDate ?? "-"}</span>
@@ -490,10 +526,24 @@ const statsClass: Record<TradeStats, string> = {
 /** 채운 버튼 — 그 줄에서 주로 누를 것 */
 const primaryActions = new Set<RowAction>(["complete", "accept", "buy", "requote"]);
 
+/** 견적 답하기 버튼은 아이콘 + 글자 (2026-12-01 사용자 지시) */
+const actionIcon: Partial<Record<RowAction, LucideIcon>> = { accept: Check, adjust: ArrowLeftRight, reject: X };
+
+function ActionIcon({ what }: { what: RowAction }) {
+  const Icon = actionIcon[what];
+  return Icon ? <Icon aria-hidden className="size-3.5" /> : null;
+}
+
+function AdjustCount({ item }: { item: Trade }) {
+  if (item.tradeStats !== "quoteRequested" || item.adjustCount === 0) return null;
+  return <span className="block text-[11px] text-ink-3 whitespace-nowrap">{t.adjustCount(item.adjustCount)}</span>;
+}
+
 const actionAria: Record<RowAction, (name: string) => string> = {
   complete: t.completeAria,
   cancel: t.cancelAria,
   accept: t.acceptAria,
+  adjust: t.adjustAria,
   reject: t.rejectAria,
   buy: t.buyAria,
   requote: t.requoteAria,

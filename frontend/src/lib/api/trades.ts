@@ -4,8 +4,8 @@ import { tradeApiParams } from "@/lib/tradeFilter";
 import { historyApiParams } from "@/lib/historyFilter";
 import type { HistorySide, PendingCounts, QuoteItem, QuoteReplyResult, QuoteRequestList, Trade, TradeCreateRequest, TradeHistoryPage, TradePage, TradeRole, TradeScopes } from "@/types/trade";
 
-const action = (tradeId: string, what: "complete" | "accept" | "reject") =>
-  api<Trade>(`/api/v1/trades/${encodeURIComponent(tradeId)}/${what}`, { method: "POST" });
+const action = (tradeId: string, what: "complete" | "accept" | "reject" | "adjust", body?: object) =>
+  api<Trade>(`/api/v1/trades/${encodeURIComponent(tradeId)}/${what}`, { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}) });
 
 export const tradesApi = {
   /** idempotencyKey: 모달을 연 동안 같은 값. 응답이 유실돼 다시 눌러도 재고가 두 번 줄지 않게 (security.md "중복 생성 방지") */
@@ -23,9 +23,11 @@ export const tradesApi = {
     api<Trade>(`/api/v1/trades/${encodeURIComponent(tradeId)}/purchase`, { method: "POST", body: JSON.stringify(body) }),
   /** 구매자 거래완료 → 구매확정 */
   complete: (tradeId: string) => action(tradeId, "complete"),
-  /** 판매자 견적 수락(매물 단가 = 희망단가)·거절 → 견적수락·견적거절 */
-  accept: (tradeId: string) => action(tradeId, "accept"),
-  reject: (tradeId: string) => action(tradeId, "reject"),
+  /** 차례인 사람의 견적 수락·거절. adjustCount 는 화면에서 본 값 — 그사이 바뀌었으면 409 */
+  accept: (tradeId: string, adjustCount: number) => action(tradeId, "accept", { adjustCount }),
+  reject: (tradeId: string, adjustCount: number) => action(tradeId, "reject", { adjustCount }),
+  /** 차례인 사람의 견적 조정 (합쳐서 3번) */
+  adjust: (tradeId: string, body: { orderUnitPrice: number; reqDeliDate: string; adjustCount: number }) => action(tradeId, "adjust", body),
   /** 내가 받은 견적요청 전부 (오래된 순 30건 + 전체 건수) — 한꺼번에 처리 모달 */
   quoteRequests: () => api<QuoteRequestList>("/api/v1/trades/quote-requests", { cache: "no-store" }),
   /** 받은 견적요청 1~30건을 한꺼번에 수락·거절 — 건별 결과. 같은 매물 묶음은 수락 합계가 재고를 넘으면 통째로 실패 */

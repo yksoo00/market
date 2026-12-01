@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Trade, TradeStats, TradeType } from "@/types/trade";
 import { rowActions } from "./tradeActions";
 
-const row = (tradeType: TradeType, tradeStats: TradeStats): Trade => ({
+const row = (tradeType: TradeType, tradeStats: TradeStats, adjustCount = 0): Trade => ({
   tradeId: "26102010001",
   tradeType,
   tradeStats,
@@ -17,16 +17,15 @@ const row = (tradeType: TradeType, tradeStats: TradeStats): Trade => ({
   remarks: null,
   counterpartNickname: null,
   photo: null,
+  adjustCount,
 });
 
 describe("rowActions", () => {
   it.each([
-    ["quote", "quoteRequested", true, ["cancel"]],
     ["quote", "quoteAccepted", true, ["buy", "cancel"]],
     ["quote", "quoteRejected", true, ["requote", "cancel"]],
     ["purchase", "requested", true, ["complete", "cancel"]],
     ["purchase", "confirmed", true, []],
-    ["quote", "quoteRequested", false, ["accept", "reject"]],
     ["quote", "quoteAccepted", false, ["cancel"]],
     ["quote", "quoteRejected", false, []],
     ["purchase", "requested", false, ["cancel"]],
@@ -37,5 +36,19 @@ describe("rowActions", () => {
     ["quote", "confirmed", true, []],
   ] as const)("%s/%s 구매자=%s → %j", (type, stats, asBuyer, expected) => {
     expect(rowActions(row(type, stats), asBuyer)).toEqual(expected);
+  });
+
+  // 협상 중: 횟수가 짝수면 판매자, 홀수면 구매자 차례. 합쳐서 3번 (2026-12-01)
+  it.each([
+    [0, true, ["cancel"]],
+    [0, false, ["accept", "adjust", "reject"]],
+    [1, true, ["accept", "adjust", "reject", "cancel"]],
+    [1, false, ["cancel"]],
+    [2, true, ["cancel"]],
+    [2, false, ["accept", "adjust", "reject"]],
+    [3, true, ["accept", "reject", "cancel"]],
+    [3, false, ["cancel"]],
+  ] as const)("견적요청 조정 %i번 구매자=%s → %j", (count, asBuyer, expected) => {
+    expect(rowActions(row("quote", "quoteRequested", count), asBuyer)).toEqual(expected);
   });
 });
