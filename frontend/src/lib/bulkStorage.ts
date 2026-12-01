@@ -19,7 +19,7 @@ const FIELD_KEYS = [
   "orderUnit",
   "deliveryDate",
   "description",
-  "mfgYm",
+  "makeDate",
   "usePeriod",
 ] as const;
 

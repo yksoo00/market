@@ -22,7 +22,7 @@ const detail = (over: Partial<ListingDetail> = {}): ListingDetail => ({
   alterProdName: null,
   tradeType: "등록",
   prodState: "미개봉",
-  mfgYm: null,
+  makeDate: null,
   usePeriod: null,
   salesUnitPrice: 10000,
   salesQuantity: 5,

@@ -29,7 +29,7 @@ export interface BulkRowApi {
   orderUnit: string | null;
   deliveryDate: string | null;
   description: string | null;
-  mfgYm: string | null;
+  makeDate: string | null;
   usePeriod: string | null;
   /** ZIP 첨부 (계획 2026-11-18-bulk-listing-zip.md). 보관해 둔 옛 줄에는 없다 */
   photo1?: BulkFileApi | null;

@@ -1,4 +1,5 @@
 // 매물 상세 화면의 표시 규칙. 스펙: docs/superpowers/specs/2026-10-02-listing-detail-design.md
+import { displayDate } from "@/lib/date";
 import { formatPrice } from "@/lib/format";
 import { listing } from "@/messages/listing";
 import type { ListingDetail } from "@/types/listing";
@@ -85,7 +86,7 @@ export function infoRows(d: ListingDetail): InfoRow[] {
     { key: "prodId", label: r.prodId, value: d.prodId, mono: true },
     { key: "leadTime", label: r.leadTime, value: orEmpty(d.deliveryDate) },
     { key: "state", label: r.state, value: d.prodState },
-    { key: "mfgYm", label: r.mfgYm, value: d.mfgYm ? `${d.mfgYm.slice(0, 4)}-${d.mfgYm.slice(4)}` : t.empty },
+    { key: "makeDate", label: r.makeDate, value: d.makeDate ? displayDate(d.makeDate) : t.empty },
     { key: "usePeriod", label: r.usePeriod, value: d.usePeriod === null ? t.empty : t.months(d.usePeriod) },
     { key: "unitPrice", label: r.unitPrice, value: t.won(formatPrice(d.salesUnitPrice)) },
     { key: "stock", label: r.stock, value: count(d.stockQuantity) },

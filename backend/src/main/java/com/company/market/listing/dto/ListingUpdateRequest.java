@@ -37,8 +37,8 @@ public record ListingUpdateRequest(
 		@Pattern(regexp = ".*\\S.*", message = "제조사는 빈 값일 수 없습니다.") @Size(max = 40) String prodBrand,
 		@Size(max = 20) String prodNo,
 		@Size(max = 100) String prodSpecInfo,
-		// null = 그대로. mfgYm "" = 비우기. 중고가 아닌 상태로 바꾸면 사용기간은 서버가 비운다
-		@Size(max = 6) String mfgYm,
+		// null = 그대로. makeDate "" = 비우기. 중고가 아닌 상태로 바꾸면 사용기간은 서버가 비운다
+		@Size(max = 8) String makeDate,
 		@Min(value = 0, message = ListingCreateRequest.USE_PERIOD_RANGE) @Max(value = 600, message = ListingCreateRequest.USE_PERIOD_RANGE) Integer usePeriod) {
 
 	public ListingUpdateRequest {

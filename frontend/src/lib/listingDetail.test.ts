@@ -31,7 +31,7 @@ const base: ListingDetail = {
   prodSpecInfo: null,
   tradeType: "등록",
   prodState: "양호",
-  mfgYm: null,
+  makeDate: null,
   usePeriod: null,
   salesUnitPrice: 320,
   salesQuantity: 1200,
@@ -136,7 +136,7 @@ describe("infoRows", () => {
       "상품코드",
       "제공가능일",
       "상태",
-      "제조년월",
+      "제조년월일",
       "사용기간",
       "단가",
       "수량",
@@ -203,5 +203,11 @@ describe("cartBlocked", () => {
     expect(cartBlocked(buyable, UUID.toUpperCase())).toBe(true);
     expect(cartBlocked({ ...buyable, stockQuantity: 0 }, OTHER)).toBe(false);
     expect(cartBlocked(buyable, null)).toBe(false);
+  });
+});
+
+describe("infoRows 제조년월일", () => {
+  it("yyyyMMdd 를 YYYY-MM-DD 로 보인다", () => {
+    expect(infoRows({ ...base, makeDate: "20240315" }).find((r) => r.key === "makeDate")?.value).toBe("2024-03-15");
   });
 });

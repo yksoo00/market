@@ -16,7 +16,7 @@ const detail: ListingDetail = {
   alterProdName: null,
   tradeType: "등록",
   prodState: "중고",
-  mfgYm: null,
+  makeDate: null,
   usePeriod: null,
   salesUnitPrice: 1000,
   salesQuantity: 12,
@@ -57,7 +57,7 @@ describe("editInitialValues", () => {
       prodBrand: "Dell",
       prodNo: "",
       prodState: "중고",
-      mfgYm: "",
+      makeDate: "",
       usePeriod: "",
       salesUnitPrice: "1000",
       salesQuantity: "12",
@@ -143,5 +143,14 @@ describe("diffToUpdateRequest 보증·대체품·서류", () => {
     const initial = { ...editInitialValues(detail), warrantyPeriod: "90", replaceProd: "대체", testReport: "t.pdf" };
     expect(diffToUpdateRequest(initial, { ...initial, warrantyPeriod: "", replaceProd: "  ", testReport: "" })).toEqual({ warrantyPeriod: 0, replaceProd: "", testReport: "" });
     expect(diffToUpdateRequest(initial, { ...initial, warrantyPeriod: "120" })).toEqual({ warrantyPeriod: 120 });
+  });
+});
+
+describe("제조년월일", () => {
+  it("저장값 yyyyMMdd 는 YYYY-MM-DD 로 채우고, 바꾸면 yyyyMMdd 로 보낸다", () => {
+    const initial = editInitialValues({ ...detail, makeDate: "20240315" });
+    expect(initial.makeDate).toBe("2024-03-15");
+    expect(diffToUpdateRequest(initial, { ...initial, makeDate: "2024-04-01" }).makeDate).toBe("20240401");
+    expect(diffToUpdateRequest(initial, { ...initial, makeDate: "" }).makeDate).toBe("");
   });
 });

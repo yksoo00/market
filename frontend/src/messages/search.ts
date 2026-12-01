@@ -47,7 +47,7 @@ export const search = {
       sealed: "미개봉",
       opened: "단순 개봉 이상",
     },
-    madeFrom: "제조년월",
+    madeFrom: "제조년월일",
     madeFromSuffix: "이후",
     maxUse: "사용기간",
     maxUseSuffix: "개월 이하",

@@ -46,10 +46,15 @@ class SchemaConstraintsTest {
 	}
 
 	@Test
-	@DisplayName("trd_prod_reg 에 제조년월·사용기간 칸 (nullable, 2026-11-30)")
-	void listingMfgYmAndUsePeriod() {
-		assertThat(column("trd_prod_reg", "prod_mufc_ym")).isEqualTo("character varying(6) YES");
-		assertThat(column("trd_prod_reg", "use_period")).isEqualTo("integer YES");
+	@DisplayName("make_date·used_month·adjust_count 칸 (nullable, 조정회수 기본값 0, 2026-12-01)")
+	void makeDateUsedMonthAdjustCount() {
+		assertThat(column("trd_prod_reg", "make_date")).isEqualTo("character varying(10) YES");
+		assertThat(column("trd_prod_reg", "used_month")).isEqualTo("integer YES");
+		assertThat(column("trd_trade_info", "adjust_count")).isEqualTo("integer YES");
+		assertThat(jdbc.queryForObject("select column_default from information_schema.columns where table_schema = current_schema() "
+				+ "and table_name = 'trd_trade_info' and column_name = 'adjust_count'", String.class)).isEqualTo("0");
+		assertThat(jdbc.queryForList("select column_name from information_schema.columns where table_schema = current_schema() "
+				+ "and column_name in ('prod_mufc_ym', 'use_period')", String.class)).isEmpty();
 	}
 
 	@Test

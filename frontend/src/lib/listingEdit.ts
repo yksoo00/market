@@ -1,3 +1,4 @@
+import { displayDate } from "@/lib/date";
 import { PROD_STATES, USED_STATE } from "@/lib/validation/listing";
 import type { ListingDetail, ListingUpdateRequest } from "@/types/listing";
 
@@ -21,8 +22,8 @@ export interface ListingEditValues {
   prodBrand: string;
   prodNo: string;
   prodState: string;
-  /** YYYY-MM */
-  mfgYm: string;
+  /** YYYY-MM-DD */
+  makeDate: string;
   usePeriod: string;
   salesUnitPrice: string;
   salesQuantity: string;
@@ -49,7 +50,7 @@ export function editInitialValues(d: ListingDetail): ListingEditValues {
     prodBrand: d.prodBrand,
     prodNo: d.prodNo ?? "",
     prodState: prodStateFromStored(d.prodState),
-    mfgYm: d.mfgYm ? `${d.mfgYm.slice(0, 4)}-${d.mfgYm.slice(4)}` : "",
+    makeDate: d.makeDate ? displayDate(d.makeDate) : "",
     usePeriod: str(d.usePeriod),
     salesUnitPrice: str(d.salesUnitPrice),
     salesQuantity: str(d.salesQuantity),
@@ -98,7 +99,7 @@ export function diffToUpdateRequest(initial: ListingEditValues, current: Listing
   if (initial.warrantyPeriod !== current.warrantyPeriod) req.warrantyPeriod = Number(current.warrantyPeriod || 0);
   // 대체품은 글이라 앞뒤 공백을 잘라 비교·전송 (공백만 넣어 "있음"이 되지 않게)
   if (initial.replaceProd.trim() !== current.replaceProd.trim()) req.replaceProd = current.replaceProd.trim();
-  if (initial.mfgYm !== current.mfgYm) req.mfgYm = current.mfgYm.replace("-", "");
+  if (initial.makeDate !== current.makeDate) req.makeDate = current.makeDate.replaceAll("-", "");
   // 중고가 아니면 보내지 않는다 (서버가 비운다)
   if (current.prodState === USED_STATE && initial.usePeriod !== current.usePeriod) req.usePeriod = Number(current.usePeriod);
   // 배열은 순서도 비교 — 첫 장이 대표 사진이다

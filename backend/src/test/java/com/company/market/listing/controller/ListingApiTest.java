@@ -3,7 +3,6 @@ package com.company.market.listing.controller;
 import com.company.market.TestUids;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
@@ -552,7 +551,7 @@ class ListingApiTest {
 				.andExpect(jsonPath("$.data.usePeriod").value(ok));
 		}
 		patchListing(regDate, "{\"prodState\":\"미개봉\"}").andExpect(status().isOk());
-		assertThat(jdbc.queryForObject("select use_period from trd_prod_reg where user_id = ? and reg_date = ?", Integer.class,
+		assertThat(jdbc.queryForObject("select used_month from trd_prod_reg where user_id = ? and reg_date = ?", Integer.class,
 				userId, regDate)).isNull();
 	}
 
@@ -567,20 +566,20 @@ class ListingApiTest {
 	}
 
 	@Test
-	@DisplayName("제조년월: 198001 ~ 한국 날짜의 이번 달, 수정에서 빈 글자는 비우기")
-	void mfgYmRules() throws Exception {
-		YearMonth now = YearMonth.now(ZoneId.of("Asia/Seoul"));
-		DateTimeFormatter ym = DateTimeFormatter.ofPattern("yyyyMM");
-		for (String bad : new String[] { now.plusMonths(1).format(ym), "202413", "202400", "197912", "2024-3" }) {
-			createWithFields("노트북 Y1", "\"mfgYm\":\"%s\"".formatted(bad)).andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.fields.mfgYm").isString());
+	@DisplayName("제조년월일: 19800101 ~ 한국 날짜의 오늘, 실제 날짜만, 수정에서 빈 글자는 비우기")
+	void makeDateRules() throws Exception {
+		LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+		DateTimeFormatter ymd = DateTimeFormatter.BASIC_ISO_DATE;
+		for (String bad : new String[] { today.plusDays(1).format(ymd), "202403", "19791231", "20230229", "20241301", "2024-3-1" }) {
+			createWithFields("노트북 Y1", "\"makeDate\":\"%s\"".formatted(bad)).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields.makeDate").isString());
 		}
 		String regDate = createListing(authCookie);
-		for (String ok : new String[] { "198001", now.format(ym) }) {
-			patchListing(regDate, "{\"mfgYm\":\"%s\"}".formatted(ok)).andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.mfgYm").value(ok));
+		for (String ok : new String[] { "19800101", "20240229", today.format(ymd) }) {
+			patchListing(regDate, "{\"makeDate\":\"%s\"}".formatted(ok)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.makeDate").value(ok));
 		}
-		patchListing(regDate, "{\"mfgYm\":\"\"}").andExpect(status().isOk()).andExpect(jsonPath("$.data.mfgYm").doesNotExist());
+		patchListing(regDate, "{\"makeDate\":\"\"}").andExpect(status().isOk()).andExpect(jsonPath("$.data.makeDate").doesNotExist());
 	}
 
 	@Test

@@ -42,8 +42,8 @@ public record ListingCreateRequest(
 		// 대표 사진(첫 장) 필수 — 등록 화면의 규칙과 같다. 단 마스터를 골랐고 그 마스터에 사진이 있으면 비워도 된다(서비스가 검사).
 		// 수정(ListingUpdateRequest)은 옛 매물도 열 수 있어 필수로 하지 않는다
 		@Size(max = 4) List<@NotBlank @Size(max = 100) String> photos,
-		// 제조년월 yyyyMM(선택)·사용기간 개월(중고만 필수). 상태와의 관계·연월 범위는 서비스(UsageRules)
-		@Size(max = 6) String mfgYm,
+		// 제조년월일 yyyyMMdd(선택)·사용기간 개월(중고만 필수). 상태와의 관계·날짜 범위는 서비스(UsageRules)
+		@Size(max = 8) String makeDate,
 		@Min(value = 0, message = USE_PERIOD_RANGE) @Max(value = 600, message = USE_PERIOD_RANGE) Integer usePeriod,
 		// 보증·서류 (2026-11-30 추가등록을 등록에 합침). 보증일 규칙(0 또는 14~1080)은 서비스. 대체품은 새로 쓰는 값 40자(마스터 대체상품명 칸과 같다)
 		Integer warrantyPeriod,
@@ -54,7 +54,7 @@ public record ListingCreateRequest(
 
 	public ListingCreateRequest {
 		deliveryDate = com.company.market.common.time.KoreanDates.normalizeDateOrKeep(deliveryDate);
-		mfgYm = mfgYm == null || mfgYm.isBlank() ? null : mfgYm.trim();
+		makeDate = makeDate == null || makeDate.isBlank() ? null : makeDate.trim();
 	}
 
 	public static final String USE_PERIOD_RANGE = "사용기간은 0~600개월입니다.";

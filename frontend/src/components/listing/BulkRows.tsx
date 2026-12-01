@@ -22,7 +22,7 @@ const inputClass =
 const MAIN_GRID = "@5xl:grid-cols-[1.5rem_2.5rem_5.5rem_minmax(8rem,1.5fr)_minmax(6rem,1fr)_9.5rem_6rem_4.5rem_8.5rem]";
 
 const MAIN_FIELDS: BulkInputField[] = ["prodName", "prodBrand", "prodState", "salesUnitPrice", "salesQuantity", "deliveryDate"];
-const SUB_FIELDS: BulkInputField[] = ["prodClassNo", "prodNo", "categoryCode", "minOrderQuantity", "orderUnit", "description", "mfgYm", "usePeriod"];
+const SUB_FIELDS: BulkInputField[] = ["prodClassNo", "prodNo", "categoryCode", "minOrderQuantity", "orderUnit", "description", "makeDate", "usePeriod"];
 
 interface HeaderProps {
   view: BulkView;

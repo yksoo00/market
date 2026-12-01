@@ -108,7 +108,7 @@ public class ListingService {
 			throw new ValidationException(Map.of("photos", "대표 사진을 올려 주세요."));
 		}
 		validateDates(req.deliveryDate());
-		validateUsage(req.prodState(), req.usePeriod(), req.mfgYm());
+		validateUsage(req.prodState(), req.usePeriod(), req.makeDate());
 		if (!validWarranty(req.warrantyPeriod())) {
 			throw new ValidationException(Map.of("warrantyPeriod", WARRANTY_MESSAGE));
 		}
@@ -157,7 +157,7 @@ public class ListingService {
 			.prodId(product.getProdId())
 			.tradeType(req.tradeType())
 			.prodState(req.prodState())
-			.mfgYm(req.mfgYm())
+			.makeDate(req.makeDate())
 			.usePeriod(req.usePeriod())
 			.salesUnitPrice(req.salesUnitPrice())
 			.salesQuantity(req.salesQuantity())
@@ -203,7 +203,7 @@ public class ListingService {
 		// 중고가 아니게 바꾸는 요청은 저장된 사용기간을 보지 않는다(비워질 값)
 		String nextState = req.prodState() == null ? listing.getProdState() : req.prodState();
 		Integer nextUsePeriod = req.usePeriod() != null || !ProdStates.USED.equals(nextState) ? req.usePeriod() : listing.getUsePeriod();
-		validateUsage(nextState, nextUsePeriod, req.mfgYm() == null ? null : req.mfgYm().strip());
+		validateUsage(nextState, nextUsePeriod, req.makeDate() == null ? null : req.makeDate().strip());
 		// 대표 사진 필수(등록 규칙)를 수정에서도 지킨다 — 사진이 있는 매물은 전부 뺄 수 없다.
 		// 사진 없는 옛 매물은 [] 를 보내도 바뀌는 게 없어 막지 않는다
 		if (req.photos() != null && req.photos().isEmpty() && firstPhoto(listing) != null) {
@@ -675,10 +675,10 @@ public class ListingService {
 		return value == null || value.isBlank() ? null : value;
 	}
 
-	private void validateUsage(String prodState, Integer usePeriod, String mfgYm) {
+	private void validateUsage(String prodState, Integer usePeriod, String makeDate) {
 		Map<String, String> failures = new LinkedHashMap<>();
 		UsageRules.checkUsePeriod(prodState, usePeriod, failures);
-		UsageRules.checkMfgYm(mfgYm, KoreanDates.today(clock), failures);
+		UsageRules.checkMakeDate(makeDate, KoreanDates.today(clock), failures);
 		if (!failures.isEmpty()) {
 			throw new ValidationException(failures);
 		}
@@ -718,7 +718,7 @@ public class ListingService {
 			.toList();
 		return new ListingResponse(listing.getUserId(), listing.getRegDate(), listing.getProdId(), product.getProdName(),
 				product.getProdBrand(), product.getProdNo(), product.getProdSpecInfo(), product.getProdClassNo(), product.getProdUsefulLife(),
-				product.getWarrantyMethod(), product.getAlterProdName(), listing.getTradeType(), listing.getProdState(), listing.getMfgYm(), listing.getUsePeriod(),
+				product.getWarrantyMethod(), product.getAlterProdName(), listing.getTradeType(), listing.getProdState(), listing.getMakeDate(), listing.getUsePeriod(),
 				listing.getSalesUnitPrice(), listing.getSalesQuantity(), listing.getMinOrderQuantity(), listing.getOrderUnit(),
 				listing.getDeliveryDate(), listing.getStockQuantity(), listing.getProdDescription(), listing.getProdDataSheet(), photos,
 				listing.getWarrantyPeriod(), listing.getWarrantyCoverage(), listing.getReplaceProd(), listing.getTestReport(),

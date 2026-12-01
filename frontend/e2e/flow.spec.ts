@@ -85,6 +85,14 @@ test("가입 → 로그인 → 매물 등록 → 상세 → 마이페이지 → 
 
   await test.step("매물 등록 — 마지막 칸 입력 직후 [등록]이 켜진다", async () => {
     await page.goto("/listings/new");
+    await page.locator("#makeDate").focus();
+    await page.keyboard.type("2024");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+    await expect(page.locator("#makeDate-error")).toHaveText(listing.validation.makeDate);
+    await page.locator("#makeDate").fill("2024-03-15");
+    await page.locator("#makeDate").press("Tab");
+    await expect(page.locator("#makeDate-error")).toHaveCount(0);
+    await page.reload();
     // 처음엔 상품 칸이 잠겨 있다 — 상품 찾기에서 "직접 입력"을 골라야 열린다
     await expect(page.locator('input[name="prodName"]')).toHaveAttribute("readonly", "");
     await page.locator("#productPicker").click();
