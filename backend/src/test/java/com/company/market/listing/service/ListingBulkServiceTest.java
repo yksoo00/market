@@ -150,6 +150,22 @@ class ListingBulkServiceTest {
 	}
 
 	@Test
+	@DisplayName("제조년월일: 제공가능일과 같은 구분 문자를 받고, 일이 없는 6자리는 그 줄 오류")
+	void makeDateFormats() {
+		for (String ok : new String[] { "2024-03-15", "2024.03.15", "2024/03/15", "20240315", "2024 03 15", "2024-0315" }) {
+			assertThat(only(rowMadeOn(ok)).fields()).as(ok).doesNotContainKey("makeDate");
+		}
+		for (String bad : new String[] { "202403", "2024-03", "2023-02-29" }) {
+			assertThat(only(rowMadeOn(bad)).fields()).as(bad).containsKey("makeDate");
+		}
+	}
+
+	private static BulkRowDto rowMadeOn(String makeDate) {
+		return new BulkRowDto(2, null, "벌크 스위치 C9300", "Cisco", "CLS-1", null, null, "미개봉", "1", "1", null, null, "20991231", null,
+				null, null, null, null, null, makeDate, null);
+	}
+
+	@Test
 	@DisplayName("상품명·제조사가 비면 각 칸 오류")
 	void nameAndBrandRequired() {
 		BulkRowResult r = only(new BulkRowDto(2, null, null, null, null, null, null, "미개봉", "1", "1", null, null, "20991231", null));

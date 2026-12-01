@@ -20,7 +20,7 @@ const row = (rowNo: number, patch: Partial<BulkRowApi> = {}): BulkRowApi => ({
   orderUnit: null,
   deliveryDate: "2026-12-01",
   description: null,
-  mfgYm: null,
+  makeDate: null,
   usePeriod: null,
   ...patch,
 });

@@ -72,7 +72,7 @@ export function toFields(row: BulkRowApi): BulkFields {
     orderUnit: row.orderUnit ?? "",
     deliveryDate: row.deliveryDate ?? "",
     description: row.description ?? "",
-    mfgYm: row.mfgYm ?? "",
+    makeDate: row.makeDate ?? "",
     usePeriod: row.usePeriod ?? "",
   };
 }
@@ -110,7 +110,7 @@ export function toApiRow(line: BulkLine): BulkRowApi {
     orderUnit: n(f.orderUnit),
     deliveryDate: n(f.deliveryDate),
     description: n(f.description),
-    mfgYm: n(f.mfgYm),
+    makeDate: n(f.makeDate),
     usePeriod: n(f.usePeriod),
     ...line.files,
   };
