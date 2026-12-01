@@ -8,7 +8,7 @@ const output = (over: Partial<ListingFormInput>) => {
     categoryCode: " ELEC0001 ",
     prodName: "R740",
     prodBrand: "Dell",
-    prodState: "신품",
+    prodState: "미개봉",
     salesUnitPrice: "1000",
     salesQuantity: "3",
     deliveryDate: "2026-10-02",
@@ -35,7 +35,7 @@ describe("toCreateRequest", () => {
       prodName: "R740",
       prodBrand: "Dell",
       tradeType: "등록",
-      prodState: "신품",
+      prodState: "미개봉",
       salesUnitPrice: 1000,
       salesQuantity: 3,
       deliveryDate: "2026-10-02",
@@ -56,7 +56,7 @@ describe("toCreateRequest", () => {
     expect(req).toEqual({
       prodId: "KP-2026-000001",
       tradeType: "등록",
-      prodState: "신품",
+      prodState: "미개봉",
       salesUnitPrice: 1000,
       salesQuantity: 3,
       deliveryDate: "2026-10-02",
@@ -80,7 +80,7 @@ describe("toCreateRequest", () => {
   });
 
   it("상품상태는 고른 값 그대로", () => {
-    expect(toCreateRequest(output({ prodState: "신품대비 80~89%" })).prodState).toBe("신품대비 80~89%");
+    expect(toCreateRequest(output({ prodState: "단순 개봉" })).prodState).toBe("단순 개봉");
   });
 
   it("제공가능일은 그대로, 제조일(2026-11-04 삭제)은 요청에 없다", () => {

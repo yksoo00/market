@@ -16,6 +16,8 @@ const empty: SearchFilterInput = {
   coverage: "",
   has: [],
   maxMinOrder: "",
+  madeFrom: "",
+  maxUse: "",
   sort: "latest",
 };
 const parse = (over: Partial<SearchFilterInput>) => searchFilterSchema.safeParse({ ...empty, ...over });
@@ -93,9 +95,9 @@ describe("filterDefaults", () => {
       category: "E01-F01",
       deliveryBy: "2026-10-31",
     });
-    expect(filterDefaults(parseSearchParams({ state: "80", minWarranty: "360", has: "photo", maxMinOrder: "3" }))).toEqual({
+    expect(filterDefaults(parseSearchParams({ state: "opened", minWarranty: "360", has: "photo", maxMinOrder: "3" }))).toEqual({
       ...empty,
-      state: "80",
+      state: "opened",
       minWarranty: "360",
       has: ["photo"],
       maxMinOrder: "3",
@@ -118,7 +120,7 @@ describe("상세 필터 검증 (2026-10-19)", () => {
   });
 
   it("고르는 칸은 목록 값만 — 상태·보증(일)·불량지원", () => {
-    expect(parse({ state: "new", minWarranty: "1080", coverage: "replace" }).data).toMatchObject({ state: "new", minWarranty: 1080, coverage: "replace" });
+    expect(parse({ state: "sealed", minWarranty: "1080", coverage: "replace" }).data).toMatchObject({ state: "sealed", minWarranty: 1080, coverage: "replace" });
     expect(parse({ state: "95" }).success).toBe(false);
     expect(parse({ minWarranty: "100" }).success).toBe(false);
     expect(parse({ coverage: "대체" }).success).toBe(false);
@@ -131,9 +133,9 @@ describe("상세 필터 검증 (2026-10-19)", () => {
 
 describe("DetailFilter 와 잇는 변환 (폼 값은 전부 문자열)", () => {
   it("검색 조건 → 폼 값 → 다시 같은 필터 값 (has 는 쉼표 문자열)", () => {
-    const query = parseSearchParams({ status: "all", minPrice: "100", state: "80", brand: "Dell", has: "datasheet,photo", maxMinOrder: "5" });
+    const query = parseSearchParams({ status: "all", minPrice: "100", state: "opened", brand: "Dell", has: "datasheet,photo", maxMinOrder: "5" });
     const form = filterFormValues(query);
-    expect(form).toMatchObject({ status: "all", minPrice: "100", state: "80", brand: "Dell", has: "datasheet,photo", maxMinOrder: "5", minStock: "" });
+    expect(form).toMatchObject({ status: "all", minPrice: "100", state: "opened", brand: "Dell", has: "datasheet,photo", maxMinOrder: "5", minStock: "" });
     expect(Object.values(form).every((v) => typeof v === "string")).toBe(true);
     expect(parseFilterForm(form)).toEqual(searchFilterSchema.parse(filterDefaults(query)));
   });

@@ -62,7 +62,7 @@ describe("validateBuyRow", () => {
 
   it("조건 칸: 비움은 조건 없음, 상태는 목록 안, 단가는 1~10억, 보증은 1·3·6·12·24·36, 증빙은 Y(대소문자 무시)만", () => {
     expect(check({})).toEqual({});
-    expect(check({ minState: "신품대비 80~89%" }).minState).toBeUndefined();
+    expect(check({ minState: "단순 개봉" }).minState).toBeUndefined();
     expect(check({ minState: "양호" }).minState).toBe(v.minState);
 
     expect(check({ maxPrice: "1,500,000" }).maxPrice).toBeUndefined();
@@ -80,7 +80,7 @@ describe("validateBuyRow", () => {
 
   it("조건 개수: 값이 있는 조건 칸만 센다", () => {
     expect(conditionCount(ok)).toBe(0);
-    expect(conditionCount({ ...ok, minState: "신품", needPhoto: "Y", maxPrice: " " })).toBe(2);
+    expect(conditionCount({ ...ok, minState: "미개봉", needPhoto: "Y", maxPrice: " " })).toBe(2);
   });
 
   it("납품희망일: 비움은 필수, 없는 날짜는 형식, 오늘 이전은 거절, 오늘은 통과", () => {

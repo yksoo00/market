@@ -15,7 +15,9 @@ const detail: ListingDetail = {
   warrantyMethod: null,
   alterProdName: null,
   tradeType: "등록",
-  prodState: "신품대비 70%",
+  prodState: "중고",
+  mfgYm: null,
+  usePeriod: null,
   salesUnitPrice: 1000,
   salesQuantity: 12,
   minOrderQuantity: 3,
@@ -39,26 +41,12 @@ const detail: ListingDetail = {
 };
 
 describe("prodStateFromStored", () => {
-  it("목록 값은 그대로", () => {
-    expect(prodStateFromStored("신품")).toBe("신품");
-    expect(prodStateFromStored("신품대비 80~89%")).toBe("신품대비 80~89%");
-    expect(prodStateFromStored("신품대비 50% 미만")).toBe("신품대비 50% 미만");
-  });
-
-  it("옛 형식 신품대비 N% 는 N 에 맞는 구간으로", () => {
-    expect(prodStateFromStored("신품대비 99%")).toBe("신품대비 90~99%");
-    expect(prodStateFromStored("신품대비 90%")).toBe("신품대비 90~99%");
-    expect(prodStateFromStored("신품대비 70%")).toBe("신품대비 70~79%");
-    expect(prodStateFromStored("신품대비 50%")).toBe("신품대비 50~59%");
-    expect(prodStateFromStored("신품대비 49%")).toBe("신품대비 50% 미만");
-    expect(prodStateFromStored("신품대비 1%")).toBe("신품대비 50% 미만");
-    expect(prodStateFromStored("신품대비 100%")).toBe("신품");
-  });
-
-  it("구간에 안 맞는 값은 빈 값(선택하세요)", () => {
+  it("목록 값은 그대로, 2026-11-30 이전 값은 서버 마이그레이션과 같은 규칙, 그 밖은 빈 값", () => {
+    expect(prodStateFromStored("미개봉")).toBe("미개봉");
+    expect(prodStateFromStored("중고")).toBe("중고");
+    expect(prodStateFromStored("신품")).toBe("단순 개봉");
+    expect(prodStateFromStored("신품대비 80~89%")).toBe("중고");
     expect(prodStateFromStored("양호")).toBe("");
-    expect(prodStateFromStored("new")).toBe("");
-    expect(prodStateFromStored("신품대비 05%")).toBe("");
   });
 });
 
@@ -68,7 +56,9 @@ describe("editInitialValues", () => {
       prodName: "R740",
       prodBrand: "Dell",
       prodNo: "",
-      prodState: "신품대비 70~79%",
+      prodState: "중고",
+      mfgYm: "",
+      usePeriod: "",
       salesUnitPrice: "1000",
       salesQuantity: "12",
       stockQuantity: "",
@@ -102,9 +92,9 @@ describe("diffToUpdateRequest", () => {
     });
   });
 
-  it("상태를 안 건드리면 옛 값(신품대비 70%)을 서버에 다시 보내지 않는다", () => {
+  it("상태를 안 건드리면 옛 값(양호)을 서버에 다시 보내지 않는다", () => {
     expect("prodState" in diffToUpdateRequest(initial, { ...initial })).toBe(false);
-    expect(diffToUpdateRequest(initial, { ...initial, prodState: "신품" })).toEqual({ prodState: "신품" });
+    expect(diffToUpdateRequest(initial, { ...initial, prodState: "미개봉" })).toEqual({ prodState: "미개봉" });
   });
 
   it("제공가능일·설명을 지우면 빈 문자열(비우기)", () => {

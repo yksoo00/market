@@ -1,25 +1,17 @@
-import { PROD_STATES } from "@/lib/validation/listing";
+import { PROD_STATES, USED_STATE } from "@/lib/validation/listing";
 import type { ListingDetail, ListingUpdateRequest } from "@/types/listing";
 
 type ProdState = (typeof PROD_STATES)[number];
 
 /**
- * DB 에 저장된 상품상태 → 드롭다운 값. 목록 값이면 그대로, 옛 형식 "신품대비 N%"(2026-10-06 이전)는 N 이 속한 구간으로,
- * 그 밖("양호"·"new" 등)은 빈 값 — 사용자가 다시 고르게 한다.
+ * DB 에 저장된 상품상태 → 드롭다운 값. 목록 값이면 그대로. 2026-11-30 이전 값은 서버 마이그레이션(V202611301200)과 같은 규칙
+ * (신품 → 단순 개봉, 신품대비 … → 중고). 그 밖("양호"·"new" 등)은 빈 값 — 사용자가 다시 고르게 한다.
  */
 export function prodStateFromStored(stored: string): ProdState | "" {
   const listed = PROD_STATES.find((s) => s === stored);
   if (listed) return listed;
-  const m = /^신품대비 ([1-9]\d?|100)%$/.exec(stored);
-  if (!m) return "";
-  const n = Number(m[1]);
-  if (n >= 100) return "신품";
-  if (n >= 90) return "신품대비 90~99%";
-  if (n >= 80) return "신품대비 80~89%";
-  if (n >= 70) return "신품대비 70~79%";
-  if (n >= 60) return "신품대비 60~69%";
-  if (n >= 50) return "신품대비 50~59%";
-  return "신품대비 50% 미만";
+  if (stored === "신품") return "단순 개봉";
+  return stored.startsWith("신품대비") ? USED_STATE : "";
 }
 
 /** 수정 폼의 입력 상태. 숫자 칸은 문자열(빈 칸 = 미입력), 파일 칸은 업로드 키("" = 없음) */
@@ -29,6 +21,9 @@ export interface ListingEditValues {
   prodBrand: string;
   prodNo: string;
   prodState: string;
+  /** YYYY-MM */
+  mfgYm: string;
+  usePeriod: string;
   salesUnitPrice: string;
   salesQuantity: string;
   stockQuantity: string;
@@ -48,6 +43,8 @@ export function editInitialValues(d: ListingDetail): ListingEditValues {
     prodBrand: d.prodBrand,
     prodNo: d.prodNo ?? "",
     prodState: prodStateFromStored(d.prodState),
+    mfgYm: d.mfgYm ? `${d.mfgYm.slice(0, 4)}-${d.mfgYm.slice(4)}` : "",
+    usePeriod: str(d.usePeriod),
     salesUnitPrice: str(d.salesUnitPrice),
     salesQuantity: str(d.salesQuantity),
     stockQuantity: str(d.stockQuantity),
@@ -85,6 +82,9 @@ export function diffToUpdateRequest(initial: ListingEditValues, current: Listing
     const now = current[key].trim();
     if (initial[key].trim() !== now) req[key] = now;
   }
+  if (initial.mfgYm !== current.mfgYm) req.mfgYm = current.mfgYm.replace("-", "");
+  // 중고가 아니면 보내지 않는다 (서버가 비운다)
+  if (current.prodState === USED_STATE && initial.usePeriod !== current.usePeriod) req.usePeriod = Number(current.usePeriod);
   // 배열은 순서도 비교 — 첫 장이 대표 사진이다
   if (initial.photos.join("|") !== current.photos.join("|")) req.photos = [...current.photos];
   return req;

@@ -203,7 +203,7 @@ describe("상세 필터 (2026-10-19)", () => {
   it("URL 왕복 — 카테고리·상태·제조사·보증·불량지원·자료·최소주문", () => {
     const raw = {
       category: "P01-Q01",
-      state: "80",
+      state: "opened",
       brand: " Dell ",
       minWarranty: "360",
       coverage: "refund",
@@ -211,11 +211,11 @@ describe("상세 필터 (2026-10-19)", () => {
       maxMinOrder: "5",
     };
     const query = parseSearchParams(raw);
-    expect(query).toMatchObject({ category: "P01-Q01", state: "80", brand: "Dell", minWarranty: 360, coverage: "refund", maxMinOrder: 5 });
+    expect(query).toMatchObject({ category: "P01-Q01", state: "opened", brand: "Dell", minWarranty: 360, coverage: "refund", maxMinOrder: 5 });
     // 자료는 정해진 순서로 — 같은 조건이 다른 URL 이 되지 않게
     expect(query.has).toEqual(["datasheet", "photo"]);
     expect(buildSearchHref(query)).toBe(
-      "/search?category=P01-Q01&state=80&brand=Dell&minWarranty=360&coverage=refund&has=datasheet%2Cphoto&maxMinOrder=5",
+      "/search?category=P01-Q01&state=opened&brand=Dell&minWarranty=360&coverage=refund&has=datasheet%2Cphoto&maxMinOrder=5",
     );
     expect(parseSearchParams(Object.fromEntries(new URLSearchParams(buildSearchHref(query).split("?")[1])))).toEqual(query);
   });
@@ -242,10 +242,10 @@ describe("상세 필터 (2026-10-19)", () => {
   });
 
   it("API 에 카테고리·상세 필터를 그대로 보낸다", () => {
-    const p = new URLSearchParams(searchApiParams(parseSearchParams({ category: "E01", has: "certificate", state: "new" })));
+    const p = new URLSearchParams(searchApiParams(parseSearchParams({ category: "E01", has: "certificate", state: "sealed" })));
     expect(p.get("category")).toBe("E01");
     expect(p.get("has")).toBe("certificate");
-    expect(p.get("state")).toBe("new");
+    expect(p.get("state")).toBe("sealed");
   });
 
   it("개수: 카테고리도 세고, 상세 필터는 따로도 센다 / 초기화는 전부 지운다", () => {

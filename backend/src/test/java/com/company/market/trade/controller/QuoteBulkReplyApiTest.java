@@ -118,7 +118,7 @@ class QuoteBulkReplyApiTest {
 		productRepository.saveAndFlush(Product.builder().prodId(prodId).majorCategory("P01").middleCategory("Q01").minorCategory("R001")
 			.prodName(name).prodBrand("Dell").regDate(regDate).build());
 		listingRepository.saveAndFlush(Listing.builder().userId(sellerId).regDate(regDate).prodId(prodId)
-			.tradeType("등록").prodState("신품").salesUnitPrice(price).salesQuantity(stock).stockQuantity(stock)
+			.tradeType("등록").prodState("미개봉").salesUnitPrice(price).salesQuantity(stock).stockQuantity(stock)
 			.minOrderQuantity(1).orderUnit(1).deliveryDate("2099-12-31").build());
 	}
 

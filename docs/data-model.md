@@ -110,7 +110,7 @@
 | reg_date | varchar(14) | PK(복합), not null | 등록일시(일시분초). 같은 사용자가 같은 초에 두 번 등록하면 409 — 서버가 사용자별 잠금으로 막아(2026-10-27) 매물 주소의 (user_id, reg_date) 두 값으로도 매물 하나 |
 | prod_id | varchar(20) | PK(복합) | 정의서 PK 세 값 중 하나 (2026-10-27). 매물 수정에서 상품을 바꾸면 이 값과 그 매물을 가리키는 거래 행의 prod_id 가 같이 바뀐다 |
 | trade_type | varchar(20) | not null | 거래종류 (등록) |
-| prod_state | varchar(20) | not null | 상품상태 (레거시: "신품대비 00%" 자유 텍스트) |
+| prod_state | varchar(20) | not null | 상품상태 미개봉·단순 개봉·중고 (2026-11-30, `V202611301200` 이 옛 값을 변환. 그 밖의 옛 글은 남을 수 있음) |
 | sales_unit_price | integer | not null | 등록단가 |
 | sales_quantity | integer | not null | 등록수량 |
 | min_order_quantity | integer | default 1 | 정의서대로 NOT NULL 아님 (서버는 늘 채운다) |

@@ -53,7 +53,7 @@ async function register(page: Page, prodName: string) {
   await page.getByRole("button", { name: "인텔 CPU" }).click();
   await page.locator('input[name="prodBrand"]').fill("Dell");
   await page.locator('input[name="prodName"]').fill(prodName);
-  await page.locator("#prodState").selectOption("신품");
+  await page.locator("#prodState").selectOption("미개봉");
   await page.locator('input[name="salesUnitPrice"]').fill("10000");
   await page.locator('input[type="file"][accept*=".jpg"]').setInputFiles({
     name: "main.jpg",
@@ -72,7 +72,7 @@ const HEADERS = ["상품명*", "제조사*", "분류번호", "상품번호", "�
 
 function line(name: string, quantity: string, category: string | null): (string | null)[] {
   const date = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
-  return [name, "Dell", null, null, category, null, "신품", "20000", quantity, null, null, date, null];
+  return [name, "Dell", null, null, category, null, "미개봉", "20000", quantity, null, null, date, null];
 }
 
 test("엑셀 다량 등록 페이지: 올리고 → 탭·검색으로 보고 → 오류 줄을 고치고 → 새 상품은 직접 체크해 → 선택 확정 → 등록됨 탭", async ({ page }) => {

@@ -123,7 +123,7 @@ class TradeActivityApiTest {
 		productRepository.saveAndFlush(Product.builder().prodId(prodId).majorCategory("P01").middleCategory("Q01").minorCategory("R001")
 			.prodName(name).prodBrand(brand).regDate(regDate).build());
 		listingRepository.saveAndFlush(Listing.builder().userId(sellerId).regDate(regDate).prodId(prodId)
-			.tradeType("등록").prodState("신품").salesUnitPrice(1000).salesQuantity(100).stockQuantity(100)
+			.tradeType("등록").prodState("미개봉").salesUnitPrice(1000).salesQuantity(100).stockQuantity(100)
 			.minOrderQuantity(1).orderUnit(1).deliveryDate("2099-12-31").build());
 	}
 
@@ -164,7 +164,7 @@ class TradeActivityApiTest {
 			.andExpect(jsonPath("$.data.sales").value(false)).andExpect(jsonPath("$.data.purchases").value(true));
 		// 매물도 올린 구매자: 둘 다
 		listingRepository.saveAndFlush(Listing.builder().userId(buyerId).regDate("20261016100000").prodId("ACTAPI01")
-			.tradeType("등록").prodState("신품").salesUnitPrice(1).salesQuantity(1).stockQuantity(1)
+			.tradeType("등록").prodState("미개봉").salesUnitPrice(1).salesQuantity(1).stockQuantity(1)
 			.minOrderQuantity(1).orderUnit(1).deliveryDate("2099-12-31").build());
 		mvc.perform(get("/api/v1/trades/scopes").cookie(buyer)).andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.sales").value(true)).andExpect(jsonPath("$.data.purchases").value(true));

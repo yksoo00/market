@@ -71,7 +71,7 @@ class ListingConcurrencyTest {
 		products.saveAndFlush(Product.builder().prodId("CONCTEST01").majorCategory("P01").middleCategory("Q01").minorCategory("R001")
 			.prodName("노트북 C").prodBrand("삼성").regDate(REG_DATE).build());
 		listings.saveAndFlush(Listing.builder().userId(sellerId).regDate(REG_DATE).prodId("CONCTEST01")
-			.tradeType("등록").prodState("신품").salesUnitPrice(1000).salesQuantity(10).stockQuantity(10)
+			.tradeType("등록").prodState("미개봉").salesUnitPrice(1000).salesQuantity(10).stockQuantity(10)
 			.minOrderQuantity(1).orderUnit(1).deliveryDate("2026-12-31").build());
 	}
 
@@ -98,7 +98,7 @@ class ListingConcurrencyTest {
 		// 판매자 수정: 단가만. 잠금이 없으면 커밋 전 값(재고 10)을 읽어 두었다가 그대로 다시 쓴다
 		CompletableFuture<Void> patch = CompletableFuture.runAsync(() -> service.update(sellerId, REG_DATE, sellerId,
 				new ListingUpdateRequest(null, null, 1200, null, null, null, null, null, null, null, null, null, null,
-						null, null, null, null, null, null, null, null)));
+						null, null, null, null, null, null, null, null, null, null)));
 		Thread.sleep(300);
 		release.countDown();
 		purchase.get(10, TimeUnit.SECONDS);
@@ -125,7 +125,7 @@ class ListingConcurrencyTest {
 		CompletableFuture<Throwable> attempt = CompletableFuture.supplyAsync(() -> {
 			try {
 				service.update(sellerId, REG_DATE, stranger, new ListingUpdateRequest(null, null, 1, null, null, null, null,
-						null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+						null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 				return null;
 			}
 			catch (RuntimeException e) {

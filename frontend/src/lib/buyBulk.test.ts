@@ -27,7 +27,7 @@ const row = (rowNo: number, patch: Partial<CartBulkRowApi> = {}): CartBulkRowApi
   ...patch,
 });
 
-const traits = { prodState: "신품", warrantyDays: null, hasDataSheet: false, hasPhoto: false, warrantyCoverage: null, hasTestReport: false, hasCertificate: false };
+const traits = { prodState: "미개봉", warrantyDays: null, hasDataSheet: false, hasPhoto: false, warrantyCoverage: null, hasTestReport: false, hasCertificate: false };
 
 const option = (sellerId: string, price = 1000, reason: string | null = null): ListingOption => ({
   sellerId,
@@ -81,7 +81,7 @@ describe("buyReducer", () => {
     expect(toCheckRow(edited.lines[0])).toMatchObject({ maxPrice: "500", sellerId: null, regDate: null });
 
     const withListingError = buyReducer(loaded(), { type: "rechecked", results: [result(2, "FAILED", { listing: "상한을 넘어요" })] });
-    const cleared = buyReducer(withListingError, { type: "edited", rowNo: 2, field: "minState", value: "신품", today: TODAY });
+    const cleared = buyReducer(withListingError, { type: "edited", rowNo: 2, field: "minState", value: "미개봉", today: TODAY });
     expect(errorsOf(cleared.lines[0]).listing).toBeUndefined();
 
     const qty = buyReducer(picked, { type: "edited", rowNo: 2, field: "orderQuantity", value: "4", today: TODAY });
@@ -94,25 +94,25 @@ describe("buyReducer", () => {
     expect(canSelect(bad.lines[0])).toBe(false);
 
     let s = buyReducer(loaded(), { type: "edited", rowNo: 2, field: "needDataSheet", value: "Y", today: TODAY });
-    s = buyReducer(s, { type: "edited", rowNo: 2, field: "minState", value: "신품대비 80~89%", today: TODAY });
-    expect(toCheckRow(s.lines[0])).toMatchObject({ needDataSheet: "Y", minState: "신품대비 80~89%", maxPrice: null, needPhoto: null });
-    expect(toCommitRow(s.lines[0])).toMatchObject({ needDataSheet: "Y", minState: "신품대비 80~89%" });
+    s = buyReducer(s, { type: "edited", rowNo: 2, field: "minState", value: "단순 개봉", today: TODAY });
+    expect(toCheckRow(s.lines[0])).toMatchObject({ needDataSheet: "Y", minState: "단순 개봉", maxPrice: null, needPhoto: null });
+    expect(toCommitRow(s.lines[0])).toMatchObject({ needDataSheet: "Y", minState: "단순 개봉" });
   });
 
   it("엑셀에 적힌 조건이 줄 칸으로 들어온다", () => {
     const s = buyReducer(initialBuyState, {
       type: "loaded",
-      rows: [row(2, { minState: "신품", maxPrice: "1500000", minWarrantyMonths: "6", needCertificate: "Y" })],
+      rows: [row(2, { minState: "미개봉", maxPrice: "1500000", minWarrantyMonths: "6", needCertificate: "Y" })],
       results: [result(2, "UNAVAILABLE")],
       cartCount: 0,
       cartMax: 100,
     });
-    expect(s.lines[0].fields).toMatchObject({ minState: "신품", maxPrice: "1500000", minWarrantyMonths: "6", needCertificate: "Y", needPhoto: "" });
+    expect(s.lines[0].fields).toMatchObject({ minState: "미개봉", maxPrice: "1500000", minWarrantyMonths: "6", needCertificate: "Y", needPhoto: "" });
   });
 
   it("엑셀의 \"12개월\"·겹공백 상태는 드롭다운 값으로 맞춰 읽고 입력 검사에 안 걸린다", () => {
-    const s = buyReducer(initialBuyState, { type: "loaded", rows: [row(2, { minState: " 신품대비  80~89% ", minWarrantyMonths: "12 개월", maxPrice: "1 000" })], results: [result(2, "UNAVAILABLE")], cartCount: 0, cartMax: 100 });
-    expect(s.lines[0].fields).toMatchObject({ minState: "신품대비 80~89%", minWarrantyMonths: "12" });
+    const s = buyReducer(initialBuyState, { type: "loaded", rows: [row(2, { minState: " 단순  개봉 ", minWarrantyMonths: "12 개월", maxPrice: "1 000" })], results: [result(2, "UNAVAILABLE")], cartCount: 0, cartMax: 100 });
+    expect(s.lines[0].fields).toMatchObject({ minState: "단순 개봉", minWarrantyMonths: "12" });
     const edited = buyReducer(s, { type: "edited", rowNo: 2, field: "orderQuantity", value: "4", today: TODAY });
     expect(errorsOf(edited.lines[0])).toEqual({});
   });

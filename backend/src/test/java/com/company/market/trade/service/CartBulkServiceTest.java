@@ -80,7 +80,7 @@ class CartBulkServiceTest {
 	}
 
 	private void listing(String seller, String regDate, Product product, int price, int stock, int minOrder, int unit, boolean completed) {
-		listings.saveAndFlush(Listing.builder().userId(seller).regDate(regDate).prodId(product.getProdId()).tradeType("등록").prodState("신품")
+		listings.saveAndFlush(Listing.builder().userId(seller).regDate(regDate).prodId(product.getProdId()).tradeType("등록").prodState("미개봉")
 			.salesUnitPrice(price).salesQuantity(stock).minOrderQuantity(minOrder).orderUnit(unit).deliveryDate("2099-12-31")
 			.stockQuantity(stock).build());
 		if (completed) {

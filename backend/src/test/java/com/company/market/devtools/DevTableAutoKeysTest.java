@@ -106,7 +106,7 @@ class DevTableAutoKeysTest {
 	@Test
 	@DisplayName("폼으로 넣을 때 없는 사용자를 가리키면 400 — 어느 칸의 어떤 값인지 한글로 알려 준다")
 	void formRejectsMissingReference() throws Exception {
-		insert("trd_prod_reg", "{\"user_id\":\"UP999999999\",\"prod_id\":\"KP-0000-000000\",\"trade_type\":\"등록\",\"prod_state\":\"신품\","
+		insert("trd_prod_reg", "{\"user_id\":\"UP999999999\",\"prod_id\":\"KP-0000-000000\",\"trade_type\":\"등록\",\"prod_state\":\"미개봉\","
 				+ "\"sales_unit_price\":1,\"sales_quantity\":1,\"prov_date\":\"20991231\"}").andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.message").value(containsString("user_id 'UP999999999' 에 해당하는 사용자이(가) DB에 없습니다.")));
 	}
@@ -121,12 +121,12 @@ class DevTableAutoKeysTest {
 						new Object[] { "T-OLD", "20261101000000", "PM-OLD", "거래", "S-OLD", "B-OLD" }),
 				sheet("trd_cart_info", new Object[] { "user_id", "trade_id", "seller_id", "prod_date", "prod_no", "prod_name", "prod_spec_info", "prod_state",
 						"prov_date", "order_unit_price", "order_quantity", "req_deli_date" },
-						new Object[] { "B-OLD", "T-OLD", "S-OLD", "20260101120000", "PM-OLD", "상품", "사양", "신품", "20991231", 1000, 1, "20991231" }),
+						new Object[] { "B-OLD", "T-OLD", "S-OLD", "20260101120000", "PM-OLD", "상품", "사양", "미개봉", "20991231", 1000, 1, "20991231" }),
 				sheet("trd_trade_info", new Object[] { "user_id", "trade_id", "trade_type", "seller_id", "prod_reg_date", "prod_id", "prov_date",
 						"order_unit_price", "order_quantity", "req_deli_date", "trade_stats" },
 						new Object[] { "B-OLD", "T-OLD", "거래", "S-OLD", "20260101120000", "PM-OLD", "20991231", 1000, 1, "20991231", "구매요청" }),
 				sheet("trd_prod_reg", new Object[] { "user_id", "reg_date", "prod_id", "trade_type", "prod_state", "sales_unit_price", "sales_quantity", "prov_date" },
-						new Object[] { "S-OLD", "20260101120000", "PM-OLD", "등록", "신품", 1000, 10, "20991231" }),
+						new Object[] { "S-OLD", "20260101120000", "PM-OLD", "등록", "미개봉", 1000, 10, "20991231" }),
 				sheet("trd_prod_master", new Object[] { "prod_id", "prod_name" }, new Object[] { "PM-OLD", "adk상품" }),
 				sheet("trd_user_info", new Object[] { "uid", "user_id", "password", "user_class", "user_name" },
 						new Object[] { "S-OLD", "adkseller", "x", "personal", "판매자" }, new Object[] { "B-OLD", "adkbuyer", "x", "personal", "구매자" }));
@@ -165,7 +165,7 @@ class DevTableAutoKeysTest {
 				sheet("trd_user_info", new Object[] { "uid", "user_id", "password", "user_class", "user_name" },
 						new Object[] { "S-OLD", "adkseller", "x", "personal", "판매자" }),
 				sheet("trd_prod_reg", new Object[] { "user_id", "reg_date", "prod_id", "trade_type", "prod_state", "sales_unit_price", "sales_quantity", "prov_date" },
-						new Object[] { "S-OLD", "20260101120000", "PM-없음", "등록", "신품", 1000, 10, "20991231" }));
+						new Object[] { "S-OLD", "20260101120000", "PM-없음", "등록", "미개봉", 1000, 10, "20991231" }));
 
 		mvc.perform(multipart("/api/v1/dev/import").file(file)).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.message").value(containsString("시트 trd_prod_reg, 2행: prod_id 'PM-없음' 에 해당하는 상품마스터이(가) 같은 파일에도 DB에도 없습니다.")));
@@ -180,8 +180,8 @@ class DevTableAutoKeysTest {
 						new Object[] { "S-OLD", "adkseller", "x", "personal", "판매자" }),
 				sheet("trd_prod_master", new Object[] { "prod_id", "prod_name" }, new Object[] { "PM-OLD", "adk상품" }),
 				sheet("trd_prod_reg", new Object[] { "user_id", "reg_date", "prod_id", "trade_type", "prod_state", "sales_unit_price", "sales_quantity", "prov_date" },
-						new Object[] { "S-OLD", "20260101120001", "PM-OLD", "등록", "신품", 1000, 10, "20991231" },
-						new Object[] { "S-OLD", "20260101120002", "PM-OLD", "등록", "신품", 1000, 10, "20991231" }));
+						new Object[] { "S-OLD", "20260101120001", "PM-OLD", "등록", "미개봉", 1000, 10, "20991231" },
+						new Object[] { "S-OLD", "20260101120002", "PM-OLD", "등록", "미개봉", 1000, 10, "20991231" }));
 
 		mvc.perform(multipart("/api/v1/dev/import").file(file)).andExpect(status().isOk());
 
@@ -197,8 +197,8 @@ class DevTableAutoKeysTest {
 						new Object[] { "S-OLD", "adkseller", "x", "personal", "판매자" }),
 				sheet("trd_prod_master", new Object[] { "prod_id", "prod_name" }, new Object[] { "PM-A", "adk상품A" }, new Object[] { "PM-B", "adk상품B" }),
 				sheet("trd_prod_reg", new Object[] { "user_id", "reg_date", "prod_id", "trade_type", "prod_state", "sales_unit_price", "sales_quantity", "prov_date" },
-						new Object[] { "S-OLD", "20260101120001", "PM-A", "등록", "신품", 1000, 10, "20991231" },
-						new Object[] { "S-OLD", "20260101120002", "PM-B", "등록", "신품", 1000, 10, "20991231" }));
+						new Object[] { "S-OLD", "20260101120001", "PM-A", "등록", "미개봉", 1000, 10, "20991231" },
+						new Object[] { "S-OLD", "20260101120002", "PM-B", "등록", "미개봉", 1000, 10, "20991231" }));
 
 		mvc.perform(multipart("/api/v1/dev/import").file(file)).andExpect(status().isOk());
 

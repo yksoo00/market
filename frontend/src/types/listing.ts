@@ -17,8 +17,12 @@ export interface ListingCreateRequest {
   alterProdName?: string;
   productDataSheet?: string;
   tradeType: string;
-  /** 드롭다운 구간 값 (lib/validation/listing PROD_STATES) */
+  /** 드롭다운 값 (lib/validation/listing PROD_STATES) */
   prodState: string;
+  /** yyyyMM */
+  mfgYm?: string;
+  /** 사용기간(개월). 중고만 */
+  usePeriod?: number;
   salesUnitPrice: number;
   salesQuantity: number;
   minOrderQuantity?: number;
@@ -68,8 +72,9 @@ export interface ListingSearchItem {
   hasReplaceProd: boolean;
   hasTestReport: boolean;
   hasCertificate: boolean;
-  /** 상품상태 자유 텍스트 (예: 양호, 신품대비 90%) */
+  /** 상품상태. 옛 매물은 목록 밖 글일 수 있다 */
   prodState: string;
+  usePeriod: number | null;
   stockQuantity: number | null;
   salesUnitPrice: number;
   /** YYYY-MM-DD */
@@ -108,6 +113,9 @@ export interface ListingDetail {
   alterProdName: string | null;
   tradeType: string;
   prodState: string;
+  /** yyyyMM */
+  mfgYm: string | null;
+  usePeriod: number | null;
   salesUnitPrice: number;
   salesQuantity: number;
   minOrderQuantity: number;
@@ -138,6 +146,9 @@ export interface ListingDetail {
 /** PATCH /api/v1/listings/{userId}/{regDate} 요청. 백엔드 ListingUpdateRequest 와 1:1 — 생략 = 안 바꿈, 파일·납기일·설명 칸의 "" = 비우기 */
 export interface ListingUpdateRequest {
   prodState?: string;
+  /** yyyyMM, "" = 비우기 */
+  mfgYm?: string;
+  usePeriod?: number;
   salesUnitPrice?: number;
   salesQuantity?: number;
   minOrderQuantity?: number;

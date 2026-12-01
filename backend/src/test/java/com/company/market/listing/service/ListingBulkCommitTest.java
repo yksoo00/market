@@ -94,7 +94,7 @@ class ListingBulkCommitTest {
 	}
 
 	private static BulkRowDto row(int rowNo, String name, String quantity) {
-		return new BulkRowDto(rowNo, null, name, "Cisco", null, null, null, "신품", "1000", quantity, null, null, "2099-12-31", "메모");
+		return new BulkRowDto(rowNo, null, name, "Cisco", null, null, null, "미개봉", "1000", quantity, null, null, "2099-12-31", "메모");
 	}
 
 	private int count() {
@@ -132,7 +132,7 @@ class ListingBulkCommitTest {
 	@Test
 	@DisplayName("신규 마스터 줄은 마스터가 새로 생기고 그 상품으로 매물이 붙는다")
 	void createsNewMaster() {
-		BulkRowDto fresh = new BulkRowDto(2, null, "일괄 새상품", "Acme", "CLS-9", "NO-1", CATEGORY, "신품", "1000", "2", null, null, "2099-12-31", null);
+		BulkRowDto fresh = new BulkRowDto(2, null, "일괄 새상품", "Acme", "CLS-9", "NO-1", CATEGORY, "미개봉", "1000", "2", null, null, "2099-12-31", null);
 
 		service.commit(sellerId, List.of(fresh));
 
@@ -148,7 +148,7 @@ class ListingBulkCommitTest {
 	void skipsTakenSeconds() {
 		service.commit(sellerId, List.of(row(2, "일괄 스위치", "3"), row(3, "일괄 라우터", "5")));
 
-		service.commit(sellerId, List.of(new BulkRowDto(2, null, "일괄 새상품", "Acme", null, null, CATEGORY, "신품", "1", "1", null, null, "2099-12-31", null)));
+		service.commit(sellerId, List.of(new BulkRowDto(2, null, "일괄 새상품", "Acme", null, null, CATEGORY, "미개봉", "1", "1", null, null, "2099-12-31", null)));
 
 		List<String> regDates = jdbc.queryForList("select reg_date from trd_prod_reg where user_id = ? order by reg_date", String.class, sellerId);
 		assertThat(regDates).containsExactly("20261105120000", "20261105120001", "20261105120002");

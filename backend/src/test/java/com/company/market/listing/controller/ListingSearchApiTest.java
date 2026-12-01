@@ -155,7 +155,7 @@ class ListingSearchApiTest {
 		productRepository.saveAndFlush(Product.builder().prodId(prodId).majorCategory("P01").middleCategory("Q01").minorCategory("R001").prodName(name)
 			.prodBrand("남의것").regDate(regDate).build());
 		listingRepository.saveAndFlush(Listing.builder().userId(other).regDate(regDate).prodId(prodId).tradeType("등록")
-			.prodState("신품").salesUnitPrice(1000).salesQuantity(1).minOrderQuantity(1).orderUnit(1).stockQuantity(1).deliveryDate("2026-12-31").build());
+			.prodState("미개봉").salesUnitPrice(1000).salesQuantity(1).minOrderQuantity(1).orderUnit(1).stockQuantity(1).deliveryDate("2026-12-31").build());
 		return other;
 	}
 
@@ -411,7 +411,7 @@ class ListingSearchApiTest {
 		save("ELEC00070003", r3, "라", null, "A", 1000, 9, "2099-02-01");
 		save("ELEC00070004", r4, "나", null, "C", 1000, 3, "2099-01-15");
 		// 상태·최소 주문 수량·주문단위는 매물 값, 카테고리는 상품 값
-		String[] states = { "b", "d", "a", "c" };
+		String[] states = { "단순 개봉", "옛 글", "미개봉", "중고" };
 		int[] minOrders = { 3, 1, 4, 2 };
 		int[] units = { 10, 5, 20, 1 };
 		String[] minors = { "R004", "R001", "R003", "R002" };
@@ -428,7 +428,7 @@ class ListingSearchApiTest {
 		assertThat(sorted("stockAsc")).containsExactly(r2, r4, r1, r3);
 		assertThat(sorted("stockDesc")).containsExactly(r3, r1, r4, r2);
 		assertThat(sorted("stateAsc")).containsExactly(r3, r1, r4, r2);
-		assertThat(sorted("stateDesc")).containsExactly(r2, r4, r1, r3);
+		assertThat(sorted("stateDesc")).containsExactly(r4, r1, r3, r2);
 		assertThat(sorted("categoryAsc")).containsExactly(r2, r4, r3, r1);
 		assertThat(sorted("categoryDesc")).containsExactly(r1, r3, r4, r2);
 		assertThat(sorted("minOrderAsc")).containsExactly(r2, r4, r1, r3);
@@ -559,7 +559,7 @@ class ListingSearchApiTest {
 	void detailFilterParamsAre400() throws Exception {
 		expectInvalid("category", "category", "P01%");
 		expectInvalid("category", "category", "P01-Q01-R001-S01");
-		expectInvalid("state", "state", "95");
+		expectInvalid("state", "state", "new");
 		expectInvalid("brand", "brand", "가".repeat(51));
 		expectInvalid("minWarranty", "minWarranty", "1081");
 		expectInvalid("coverage", "coverage", "대체");
@@ -581,16 +581,39 @@ class ListingSearchApiTest {
 	}
 
 	@Test
-	@DisplayName("상품상태는 고른 구간 이상 — 목록 밖 옛 값은 어느 구간에도 안 걸린다")
+	@DisplayName("상품상태는 고른 상태 이상 — 목록 밖 옛 값은 안 걸린다")
 	void stateAtLeast() throws Exception {
 		saveFour();
-		jdbc.update("update trd_prod_reg set prod_state = '신품' where reg_date = ?", A);
-		jdbc.update("update trd_prod_reg set prod_state = '신품대비 80~89%' where reg_date = ?", B);
-		jdbc.update("update trd_prod_reg set prod_state = '신품대비 50% 미만' where reg_date = ?", C);
-		assertThat(regDates("state", "new")).containsExactly(A);
-		assertThat(regDates("state", "90")).containsExactly(A);
-		assertThat(regDates("state", "80")).containsExactly(A, B);
-		assertThat(regDates("state", "50")).containsExactly(A, B);
+		jdbc.update("update trd_prod_reg set prod_state = '미개봉' where reg_date = ?", A);
+		jdbc.update("update trd_prod_reg set prod_state = '단순 개봉' where reg_date = ?", B);
+		jdbc.update("update trd_prod_reg set prod_state = '중고' where reg_date = ?", C);
+		assertThat(regDates("state", "sealed")).containsExactly(A);
+		assertThat(regDates("state", "opened")).containsExactly(A, B);
+	}
+
+	@Test
+	@DisplayName("제조년월은 고른 연월 이후, 값 없는 매물 제외")
+	void madeFrom() throws Exception {
+		saveFour();
+		jdbc.update("update trd_prod_reg set prod_mufc_ym = '202403' where reg_date = ?", A);
+		jdbc.update("update trd_prod_reg set prod_mufc_ym = '202501' where reg_date = ?", B);
+		jdbc.update("update trd_prod_reg set prod_mufc_ym = '202402' where reg_date = ?", C);
+		assertThat(regDates("madeFrom", "202403")).containsExactly(A, B);
+		expectInvalid("madeFrom", "madeFrom", "2024-03");
+		expectInvalid("madeFrom", "madeFrom", "202413");
+	}
+
+	@Test
+	@DisplayName("사용기간 N개월 이하: 미개봉·단순 개봉은 0개월로 포함, 값 없는 중고 제외")
+	void maxUse() throws Exception {
+		saveFour();
+		jdbc.update("update trd_prod_reg set prod_state = '미개봉' where reg_date = ?", A);
+		jdbc.update("update trd_prod_reg set prod_state = '중고', use_period = 12 where reg_date = ?", B);
+		jdbc.update("update trd_prod_reg set prod_state = '중고', use_period = 13 where reg_date = ?", C);
+		jdbc.update("update trd_prod_reg set prod_state = '중고' where reg_date = ?", D);
+		assertThat(regDates("maxUse", "12")).containsExactly(A, B);
+		assertThat(regDates("maxUse", "0")).containsExactly(A);
+		expectInvalid("maxUse", "maxUse", "601");
 	}
 
 	@Test

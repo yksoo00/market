@@ -34,13 +34,15 @@ const row = (rowNo: number): BulkRowApi => ({
   prodClassNo: null,
   prodNo: null,
   categoryCode: null,
-  prodState: "신품",
+  prodState: "미개봉",
   salesUnitPrice: "1000",
   salesQuantity: "3",
   minOrderQuantity: null,
   orderUnit: null,
   deliveryDate: "2026-12-01",
   description: null,
+  mfgYm: null,
+  usePeriod: null,
 });
 
 const result = (rowNo: number): BulkResult => ({ rowNo, status: "MATCHED", prodId: "KP-1", matchedName: "스위치", candidates: [], notices: [], fields: {} });

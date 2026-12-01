@@ -8,13 +8,13 @@ import org.junit.jupiter.api.Test;
 class ProdStatesTest {
 
 	@Test
-	@DisplayName("신품이 가장 좋고 50% 미만이 가장 나쁜 7단계 순서")
+	@DisplayName("미개봉 > 단순 개봉 > 중고 3단계 순서")
 	void order() {
-		assertThat(ProdStates.rank("신품")).isZero();
-		assertThat(ProdStates.rank("신품대비 90~99%")).isEqualTo(1);
-		assertThat(ProdStates.rank("신품대비 50~59%")).isEqualTo(5);
-		assertThat(ProdStates.rank("신품대비 50% 미만")).isEqualTo(6);
-		assertThat(ProdStates.LABELS).hasSize(7);
+		assertThat(ProdStates.rank("미개봉")).isZero();
+		assertThat(ProdStates.rank("단순 개봉")).isEqualTo(1);
+		assertThat(ProdStates.rank("중고")).isEqualTo(2);
+		assertThat(ProdStates.rank("신품")).isEqualTo(-1);
+		assertThat(ProdStates.LABELS).hasSize(3);
 	}
 
 	@Test
@@ -22,7 +22,7 @@ class ProdStatesTest {
 	void unknown() {
 		assertThat(ProdStates.rank("양호")).isEqualTo(-1);
 		assertThat(ProdStates.rank(null)).isEqualTo(-1);
-		assertThat(ProdStates.rank(" 신품 ")).isZero();
+		assertThat(ProdStates.rank(" 미개봉 ")).isZero();
 	}
 
 }

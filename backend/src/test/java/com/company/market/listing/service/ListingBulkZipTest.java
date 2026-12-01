@@ -100,7 +100,7 @@ class ListingBulkZipTest {
 				Object[] l = lines[r];
 				Row row = sheet.createRow(r + 1);
 				// 상품명*, 제조사*, 분류번호, 상품번호, 카테고리 코드, 상품ID, 상품상태*, 단가*, 수량*, 최소주문수량, 주문단위, 제공가능일*, 설명
-				String[] base = { (String) l[0], (String) l[1], null, null, null, null, "신품", "1000", "3", null, null, "2099-12-31", null };
+				String[] base = { (String) l[0], (String) l[1], null, null, null, null, "미개봉", "1000", "3", null, null, "2099-12-31", null, null, null };
 				for (int c = 0; c < base.length; c++) {
 					if (base[c] != null) {
 						row.createCell(c).setCellValue(base[c]);
@@ -232,8 +232,8 @@ class ListingBulkZipTest {
 		BulkParseResponse parsed = service.parse(sellerId, excel(line("압축 스위치", "a.jpg", null, null)), zip("a.jpg", JPG));
 		BulkFile shared = parsed.rows().get(0).photo1();
 		BulkRowDto first = parsed.rows().get(0);
-		BulkRowDto second = new BulkRowDto(3, null, "압축 라우터", "Cisco", null, null, null, "신품", "1000", "3", null, null, "2099-12-31", null,
-				shared, null, null, null, null);
+		BulkRowDto second = new BulkRowDto(3, null, "압축 라우터", "Cisco", null, null, null, "미개봉", "1000", "3", null, null, "2099-12-31", null,
+				shared, null, null, null, null, null, null);
 
 		List<BulkRowResult> results = service.check(sellerId, List.of(first, second));
 

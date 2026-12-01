@@ -327,10 +327,10 @@ function GroupInput({
   const errId = `${id}-err`;
   const describe = error ? errId : undefined;
   let body: ReactNode;
-  if (item.kind === "date") {
+  if (item.kind === "date" || item.kind === "month") {
     body = (
       <>
-        <input id={id} type="date" {...register(item.key)} aria-invalid={!!error} aria-describedby={describe} className={`${inputClass} num`} />
+        <input id={id} type={item.kind} {...register(item.key)} aria-invalid={!!error} aria-describedby={describe} className={`${inputClass} num`} />
         {item.suffix && <span className="text-sm text-ink-2">{item.suffix}</span>}
       </>
     );

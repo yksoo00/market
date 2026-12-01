@@ -13,6 +13,7 @@ import { SingleFileUploader } from "@/components/listing/SingleFileUploader";
 import { DescriptionField, NumberField, Section, Wide } from "@/components/listing/ListingFormFields";
 import { PhotoUploader } from "@/components/listing/PhotoUploader";
 import { ProdStateField } from "@/components/listing/ProdStateField";
+import { UsageFields } from "@/components/listing/UsageFields";
 import { UsefulLifeField } from "@/components/listing/UsefulLifeField";
 import { applyServerError } from "@/lib/form";
 import { formatPrice } from "@/lib/format";
@@ -27,7 +28,7 @@ const t = listing.form;
 // 서버 fields 를 붙일 수 있는 칸. 서버 필드명 = 요청 필드명 = 폼 칸 이름
 const fields = [
   "categoryCode", "prodName", "prodBrand", "prodNo", "prodSpecInfo", "prodClassNo", "prodUsefulLife",
-  "warrantyMethod", "alterProdName", "prodState",
+  "warrantyMethod", "alterProdName", "prodState", "mfgYm", "usePeriod",
   "salesUnitPrice", "salesQuantity", "minOrderQuantity", "orderUnit", "deliveryDate", "description",
   "photos", "listingDataSheet",
 ] as const;
@@ -146,6 +147,7 @@ export function ListingForm({ initialValues, submitLabel, secondarySubmitLabel, 
 
         <Section title={t.sectionSale}>
           <ProdStateField />
+          <UsageFields today={today} />
           <FormField<ListingFormInput>
             inline
             name="salesUnitPrice"

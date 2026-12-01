@@ -72,7 +72,7 @@ class ProductLookupForPurchaseTest {
 	}
 
 	private void listing(String seller, String regDate, String prodId, int price, int stock, boolean completed, String replaceProd) {
-		listings.saveAndFlush(Listing.builder().userId(seller).regDate(regDate).prodId(prodId).tradeType("등록").prodState("신품")
+		listings.saveAndFlush(Listing.builder().userId(seller).regDate(regDate).prodId(prodId).tradeType("등록").prodState("미개봉")
 			.salesUnitPrice(price).salesQuantity(stock).minOrderQuantity(1).orderUnit(1).deliveryDate("2099-12-31").stockQuantity(stock)
 			.replaceProd(replaceProd).build());
 		if (completed) {
