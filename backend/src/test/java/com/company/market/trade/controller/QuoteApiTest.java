@@ -314,8 +314,7 @@ class QuoteApiTest {
 	}
 
 	private String turnBody(String tradeId) {
-		return "{\"adjustCount\":%d}".formatted(jdbc.queryForList("select coalesce(adjust_count, 0) from trd_trade_info where trade_id = ?",
-				Integer.class, tradeId).stream().findFirst().orElse(0));
+		return TurnBodies.current(jdbc, tradeId);
 	}
 
 	private int priceOf(String regDate) {

@@ -101,7 +101,7 @@ export function QuoteRequestsDialog({ open, onOpenChange, onChanged }: Props) {
   const replyOne = async (item: QuoteRequestItem, accept: boolean) => {
     setBusy(item.tradeId);
     setTopError(null);
-    const res = await (accept ? tradesApi.accept(item.tradeId, item.adjustCount) : tradesApi.reject(item.tradeId, item.adjustCount));
+    const res = await (accept ? tradesApi.accept(item.tradeId, item) : tradesApi.reject(item.tradeId, item));
     setBusy(null);
     apply(
       [

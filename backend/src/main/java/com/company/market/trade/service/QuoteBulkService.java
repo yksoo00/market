@@ -138,8 +138,8 @@ public class QuoteBulkService {
 		List<TradeInfo> pending = new ArrayList<>();
 		for (String id : ids) {
 			TradeInfo t = trades.findForUpdateByTradeId(id).orElse(null);
-			// 그 사이 구매자가 취소했거나(행 삭제) 다른 곳에서 이미 처리한 건
-			if (t == null || t.getTradeType() != TradeType.QUOTE || t.getTradeStats() != TradeStats.QUOTE_REQUESTED || !QuoteTurns.sellerTurn(t)) {
+			// 그 사이 구매자가 취소했거나(행 삭제) 다른 곳에서 이미 처리한 건. 지운 거래ID 는 다시 쓰일 수 있어 소유와 매물도 다시 본다
+			if (t == null || !sellerId.equals(t.getSellerId()) || !listingId.equals(t.listingId()) || t.getTradeType() != TradeType.QUOTE || t.getTradeStats() != TradeStats.QUOTE_REQUESTED || !QuoteTurns.sellerTurn(t)) {
 				out.put(id, fail(id, ErrorCode.TRADE_NOT_PENDING, "이미 처리된 견적입니다."));
 			}
 			else {

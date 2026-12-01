@@ -31,6 +31,8 @@ import com.company.market.trade.domain.TradeInfoId;
 import com.company.market.trade.domain.TradeStats;
 import com.company.market.trade.domain.TradeType;
 import com.company.market.trade.dto.QuoteAdjustRequest;
+import com.company.market.trade.dto.QuoteReplyTurnRequest;
+import com.company.market.trade.dto.TradeCancelRequest;
 import com.company.market.trade.dto.QuoteCreateRequest;
 import com.company.market.trade.dto.QuotePurchaseRequest;
 import com.company.market.trade.service.TradeMailEvent.Kind;
@@ -248,7 +250,7 @@ public class TradeService {
 						.build()));
 				}
 				catch (DataIntegrityViolationException e) {
-					// 같은 구매자의 요청이 동시에 둘 들어와 부분 unique 인덱스에 걸렸다. 다시 보내면 먼저 저장된 행을 덮어쓴다
+					// 같은 구매자의 요청이 동시에 둘 들어와 부분 unique 인덱스에 걸렸다. 먼저 저장된 쪽이 남는다
 					throw new ApiException(ErrorCode.QUOTE_ALREADY_REQUESTED);
 				}
 			}
@@ -310,9 +312,15 @@ public class TradeService {
 	 * 이력에도 쌓지 않는다
 	 */
 	@Transactional
-	public void cancel(String me, String tradeId) {
+	public void cancel(String me, String tradeId, TradeCancelRequest seen) {
 		TradeInfo trade = trades.findByTradeId(tradeId).orElseThrow(() -> new ApiException(ErrorCode.TRADE_NOT_FOUND));
 		TradeStats stats = trade.getTradeStats();
+		// 당사자에게만 "화면이 낡았다"고 알린다 — 남에게는 아래 권한 검사가 답한다
+		if ((me.equals(trade.getUserId()) || me.equals(trade.getSellerId()))
+				&& ((seen.tradeStats() != null && !seen.tradeStats().equals(stats.code()))
+						|| (seen.adjustCount() != null && seen.adjustCount() != trade.adjustCount()))) {
+			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
+		}
 		// 협상 중·거절 뒤: 구매자는 언제나. 판매자는 협상 중에 조정을 보내고 기다리는 때만(자기 차례면 거절로 답한다, 2026-12-01).
 		// 재고는 잡지 않았으니 그대로
 		if (stats == TradeStats.QUOTE_REQUESTED || stats == TradeStats.QUOTE_REJECTED) {
@@ -399,14 +407,14 @@ public class TradeService {
 
 	/** 차례인 사람의 견적 수락 → 견적수락. 매물 단가는 그대로 */
 	@Transactional
-	public TradeResponse accept(String me, String tradeId, int adjustCount) {
-		return reply(me, tradeId, adjustCount, true);
+	public TradeResponse accept(String me, String tradeId, QuoteReplyTurnRequest seen) {
+		return reply(me, tradeId, seen, true);
 	}
 
 	/** 차례인 사람의 견적 거절 → 견적거절. 매물은 그대로 */
 	@Transactional
-	public TradeResponse reject(String me, String tradeId, int adjustCount) {
-		return reply(me, tradeId, adjustCount, false);
+	public TradeResponse reject(String me, String tradeId, QuoteReplyTurnRequest seen) {
+		return reply(me, tradeId, seen, false);
 	}
 
 	/** 차례인 사람의 조정 — 같은 행의 단가·납품희망일을 덮어쓰고 횟수 +1. 재고는 안 건드린다 */
@@ -463,8 +471,12 @@ public class TradeService {
 		return trade;
 	}
 
-	private TradeResponse reply(String me, String tradeId, int adjustCount, boolean accepted) {
-		TradeInfo trade = quoteOnMyTurn(me, tradeId, adjustCount);
+	private TradeResponse reply(String me, String tradeId, QuoteReplyTurnRequest seen, boolean accepted) {
+		TradeInfo trade = quoteOnMyTurn(me, tradeId, seen.adjustCount());
+		if (!seen.orderUnitPrice().equals(trade.getOrderUnitPrice()) || !seen.orderQuantity().equals(trade.getOrderQuantity())
+				|| !seen.reqDeliDate().equals(KoreanDates.normalizeDateOrKeep(trade.getReqDeliDate()))) {
+			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
+		}
 		// 수락하면 그 수량을 구매자 몫으로 묶는다 (재고 부족·거래완료면 409 — 판매자에게 알린다). 매물 단가는 안 바꾼다:
 		// 수락 단가는 이 거래 안에서만 쓴다 (2026-11-02)
 		if (accepted) {
@@ -472,7 +484,7 @@ public class TradeService {
 		}
 		// 동시 수락·거절·취소 중 하나만 — 지면 묶은 수량도 같이 롤백된다
 		TradeStats result = accepted ? TradeStats.QUOTE_ACCEPTED : TradeStats.QUOTE_REJECTED;
-		if (trades.replyQuote(tradeId, result, adjustCount) == 0) {
+		if (trades.replyQuote(tradeId, result, seen.adjustCount(), seen.orderUnitPrice(), seen.orderQuantity()) == 0) {
 			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
 		}
 		TradeResponse replied = respond(me, trade, result);

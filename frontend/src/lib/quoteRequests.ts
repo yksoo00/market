@@ -36,5 +36,6 @@ export function overStock(stock: number | null, sum: number): boolean {
 
 /** 이미 처리됐거나 없어진 견적(구매자 취소 등) — 목록에서 뺀다 */
 export function isHandledCode(code: string | null): boolean {
-  return code === "TRADE_NOT_PENDING" || code === "TRADE_NOT_FOUND";
+  // FORBIDDEN: 창을 연 뒤 조정돼 구매자 차례가 된 견적
+  return code === "TRADE_NOT_PENDING" || code === "TRADE_NOT_FOUND" || code === "FORBIDDEN";
 }

@@ -156,7 +156,7 @@ class QuoteBulkReplyApiTest {
 		String second = quote(buyer2, buyer2Id, REG_A, 900, 4);
 		String third = quote(buyer1, buyer1Id, REG_B, 450, 2);
 		String rejected = quote(buyer2, buyer2Id, REG_B, 450, 1);
-		mvc.perform(post("/api/v1/trades/" + rejected + "/reject").cookie(seller).contentType(MediaType.APPLICATION_JSON).content("{\"adjustCount\":0}")).andExpect(status().isOk());
+		mvc.perform(post("/api/v1/trades/" + rejected + "/reject").cookie(seller).contentType(MediaType.APPLICATION_JSON).content(TurnBodies.current(jdbc, rejected))).andExpect(status().isOk());
 		mvc.perform(get("/api/v1/trades/quote-requests").cookie(seller)).andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.total").value(3))
 			.andExpect(jsonPath("$.data.items", hasSize(3)))
@@ -248,8 +248,8 @@ class QuoteBulkReplyApiTest {
 		assertThat(stockOf(REG_A)).isEqualTo(10);
 		assertThat(stockOf(REG_B)).isEqualTo(98);
 		// 건별 수락은 되는 만큼만: 앞 건이 재고를 쓰면 뒤 건은 재고 부족
-		mvc.perform(post("/api/v1/trades/" + a1 + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content("{\"adjustCount\":0}")).andExpect(status().isOk());
-		mvc.perform(post("/api/v1/trades/" + a2 + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content("{\"adjustCount\":0}")).andExpect(status().isConflict());
+		mvc.perform(post("/api/v1/trades/" + a1 + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content(TurnBodies.current(jdbc, a1))).andExpect(status().isOk());
+		mvc.perform(post("/api/v1/trades/" + a2 + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content(TurnBodies.current(jdbc, a2))).andExpect(status().isConflict());
 		assertThat(stockOf(REG_A)).isEqualTo(4);
 	}
 
@@ -274,7 +274,7 @@ class QuoteBulkReplyApiTest {
 		String handled = quote(buyer2, buyer2Id, REG_A, 900, 3);
 		String open = quote(buyer1, buyer1Id, REG_B, 450, 5);
 		mvc.perform(post("/api/v1/trades/" + canceled + "/cancel").cookie(buyer1)).andExpect(status().isNoContent());
-		mvc.perform(post("/api/v1/trades/" + handled + "/reject").cookie(seller).contentType(MediaType.APPLICATION_JSON).content("{\"adjustCount\":0}")).andExpect(status().isOk());
+		mvc.perform(post("/api/v1/trades/" + handled + "/reject").cookie(seller).contentType(MediaType.APPLICATION_JSON).content(TurnBodies.current(jdbc, handled))).andExpect(status().isOk());
 		reply(seller, "accept", canceled, handled, open).andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.results[0].ok").value(false))
 			.andExpect(jsonPath("$.data.results[0].code").value("TRADE_NOT_FOUND"))

@@ -14,6 +14,7 @@ import com.company.market.trade.dto.QuoteAdjustRequest;
 import com.company.market.trade.dto.QuoteCreateRequest;
 import com.company.market.trade.dto.QuoteReplyRequest;
 import com.company.market.trade.dto.QuoteReplyTurnRequest;
+import com.company.market.trade.dto.TradeCancelRequest;
 import com.company.market.trade.dto.QuoteReplyResponse;
 import com.company.market.trade.dto.QuoteRequestListResponse;
 import com.company.market.trade.dto.QuotePurchaseRequest;
@@ -107,14 +108,14 @@ public class TradeController {
 	@PostMapping("/{tradeId}/accept")
 	public ApiResponse<TradeResponse> accept(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId,
 			@Valid @RequestBody QuoteReplyTurnRequest req) {
-		return ApiResponse.of(trades.accept(me.id(), tradeId, req.adjustCount()));
+		return ApiResponse.of(trades.accept(me.id(), tradeId, req));
 	}
 
 	/** 차례인 사람의 견적 거절 → 견적거절 */
 	@PostMapping("/{tradeId}/reject")
 	public ApiResponse<TradeResponse> reject(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId,
 			@Valid @RequestBody QuoteReplyTurnRequest req) {
-		return ApiResponse.of(trades.reject(me.id(), tradeId, req.adjustCount()));
+		return ApiResponse.of(trades.reject(me.id(), tradeId, req));
 	}
 
 	/** 차례인 사람의 견적 조정 (합쳐서 3번) */
@@ -126,8 +127,9 @@ public class TradeController {
 
 	/** 확정 전 취소 (구매자·판매자). 행이 지워지므로 돌려줄 거래가 없다 → 204 */
 	@PostMapping("/{tradeId}/cancel")
-	public ResponseEntity<Void> cancel(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId) {
-		trades.cancel(me.id(), tradeId);
+	public ResponseEntity<Void> cancel(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId,
+			@RequestBody(required = false) TradeCancelRequest seen) {
+		trades.cancel(me.id(), tradeId, seen == null ? TradeCancelRequest.UNSEEN : seen);
 		return ResponseEntity.noContent().build();
 	}
 

@@ -159,10 +159,10 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
     if (!window.confirm(confirmText[what](item))) return;
     setBusy(item.tradeId);
     const res = await (what === "cancel"
-      ? tradesApi.cancel(item.tradeId)
+      ? tradesApi.cancel(item.tradeId, item)
       : what === "complete"
         ? tradesApi.complete(item.tradeId)
-        : tradesApi[what](item.tradeId, item.adjustCount));
+        : tradesApi[what](item.tradeId, item));
     setBusy(null);
     if (res.ok) {
       setLoad((prev) => {

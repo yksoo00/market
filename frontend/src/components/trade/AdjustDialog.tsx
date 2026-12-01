@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { useEffect, useState } from "react";
+import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormField } from "@/components/auth/FormField";
 import { FormError, SubmitButton } from "@/components/auth/FormStatus";
@@ -45,6 +45,14 @@ export function AdjustDialog({ item, onClose, onAdjusted, onStale }: Props) {
     formState: { isValid, isSubmitting },
   } = form;
   const [formError, setFormError] = useState<string | null>(null);
+  // "바뀐 것이 없다"는 두 칸을 함께 보는 검사라, 한 칸을 바꾸면 이미 건드린 단가 칸의 오류도 다시 판정한다
+  const [price, date] = useWatch({ control: form.control, name: ["orderUnitPrice", "reqDeliDate"] });
+  const { trigger, getFieldState } = form;
+  useEffect(() => {
+    if (getFieldState("orderUnitPrice").isTouched) void trigger("orderUnitPrice");
+  }, [price, date, trigger, getFieldState]);
+  // 안 건드린 칸의 오류는 안 보이므로, 버튼이 꺼진 이유를 따로 적는다
+  const pastDate = date !== "" && date < today;
 
   const submit = handleSubmit(async (values) => {
     setFormError(null);
@@ -86,6 +94,7 @@ export function AdjustDialog({ item, onClose, onAdjusted, onStale }: Props) {
               />
               <FormField<AdjustFormInput> name="reqDeliDate" label={t.reqDeliDate} type="date" min={today} />
             </div>
+            <p className={pastDate ? "text-[12px] text-down" : "text-[12px] text-ink-2"}>{pastDate ? t.pastDate : t.hint}</p>
             <div className="flex gap-2">
               <button type="button" onClick={onClose} className="h-11 flex-1 rounded-md border border-line text-[15px] font-medium text-ink-2 hover:bg-bg">
                 {t.cancel}

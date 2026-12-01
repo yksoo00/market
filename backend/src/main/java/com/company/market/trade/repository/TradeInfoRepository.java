@@ -160,9 +160,10 @@ public interface TradeInfoRepository extends JpaRepository<TradeInfo, TradeInfoI
 	@Query("""
 			update TradeInfo t set t.tradeStats = :to
 			 where t.tradeId = :tradeId and t.tradeStats = com.company.market.trade.domain.TradeStats.QUOTE_REQUESTED
-			   and coalesce(t.adjustCount, 0) = :expected
+			   and coalesce(t.adjustCount, 0) = :expected and t.orderUnitPrice = :price and t.orderQuantity = :quantity
 			""")
-	int replyQuote(@Param("tradeId") String tradeId, @Param("to") TradeStats to, @Param("expected") int expected);
+	int replyQuote(@Param("tradeId") String tradeId, @Param("to") TradeStats to, @Param("expected") int expected,
+			@Param("price") int price, @Param("quantity") int quantity);
 
 	/** 판매자의 협상 중 취소 — 그 사이 구매자가 조정해 판매자 차례가 됐으면 지우지 않는다 */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -275,10 +276,11 @@ public interface TradeInfoRepository extends JpaRepository<TradeInfo, TradeInfoI
 	@Query("select t.tradeId from TradeInfo t where t.tradeType = :type and t.tradeStats = :stats and t.regDate < :cutoff order by t.tradeId")
 	List<String> findStaleTradeIds(@Param("type") TradeType type, @Param("stats") TradeStats stats, @Param("cutoff") String cutoff);
 
-	/** 판매자 매물별 그 상태들 건수 → [매물 등록일시, count]. 한 판매자 안에서 등록일시는 매물 하나 (같은 초 등록 409) */
+	/** 판매자가 처리할 매물별 그 상태들 건수(조정을 보내고 기다리는 견적은 제외) → [매물 등록일시, count]. 한 판매자 안에서 등록일시는 매물 하나 (같은 초 등록 409) */
 	@Query("""
 			select t.prodRegDate, count(t) from TradeInfo t
 			 where t.sellerId = :sellerId and t.tradeStats in :stats
+			   and (t.tradeStats <> com.company.market.trade.domain.TradeStats.QUOTE_REQUESTED or mod(coalesce(t.adjustCount, 0), 2) = 0)
 			 group by t.prodRegDate
 			""")
 	List<Object[]> countBySellerGroupByListing(@Param("sellerId") String sellerId, @Param("stats") Collection<TradeStats> stats);

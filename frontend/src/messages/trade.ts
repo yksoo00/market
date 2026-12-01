@@ -181,6 +181,8 @@ export const trade = {
     orderUnitPrice: "단가",
     reqDeliDate: "납품희망일",
     submit: "조정 보내기",
+    hint: "단가나 납품희망일 중 하나는 바꿔야 보낼 수 있어요.",
+    pastDate: "납품희망일이 지났어요. 새 날짜를 골라 주세요.",
     cancel: "닫기",
     validation: { unchanged: "단가나 납품희망일을 바꿔 주세요." },
   },

@@ -154,9 +154,19 @@ class QuoteAdjustApiTest {
 			.content("{\"orderUnitPrice\":%d,\"reqDeliDate\":\"%s\",\"adjustCount\":%d}".formatted(price, date, count)));
 	}
 
+	/** 지금 값을 보고 있되 횟수만 count 로 주장하는 답 */
 	private ResultActions reply(Cookie who, String tradeId, String what, int count) throws Exception {
-		return mvc.perform(post("/api/v1/trades/" + tradeId + "/" + what).cookie(who).contentType(MediaType.APPLICATION_JSON)
-			.content("{\"adjustCount\":%d}".formatted(count)));
+		String body = TurnBodies.current(jdbc, tradeId).replaceFirst("\"adjustCount\":[0-9]+", "\"adjustCount\":" + count);
+		return replyWith(who, tradeId, what, body);
+	}
+
+	private ResultActions replyWith(Cookie who, String tradeId, String what, String body) throws Exception {
+		return mvc.perform(post("/api/v1/trades/" + tradeId + "/" + what).cookie(who).contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	private ResultActions cancelSeen(Cookie who, String tradeId, String stats, int count) throws Exception {
+		return mvc.perform(post("/api/v1/trades/" + tradeId + "/cancel").cookie(who).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"tradeStats\":\"" + stats + "\",\"adjustCount\":" + count + "}"));
 	}
 
 	private ResultActions cancel(Cookie who, String tradeId) throws Exception {
@@ -247,6 +257,45 @@ class QuoteAdjustApiTest {
 		adjust(seller, id, 900, "20991130", 0).andExpect(status().isConflict());
 		assertThat(column(id, "trade_stats")).isEqualTo("견적요청");
 		assertThat(stockOf(REG_A)).isEqualTo(10);
+	}
+
+	@Test
+	@DisplayName("횟수가 같아도 본 단가·수량·날짜가 다르면 수락 409 — 거래ID 가 다시 쓰이거나 새 협상이 된 경우")
+	void acceptWithUnseenTermsConflicts() throws Exception {
+		String id = quoted(2);
+		for (String seen : new String[] { TurnBodies.of(0, 900, 2, "20991130"), TurnBodies.of(0, 800, 1, "20991130"),
+				TurnBodies.of(0, 800, 2, "20991201") }) {
+			replyWith(seller, id, "accept", seen).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TRADE_NOT_PENDING"));
+		}
+		assertThat(column(id, "trade_stats")).isEqualTo("견적요청");
+		assertThat(stockOf(REG_A)).isEqualTo(10);
+		replyWith(seller, id, "accept", TurnBodies.of(0, 800, 2, "2099-11-30")).andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("취소도 화면에서 본 상태·횟수가 다르면 409 — 대기 화면의 판매자 취소가 방금 수락된 거래를 지우지 않는다")
+	void staleCancelKeepsAcceptedQuote() throws Exception {
+		String id = quoted(1);
+		adjust(seller, id, 900, "20991130", 0).andExpect(status().isOk());
+		reply(buyer, id, "accept", 1).andExpect(status().isOk());
+		cancelSeen(seller, id, "quoteRequested", 1).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TRADE_NOT_PENDING"));
+		assertThat(column(id, "trade_stats")).isEqualTo("견적수락");
+		assertThat(stockOf(REG_A)).isEqualTo(9);
+		cancelSeen(seller, id, "quoteAccepted", 0).andExpect(status().isConflict());
+		cancelSeen(seller, id, "quoteAccepted", 1).andExpect(status().isNoContent());
+		assertThat(stockOf(REG_A)).isEqualTo(10);
+	}
+
+	@Test
+	@DisplayName("내 판매글의 처리할 건수는 구매자 차례 견적을 빼고 센다")
+	void pendingCountsSkipBuyerTurn() throws Exception {
+		String id = quoted(1);
+		var counts = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/trades/pending-counts").cookie(seller);
+		mvc.perform(counts).andExpect(jsonPath("$.data['" + REG_A + "']").value(1));
+		adjust(seller, id, 900, "20991130", 0).andExpect(status().isOk());
+		mvc.perform(counts).andExpect(jsonPath("$.data['" + REG_A + "']").doesNotExist());
+		adjust(buyer, id, 850, "20991130", 1).andExpect(status().isOk());
+		mvc.perform(counts).andExpect(jsonPath("$.data['" + REG_A + "']").value(1));
 	}
 
 	@Test

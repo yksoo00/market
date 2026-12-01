@@ -634,7 +634,7 @@ class CartApiTest {
 	void purchaseFromQuoteLeavesCartAlone() throws Exception {
 		quote(REG_A, 900).andExpect(status().isCreated());
 		String quoteId = jdbc.queryForObject("select trade_id from trd_trade_info where trade_type = '견적조정'", String.class);
-		mvc.perform(post("/api/v1/trades/" + quoteId + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content("{\"adjustCount\":0}")).andExpect(status().isOk());
+		mvc.perform(post("/api/v1/trades/" + quoteId + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content(TurnBodies.current(jdbc, quoteId))).andExpect(status().isOk());
 		add(buyer, REG_A).andExpect(status().isOk());
 		mvc.perform(post("/api/v1/trades/" + quoteId + "/purchase").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\"}")).andExpect(status().isOk());
@@ -712,7 +712,7 @@ class CartApiTest {
 	void blockedQuoteKeepsCartRow() throws Exception {
 		quote(REG_A, 900).andExpect(status().isCreated());
 		String quoteId = jdbc.queryForObject("select trade_id from trd_trade_info where trade_type = '견적조정'", String.class);
-		mvc.perform(post("/api/v1/trades/" + quoteId + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content("{\"adjustCount\":0}")).andExpect(status().isOk());
+		mvc.perform(post("/api/v1/trades/" + quoteId + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content(TurnBodies.current(jdbc, quoteId))).andExpect(status().isOk());
 		add(buyer, REG_A).andExpect(status().isOk());
 		assertThat(stockOf(REG_A)).isEqualTo(8);
 		quote(REG_A, 800, cartTradeId(buyerId, REG_A)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("QUOTE_ALREADY_ACCEPTED"));
@@ -851,7 +851,7 @@ class CartApiTest {
 		String id = cartTradeId(buyerId, REG_A);
 		mvc.perform(post("/api/v1/trades/" + id + "/cancel").cookie(buyer)).andExpect(status().is4xxClientError());
 		mvc.perform(post("/api/v1/trades/" + id + "/complete").cookie(buyer)).andExpect(status().is4xxClientError());
-		mvc.perform(post("/api/v1/trades/" + id + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content("{\"adjustCount\":0}")).andExpect(status().is4xxClientError());
+		mvc.perform(post("/api/v1/trades/" + id + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content(TurnBodies.current(jdbc, id))).andExpect(status().is4xxClientError());
 		mvc.perform(post("/api/v1/trades/" + id + "/purchase").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"orderQuantity\":1}")).andExpect(status().is4xxClientError());
 		assertThat(cartRows()).isEqualTo(1);

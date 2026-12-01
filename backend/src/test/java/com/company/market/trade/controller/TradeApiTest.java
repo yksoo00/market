@@ -425,8 +425,7 @@ class TradeApiTest {
 	}
 
 	private String turnBody(String tradeId) {
-		return "{\"adjustCount\":%d}".formatted(jdbc.queryForList("select coalesce(adjust_count, 0) from trd_trade_info where trade_id = ?",
-				Integer.class, tradeId).stream().findFirst().orElse(0));
+		return TurnBodies.current(jdbc, tradeId);
 	}
 
 	private int historyCount() {
@@ -624,7 +623,7 @@ class TradeApiTest {
 		});
 		Future<Boolean> cancel = pool.submit(() -> {
 			start.await();
-			return attempt(() -> tradeService.cancel(sellerId, tradeId));
+			return attempt(() -> tradeService.cancel(sellerId, tradeId, com.company.market.trade.dto.TradeCancelRequest.UNSEEN));
 		});
 		start.countDown();
 		boolean completed = complete.get();
@@ -763,7 +762,7 @@ class TradeApiTest {
 		secondListing();
 		requestAs(buyerId, REG_DATE, 1, null);
 		requestAs(buyerId, REG_DATE, 1, null);
-		tradeService.cancel(buyerId, requestAs(buyerId, REG_DATE, 1, null));
+		tradeService.cancel(buyerId, requestAs(buyerId, REG_DATE, 1, null), com.company.market.trade.dto.TradeCancelRequest.UNSEEN);
 		tradeService.complete(buyerId, requestAs(buyerId, REG_DATE, 1, null));
 		requestAs(buyerId, REG_DATE_2, 1, null);
 
