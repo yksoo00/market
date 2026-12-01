@@ -390,6 +390,258 @@ class AuthApiTest {
 
 	}
 
+	@Nested
+	@DisplayName("로그인 방어")
+	class LoginDefense {
+
+		static final String WRONG = "wrong-wrong-1!";
+
+		String code(MockHttpServletRequestBuilder request) throws Exception {
+			String body = mvc.perform(request).andReturn().getResponse().getContentAsString();
+			var matcher = java.util.regex.Pattern.compile("\"code\":\"([A-Z_]+)\"").matcher(body);
+			return matcher.find() ? matcher.group(1) : "OK";
+		}
+
+		MockHttpServletRequestBuilder from(MockHttpServletRequestBuilder request, String ip) {
+			return request.with(r -> { r.setRemoteAddr(ip); return r; });
+		}
+
+		MockHttpServletRequestBuilder businessRequest(String loginId, String password) {
+			return post("/api/v1/auth/login/business").contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"loginId":"%s","password":"%s","remember":true}""".formatted(loginId, password));
+		}
+
+		void failTimes(String loginId, int times) throws Exception {
+			for (int i = 0; i < times; i++) {
+				assertThat(code(loginRequest(loginId, WRONG, true))).isEqualTo("INVALID_CREDENTIALS");
+			}
+		}
+
+		@Test
+		@DisplayName("5번 틀리면 맞는 비밀번호도 429 LOCKED, 10분")
+		void fiveFailuresLockEvenCorrectPassword() throws Exception {
+			failTimes("tester1", 5);
+
+			mvc.perform(loginRequest("tester1", PASSWORD, true)).andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("LOCKED"));
+			assertThat(redis.getExpire("login:lock:tester1")).isBetween(1L, 600L);
+		}
+
+		@Test
+		@DisplayName("성공하면 실패 횟수를 지운다")
+		void successResetsFailureCount() throws Exception {
+			failTimes("tester1", 4);
+			loginOk();
+			failTimes("tester1", 4);
+			loginOk();
+		}
+
+		@Test
+		@DisplayName("없는 아이디도 똑같이 잠긴다")
+		void unknownIdLocksToo() throws Exception {
+			failTimes("nobody1", 5);
+
+			assertThat(code(loginRequest("nobody1", WRONG, true))).isEqualTo("LOCKED");
+		}
+
+		@Test
+		@DisplayName("대소문자를 바꾸거나 다른 탭으로 시도해도 같은 횟수")
+		void caseAndTabShareCount() throws Exception {
+			failTimes("TESTER1", 2);
+			failTimes("tester1", 1);
+			assertThat(code(businessRequest("Tester1", WRONG))).isEqualTo("INVALID_CREDENTIALS");
+			assertThat(code(businessRequest("tester1", WRONG))).isEqualTo("INVALID_CREDENTIALS");
+
+			assertThat(code(loginRequest("tester1", PASSWORD, true))).isEqualTo("LOCKED");
+		}
+
+		@Test
+		@DisplayName("잠긴 동안의 시도는 잠금을 늘리지 않는다")
+		void lockedAttemptDoesNotExtendLock() throws Exception {
+			failTimes("tester1", 5);
+			redis.expire("login:lock:tester1", java.time.Duration.ofSeconds(100));
+
+			assertThat(code(loginRequest("tester1", WRONG, true))).isEqualTo("LOCKED");
+			assertThat(redis.getExpire("login:lock:tester1")).isBetween(1L, 100L);
+		}
+
+		@Test
+		@DisplayName("맞는 비밀번호를 동시에 보내도 계정이 잠기지 않는다")
+		void concurrentCorrectPasswordsDoNotLock() throws Exception {
+			var codes = concurrently(12, PASSWORD);
+
+			assertThat(codes).contains("OK").isSubsetOf("OK", "RATE_LIMITED");
+			assertThat(redis.hasKey("login:lock:tester1")).isFalse();
+			loginOk();
+		}
+
+		@Test
+		@DisplayName("동시에 30번 보내도 비밀번호 확인은 5번까지")
+		void concurrentAttemptsCheckPasswordAtMostFiveTimes() throws Exception {
+			var codes = concurrently(30, WRONG);
+
+			assertThat(codes).isSubsetOf("INVALID_CREDENTIALS", "LOCKED", "RATE_LIMITED");
+			assertThat(codes.stream().filter("INVALID_CREDENTIALS"::equals).count()).isLessThanOrEqualTo(5);
+		}
+
+		/** 서로 다른 IP 로 tester1 에 동시에 보낸 응답 코드 */
+		java.util.List<String> concurrently(int requests, String password) throws Exception {
+			var pool = java.util.concurrent.Executors.newFixedThreadPool(requests);
+			try {
+				var start = new java.util.concurrent.CountDownLatch(1);
+				var results = new java.util.ArrayList<java.util.concurrent.Future<String>>();
+				for (int i = 0; i < requests; i++) {
+					String ip = "10.9.0." + i;
+					results.add(pool.submit(() -> {
+						start.await();
+						return code(from(loginRequest("tester1", password, true), ip));
+					}));
+				}
+				start.countDown();
+				var codes = new java.util.ArrayList<String>();
+				for (var result : results) {
+					codes.add(result.get(60, java.util.concurrent.TimeUnit.SECONDS));
+				}
+				return codes;
+			}
+			finally {
+				pool.shutdownNow();
+			}
+		}
+
+		@Test
+		@DisplayName("같은 IP 는 1분에 20번, 21번째는 429. 계정 횟수는 안 오르고 refresh 는 안 막는다")
+		void twentyFirstRequestFromIpIsRateLimited() throws Exception {
+			for (int i = 0; i < 20; i++) {
+				assertThat(code(from(loginRequest("nobody" + i, WRONG, true), "10.1.1.1"))).isEqualTo("INVALID_CREDENTIALS");
+			}
+
+			mvc.perform(from(loginRequest("tester1", PASSWORD, true), "10.1.1.1")).andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+			assertThat(redis.hasKey("login:fail:user:tester1")).isFalse();
+			assertThat(redis.getExpire("login:ip:10.1.1.1")).isBetween(1L, 60L);
+			assertThat(code(from(loginRequest("tester1", WRONG, true), "10.1.1.2"))).isEqualTo("INVALID_CREDENTIALS");
+			mvc.perform(from(post("/api/v1/auth/refresh"), "10.1.1.1")).andExpect(status().isUnauthorized());
+		}
+
+		@Test
+		@DisplayName("잠금 로그는 WARN 이고 아이디를 남기지 않는다")
+		void lockLogHasNoLoginId(CapturedOutput output) throws Exception {
+			failTimes("tester1", 5);
+
+			assertThat(output).contains("WARN").contains("로그인 잠금");
+			assertThat(output.getOut()).doesNotContain("tester1");
+		}
+
+	}
+
+	@Nested
+	@DisplayName("access 블랙리스트")
+	class Blacklist {
+
+		void me(String access, int expected) throws Exception {
+			mvc.perform(get("/api/v1/users/me").cookie(new Cookie("access_token", access))).andExpect(status().is(expected));
+		}
+
+		MvcResult refreshOk(String refresh) throws Exception {
+			return mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("refresh_token", refresh))).andExpect(status().isOk()).andReturn();
+		}
+
+		void logout(String refresh) throws Exception {
+			mvc.perform(post("/api/v1/auth/logout").cookie(new Cookie("refresh_token", refresh))).andExpect(status().isNoContent());
+		}
+
+		@Test
+		@DisplayName("로그아웃하면 그 access 토큰은 바로 401, 키는 16분")
+		void logoutRevokesAccessToken() throws Exception {
+			MvcResult login = loginOk();
+			me(cookieValue(login, "access_token"), 200);
+
+			logout(cookieValue(login, "refresh_token"));
+
+			me(cookieValue(login, "access_token"), 401);
+			var keys = redis.keys("blacklist:sid:*");
+			assertThat(keys).hasSize(1);
+			assertThat(redis.getExpire(keys.iterator().next())).isBetween(901L, 960L);
+		}
+
+		@Test
+		@DisplayName("한 기기를 로그아웃해도 다른 기기는 그대로")
+		void logoutKeepsOtherDevice() throws Exception {
+			MvcResult deviceA = loginOk();
+			MvcResult deviceB = loginOk();
+
+			logout(cookieValue(deviceA, "refresh_token"));
+
+			me(cookieValue(deviceB, "access_token"), 200);
+		}
+
+		@Test
+		@DisplayName("모든 기기 로그아웃은 모든 access 토큰을 막는다 (:prev 키가 있어도)")
+		void logoutAllRevokesEveryDevice() throws Exception {
+			MvcResult deviceA = loginOk();
+			MvcResult deviceB = loginOk();
+			refreshOk(cookieValue(deviceB, "refresh_token"));
+
+			mvc.perform(post("/api/v1/auth/logout-all").cookie(new Cookie("access_token", cookieValue(deviceA, "access_token"))))
+				.andExpect(status().isNoContent());
+
+			me(cookieValue(deviceA, "access_token"), 401);
+			me(cookieValue(deviceB, "access_token"), 401);
+		}
+
+		@Test
+		@DisplayName("refresh 재사용을 감지하면 access 토큰도 막는다")
+		void reuseDetectionRevokesAccessTokens() throws Exception {
+			String first = cookieValue(loginOk(), "refresh_token");
+			String access = cookieValue(refreshOk(first), "access_token");
+			redis.delete(redis.keys("session:*:prev"));
+
+			mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("refresh_token", first))).andExpect(status().isUnauthorized());
+
+			me(access, 401);
+		}
+
+		@Test
+		@DisplayName("회전 뒤 로그아웃하면 회전 전에 받은 access 토큰도 막힌다")
+		void logoutAfterRotationRevokesOldAccess() throws Exception {
+			MvcResult login = loginOk();
+			MvcResult rotated = refreshOk(cookieValue(login, "refresh_token"));
+
+			logout(cookieValue(rotated, "refresh_token"));
+
+			me(cookieValue(login, "access_token"), 401);
+			me(cookieValue(rotated, "access_token"), 401);
+		}
+
+		@Test
+		@DisplayName("비밀값이 틀린 refresh 로 로그아웃해도 남의 세션은 막히지 않는다")
+		void forgedRefreshSecretDoesNotBlacklist() throws Exception {
+			MvcResult login = loginOk();
+			String[] parts = cookieValue(login, "refresh_token").split("[.]", 3);
+
+			logout(parts[0] + "." + parts[1] + ".forged-secret");
+
+			me(cookieValue(login, "access_token"), 200);
+			assertThat(redis.keys("blacklist:sid:*")).isEmpty();
+		}
+
+		@Test
+		@DisplayName("sid 가 없는 토큰(배포 전 발급)은 통과, sid 형식이 틀리면 401")
+		void tokenWithoutSidStillWorks() throws Exception {
+			var key = new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+			Instant now = Instant.now();
+			var encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
+			var header = JwsHeader.with(MacAlgorithm.HS256).build();
+			var base = JwtClaimsSet.builder().subject(personal.getId().toString()).issuedAt(now).expiresAt(now.plusSeconds(600));
+
+			me(encoder.encode(JwtEncoderParameters.from(header, base.build())).getTokenValue(), 200);
+			me(encoder.encode(JwtEncoderParameters.from(header, base.claim("sid", "not-a-uuid").build())).getTokenValue(), 401);
+		}
+
+	}
+
 	@Test
 	@DisplayName("모르는 경로: 로그인 전엔 401(경로 존재를 안 알려줌), 로그인 후엔 404 JSON")
 	void unknownPath() throws Exception {

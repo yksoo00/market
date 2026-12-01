@@ -38,14 +38,17 @@ public class RefreshSessionStore {
 
 	private final SecureRandom random = new SecureRandom();
 
-	public RefreshSessionStore(StringRedisTemplate redis, PiiHasher hasher, AppProperties props) {
+	private final AccessBlacklist blacklist;
+
+	public RefreshSessionStore(StringRedisTemplate redis, PiiHasher hasher, AppProperties props, AccessBlacklist blacklist) {
+		this.blacklist = blacklist;
 		this.redis = redis;
 		this.hasher = hasher;
 		this.ttl = Duration.ofDays(props.jwt().refreshTtlDays());
 	}
 
-	/** 새 기기 로그인. 반환값이 쿠키에 들어갈 토큰 */
-	public String issue(String userId, boolean remember) {
+	/** 새 기기 로그인. token 은 쿠키에, deviceId 는 access 토큰의 sid 에 들어간다 */
+	public Issued issue(String userId, boolean remember) {
 		return issue(userId, UUID.randomUUID(), remember);
 	}
 
@@ -74,7 +77,13 @@ public class RefreshSessionStore {
 		if (matchesCurrent) {
 			redis.opsForValue().set(key + ":prev", hash, PREVIOUS_GRACE);
 		}
-		return Optional.of(new Rotated(p.userId(), issue(p.userId(), p.deviceId(), current.remember()), current.remember()));
+		// 키가 남아 있을 때만 덮어쓴다 — 위에서 읽은 뒤 로그아웃이 끼어들면 새로 저장해 끊은 세션이 되살아난다
+		String secret = newSecret();
+		if (!Boolean.TRUE.equals(redis.opsForValue().setIfPresent(key, new Stored(hasher.hash(secret), current.remember()).serialize(), ttl))) {
+			return Optional.empty();
+		}
+		Issued next = new Issued(token(p.userId(), p.deviceId(), secret), p.deviceId());
+		return Optional.of(new Rotated(p.userId(), next.token(), next.deviceId(), current.remember()));
 	}
 
 	/** 로그아웃. 비밀값이 맞는 토큰만 지운다 — userId·deviceId 만 알고 남의 기기를 로그아웃시킬 수 없게. 이상한 토큰은 조용히 무시 */
@@ -84,6 +93,8 @@ public class RefreshSessionStore {
 			Stored current = Stored.parse(redis.opsForValue().get(key));
 			String hash = hasher.hash(p.secret());
 			if (current != null && (current.hash().equals(hash) || hash.equals(redis.opsForValue().get(key + ":prev")))) {
+				// 블랙리스트를 먼저 쓴다 — 중간에 실패해도 세션이 남아 다시 시도할 수 있다
+				blacklist.revoke(p.deviceId());
 				redis.delete(key);
 				redis.delete(key + ":prev");
 			}
@@ -93,19 +104,44 @@ public class RefreshSessionStore {
 	/** 모든 기기에서 로그아웃 / 탈취 의심 시. `:prev` 키도 같은 접두어라 함께 지워진다 */
 	public void revokeAll(String userId) {
 		try (Cursor<String> cursor = redis.scan(ScanOptions.scanOptions().match(KEY_PREFIX + userId + ":*").count(100).build())) {
-			cursor.forEachRemaining(redis::delete);
+			cursor.forEachRemaining(key -> {
+				deviceId(key, userId).ifPresent(blacklist::revoke);
+				redis.delete(key);
+			});
 		}
 	}
 
-	public record Rotated(String userId, String token, boolean remember) {
+	public record Rotated(String userId, String token, UUID deviceId, boolean remember) {
 	}
 
-	private String issue(String userId, UUID deviceId, boolean remember) {
+	public record Issued(String token, UUID deviceId) {
+	}
+
+	/** `session:{userId}:{deviceId}` 와 `…:prev` 에서 deviceId */
+	private static Optional<UUID> deviceId(String key, String userId) {
+		String rest = key.substring((KEY_PREFIX + userId + ":").length());
+		try {
+			return Optional.of(UUID.fromString(rest.endsWith(":prev") ? rest.substring(0, rest.length() - 5) : rest));
+		}
+		catch (IllegalArgumentException e) {
+			return Optional.empty();
+		}
+	}
+
+	private String newSecret() {
 		byte[] bytes = new byte[32];
 		random.nextBytes(bytes);
-		String secret = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-		redis.opsForValue().set(key(userId, deviceId), new Stored(hasher.hash(secret), remember).serialize(), ttl);
+		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+	}
+
+	private static String token(String userId, UUID deviceId, String secret) {
 		return userId + "." + deviceId + "." + secret;
+	}
+
+	private Issued issue(String userId, UUID deviceId, boolean remember) {
+		String secret = newSecret();
+		redis.opsForValue().set(key(userId, deviceId), new Stored(hasher.hash(secret), remember).serialize(), ttl);
+		return new Issued(token(userId, deviceId, secret), deviceId);
 	}
 
 	private static String key(String userId, UUID deviceId) {

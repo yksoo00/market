@@ -24,7 +24,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.stereotype.Component;
 
 /**
- * access 토큰 (JWT HS256, 15분, stateless). 페이로드는 user_id·만료만 — 개인정보 없음 (security.md "인증").
+ * access 토큰 (JWT HS256, 15분, stateless). 페이로드는 user_id·로그인 세션 번호(sid)·만료만 — 개인정보 없음 (security.md "인증").
  * 라이브러리는 이미 있는 spring-security-oauth2-jose(nimbus) 를 쓴다.
  */
 @Component
@@ -51,21 +51,31 @@ public class JwtProvider {
 		return accessTtl;
 	}
 
+	/** 새 임의 세션 번호로 발급 */
 	public String createAccessToken(String userId) {
+		return createAccessToken(userId, UUID.randomUUID());
+	}
+
+	public String createAccessToken(String userId, UUID sessionId) {
 		Instant now = Instant.now();
 		JwtClaimsSet claims = JwtClaimsSet.builder()
 			.subject(userId.toString())
 			.issuedAt(now)
 			.expiresAt(now.plus(accessTtl))
 			.id(UUID.randomUUID().toString())
+			.claim("sid", sessionId.toString())
 			.build();
 		return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
 	}
 
 	private static final java.util.regex.Pattern UID_SUBJECT = java.util.regex.Pattern.compile("^[A-Z]{2}\\d{9}$");
 
+	/** sessionId 는 옛 토큰이면 null */
+	public record AccessToken(AuthenticatedUser user, UUID sessionId) {
+	}
+
 	/** 서명·만료가 맞지 않으면 empty. 이유는 구분하지 않는다 (호출자는 전부 401) */
-	public Optional<AuthenticatedUser> parse(String token) {
+	public Optional<AccessToken> parse(String token) {
 		try {
 			Jwt jwt = decoder.decode(token);
 			// 옛 토큰의 role 클레임은 읽지 않고 무시한다 (역할 제거 후에도 발급된 access 15분 동안 유효)
@@ -73,7 +83,9 @@ public class JwtProvider {
 			if (jwt.getSubject() == null || !UID_SUBJECT.matcher(jwt.getSubject()).matches()) {
 				return Optional.empty();
 			}
-			return Optional.of(new AuthenticatedUser(jwt.getSubject()));
+			// sid 가 없는 토큰은 블랙리스트 도입 전에 발급된 것 — 16분 안에 모두 만료된다. 형식이 틀리면 UUID 변환 예외로 거절
+			String sid = jwt.getClaimAsString("sid");
+			return Optional.of(new AccessToken(new AuthenticatedUser(jwt.getSubject()), sid == null ? null : UUID.fromString(sid)));
 		}
 		catch (JwtException | IllegalArgumentException e) {
 			return Optional.empty();

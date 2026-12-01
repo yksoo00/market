@@ -157,7 +157,8 @@ public class OAuthLoginService {
 
 	/** 소셜은 "로그인 유지"를 물을 화면이 없다. 앱 관례대로 유지(영구 쿠키) */
 	private LoginResult issue(User user) {
-		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId()), sessions.issue(user.getId(), true), true);
+		RefreshSessionStore.Issued session = sessions.issue(user.getId(), true);
+		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId(), session.deviceId()), session.token(), true);
 	}
 
 	private static InetAddress parseIp(String ip) {

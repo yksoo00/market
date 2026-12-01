@@ -3,6 +3,7 @@ package com.company.market.user.service;
 import java.util.Optional;
 
 import com.company.market.common.auth.JwtProvider;
+import com.company.market.common.auth.LoginAttemptGuard;
 import com.company.market.common.auth.RefreshSessionStore;
 import com.company.market.common.exception.ApiException;
 import com.company.market.common.exception.ErrorCode;
@@ -41,10 +42,11 @@ public class AuthService {
 
 	private final RefreshSessionStore sessions;
 
+	private final LoginAttemptGuard attempts;
+
 	public LoginResult login(String loginId, String password, boolean remember, String ip) {
-		// TODO(rate limit 보류, decisions.md 2026-10-19): 로그인 실패 잠금·IP 한도를 지웠다. 운영 전에 다시 넣는다
-		Optional<User> user = users.findByLoginId(loginId).filter(u -> u.getKind() == UserKind.PERSONAL);
-		return authenticate(user, password, remember, ip);
+		attempts.acquire(loginId, ip);
+		return authenticate(loginId, UserKind.PERSONAL, password, remember, ip);
 	}
 
 	/**
@@ -52,23 +54,35 @@ public class AuthService {
 	 * 사업자번호 로그인 시절에 가입한 계정은 user_id 가 사업자번호라 그 번호를 아이디로 넣으면 된다.
 	 */
 	public LoginResult loginBusiness(String loginId, String password, boolean remember, String ip) {
-		Optional<User> user = users.findByLoginId(loginId).filter(u -> u.getKind() == UserKind.BUSINESS);
-		return authenticate(user, password, remember, ip);
+		attempts.acquire(loginId, ip);
+		return authenticate(loginId, UserKind.BUSINESS, password, remember, ip);
 	}
 
-	private LoginResult authenticate(Optional<User> found, String password, boolean remember, String ip) {
-		String hash = found.map(User::getPasswordHash).orElse(DUMMY_HASH);
-		// 소셜 전용 계정은 password_hash 가 null → 아이디/비번 로그인 불가
-		boolean matches = hash != null && passwordEncoder.matches(password, hash);
+	private LoginResult authenticate(String loginId, UserKind kind, String password, boolean remember, String ip) {
+		Optional<User> found;
+		boolean matches;
+		try {
+			found = users.findByLoginId(loginId).filter(u -> u.getKind() == kind);
+			String hash = found.map(User::getPasswordHash).orElse(DUMMY_HASH);
+			// 소셜 전용 계정은 password_hash 가 null → 아이디/비번 로그인 불가
+			matches = hash != null && passwordEncoder.matches(password, hash);
+		}
+		catch (RuntimeException e) {
+			attempts.release(loginId);
+			throw e;
+		}
 		if (found.isEmpty() || !matches) {
 			log.info("로그인 실패 userId={} ip={}", found.map(u -> u.getId().toString()).orElse("-"), ip);
+			attempts.recordFailure(loginId, ip);
 			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
 		}
+		attempts.recordSuccess(loginId);
 		User user = found.get();
 		user.recordLogin();
 		users.save(user);
 		log.info("로그인 userId={} ip={}", user.getId(), ip);
-		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId()), sessions.issue(user.getId(), remember), remember);
+		RefreshSessionStore.Issued session = sessions.issue(user.getId(), remember);
+		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId(), session.deviceId()), session.token(), remember);
 	}
 
 	/** refresh 회전. 실패 이유(만료·로그아웃·재사용 감지)는 구분해서 알려주지 않는다 */
@@ -79,7 +93,7 @@ public class AuthService {
 			sessions.revokeAll(rotated.userId());
 			return new ApiException(ErrorCode.SESSION_EXPIRED);
 		});
-		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId()), rotated.token(), rotated.remember());
+		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId(), rotated.deviceId()), rotated.token(), rotated.remember());
 	}
 
 	public void logout(String refreshToken) {
