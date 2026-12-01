@@ -256,7 +256,7 @@ public class ListingBulkService {
 				.prodId(product.getProdId())
 				.tradeType(req.tradeType())
 				.prodState(req.prodState())
-				.mfgYm(req.mfgYm())
+				.makeDate(req.makeDate())
 				.usePeriod(req.usePeriod())
 				.salesUnitPrice(req.salesUnitPrice())
 				.salesQuantity(quantity)
@@ -335,13 +335,13 @@ public class ListingBulkService {
 		return f != null && f.hasName() && !isBlank(f.key()) ? f.key() : null;
 	}
 
-	/** 엑셀의 2024-03·2024.03·202403 을 yyyyMM 으로. 모양이 다르면 그대로 두어 검증이 거절한다 */
-	private static String yearMonth(String raw) {
+	/** 2024-03-15·2024.03.15·20240315 를 yyyyMMdd 로. 모양이 다르면 그대로 두어 검증이 거절한다 (일이 없는 202403 포함) */
+	private static String compactDate(String raw) {
 		String text = norm(raw);
 		if (text == null) {
 			return null;
 		}
-		return text.matches("\\d{4}[-./]\\d{2}") ? text.substring(0, 4) + text.substring(5) : text;
+		return text.matches("\\d{4}[-./]\\d{2}[-./]\\d{2}") ? text.replaceAll("[-./]", "") : text;
 	}
 
 	private Checked checkOne(BulkRowDto row, Set<String> seen, Set<String> usedKeys) {
@@ -357,11 +357,11 @@ public class ListingBulkService {
 		Integer unit = optionalNumber(row.orderUnit(), "orderUnit", fields);
 
 		Integer usePeriod = optionalNumber(row.usePeriod(), "usePeriod", fields);
-		String mfgYm = yearMonth(row.mfgYm());
+		String makeDate = compactDate(row.makeDate());
 
 		ListingCreateRequest req = new ListingCreateRequest(prodId, norm(row.categoryCode()), name, norm(row.prodNo()), brand, classNo,
 				null, null, null, null, null, "등록", norm(row.prodState()), price, quantity, minOrder, unit, norm(row.deliveryDate()),
-				norm(row.description()), null, null, mfgYm, usePeriod);
+				norm(row.description()), null, null, makeDate, usePeriod);
 		for (ConstraintViolation<ListingCreateRequest> v : validator.validate(req)) {
 			fields.putIfAbsent(v.getPropertyPath().toString(), message(v));
 		}
@@ -370,7 +370,7 @@ public class ListingBulkService {
 		if (!fields.containsKey("prodState")) {
 			UsageRules.checkUsePeriod(req.prodState(), usePeriod, fields);
 		}
-		UsageRules.checkMfgYm(req.mfgYm(), KoreanDates.today(clock), fields);
+		UsageRules.checkMakeDate(req.makeDate(), KoreanDates.today(clock), fields);
 		if (minOrder != null && quantity != null && minOrder > quantity) {
 			fields.putIfAbsent("minOrderQuantity", "최소주문량은 판매수량을 넘을 수 없습니다.");
 		}

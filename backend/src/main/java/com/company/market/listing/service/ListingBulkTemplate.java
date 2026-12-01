@@ -35,10 +35,10 @@ public final class ListingBulkTemplate {
 				header.createCell(c).setCellValue(labels.get(c));
 				sheet.setColumnWidth(c, 18 * 256);
 			}
-			// 제조년월은 글자 서식 — 숫자 서식이면 2024.10 이 2024.1 이 되고 2024-03 은 날짜로 바뀐다
+			// 제조년월일은 글자 서식 — 숫자 서식이면 2024.10 이 2024.1 이 되고 2024-03 은 날짜로 바뀐다
 			CellStyle text = wb.createCellStyle();
 			text.setDataFormat(wb.createDataFormat().getFormat("@"));
-			sheet.setDefaultColumnStyle(labels.indexOf("제조년월"), text);
+			sheet.setDefaultColumnStyle(labels.indexOf("제조년월일"), text);
 			DataValidationHelper helper = sheet.getDataValidationHelper();
 			DataValidationConstraint list = helper.createExplicitListConstraint(ProdStates.LABELS.toArray(String[]::new));
 			DataValidation validation = helper.createValidation(list,

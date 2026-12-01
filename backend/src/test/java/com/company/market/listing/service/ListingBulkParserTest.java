@@ -93,14 +93,17 @@ class ListingBulkParserTest {
 	}
 
 	@Test
-	@DisplayName("제조년월 칸의 날짜 셀(Excel 이 2024-03 을 날짜로 바꾼 것)은 yyyyMM 이 된다")
-	void mfgYmDateCell() throws IOException {
+	@DisplayName("제조년월일 칸의 날짜 셀은 yyyy-MM-dd 로 읽고, 옛 헤더 \"제조년월\" 도 같은 칸으로 읽는다")
+	void makeDateCellAndOldHeader() throws IOException {
 		Object[] row = line("A", 1, "2026-12-01");
-		row[13] = LocalDate.of(2024, 3, 1);
+		row[13] = LocalDate.of(2024, 3, 15);
 
-		List<BulkRowDto> rows = parse(workbook(ListingBulkParser.HEADER_LABELS, List.<Object[]>of(row)));
+		assertThat(parse(workbook(ListingBulkParser.HEADER_LABELS, List.<Object[]>of(row))).get(0).makeDate()).isEqualTo("2024-03-15");
 
-		assertThat(rows.get(0).mfgYm()).isEqualTo("202403");
+		List<String> oldHeader = new java.util.ArrayList<>(ListingBulkParser.HEADER_LABELS);
+		oldHeader.set(13, "제조년월");
+		row[13] = "202403";
+		assertThat(parse(workbook(oldHeader, List.<Object[]>of(row))).get(0).makeDate()).isEqualTo("202403");
 	}
 
 	@Test

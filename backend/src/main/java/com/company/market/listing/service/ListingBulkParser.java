@@ -37,28 +37,17 @@ public class ListingBulkParser {
 
 	/** 양식(템플릿)이 내려주는 칸과 순서 — 판매자가 아는 값만. 필수(*)를 앞쪽에 두고 선택 칸은 뒤에. 첨부 칸은 FILE_LABELS */
 	public static final List<String> TEMPLATE_LABELS = List.of("상품명*", "제조사*", "상품번호", "상품상태*", "단가*", "수량*", "제공가능일*",
-			"최소주문수량", "주문단위", "설명", "사진1", "사진2", "사진3", "사진4", "데이터시트", "제조년월", "사용기간");
+			"최소주문수량", "주문단위", "설명", "사진1", "사진2", "사진3", "사진4", "데이터시트", "제조년월일", "사용기간");
 
 	/** 읽을 수 있는 칸 전부 (옛 양식 포함). BulkRowDto 칸 순서와 같다. * 는 필수 표시 — 읽을 땐 * 와 공백을 뗀다 */
 	public static final List<String> HEADER_LABELS = List.of("상품명*", "제조사*", "분류번호", "상품번호", "카테고리 코드", "상품ID",
-			"상품상태*", "단가*", "수량*", "최소주문수량", "주문단위", "제공가능일*", "설명", "제조년월", "사용기간");
+			"상품상태*", "단가*", "수량*", "최소주문수량", "주문단위", "제공가능일*", "설명", "제조년월일", "사용기간");
 
 	/**
 	 * 선택 첨부 칸 — ZIP 안 파일 이름을 적는다 (계획 2026-11-18). BulkRowDto.FILE_FIELDS 순서와 같다.
 	 * 옛 양식에는 없으므로 헤더가 없어도 거절하지 않고 빈 칸으로 읽는다
 	 */
 	public static final List<String> FILE_LABELS = List.of("사진1", "사진2", "사진3", "사진4", "데이터시트");
-
-	/** HEADER_LABELS 안의 제조년월 위치 */
-	private static final int MFG_YM_INDEX = HEADER_LABELS.indexOf("제조년월");
-
-	private static boolean isDateCell(Cell cell) {
-		if (cell == null) {
-			return false;
-		}
-		CellType type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
-		return type == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell);
-	}
 
 	public List<BulkRowDto> parse(InputStream in) {
 		try (XSSFWorkbook wb = new XSSFWorkbook(in)) {
@@ -82,10 +71,6 @@ public class ListingBulkParser {
 				boolean any = false;
 				for (int i = 0; i < columns.length; i++) {
 					v[i] = columns[i] < 0 ? null : cellText(row.getCell(columns[i]));
-					// Excel 은 2024-03 을 그 달 1일의 날짜 셀로 바꾼다 — 제조년월 칸의 날짜 셀은 연월만 쓴다
-					if (i == MFG_YM_INDEX && isDateCell(columns[i] < 0 ? null : row.getCell(columns[i]))) {
-						v[i] = v[i].substring(0, 4) + v[i].substring(5, 7);
-					}
 					any |= v[i] != null;
 				}
 				BulkFile[] files = new BulkFile[fileColumns.length];
@@ -126,6 +111,10 @@ public class ListingBulkParser {
 		int[] columns = new int[HEADER_LABELS.size()];
 		for (int i = 0; i < columns.length; i++) {
 			Integer c = byName.get(normalize(HEADER_LABELS.get(i)));
+			// 옛 양식의 헤더. 선택 칸이라 이름이 안 맞으면 값이 말없이 버려지므로 같은 칸으로 읽는다 (일이 없는 6자리 값은 줄 오류가 된다)
+			if (c == null && HEADER_LABELS.get(i).equals("제조년월일")) {
+				c = byName.get("제조년월");
+			}
 			// 필수가 아닌 칸은 헤더가 없어도(옛·새 양식 모두) 빈 칸으로 읽는다
 			if (c == null && !REQUIRED_LABELS.contains(normalize(HEADER_LABELS.get(i)))) {
 				columns[i] = -1;

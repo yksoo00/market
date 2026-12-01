@@ -29,7 +29,7 @@ public record BulkRowDto(
 		@Valid BulkFile photo3,
 		@Valid BulkFile photo4,
 		@Valid BulkFile dataSheet,
-		@Size(max = MAX_TEXT) String mfgYm,
+		@Size(max = MAX_TEXT) String makeDate,
 		@Size(max = MAX_TEXT) String usePeriod) {
 
 	/**
@@ -57,7 +57,7 @@ public record BulkRowDto(
 	/** files() 와 같은 순서의 5칸으로 첨부만 바꾼 새 줄 */
 	public BulkRowDto withFiles(BulkFile[] f) {
 		return new BulkRowDto(rowNo, prodId, prodName, prodBrand, prodClassNo, prodNo, categoryCode, prodState, salesUnitPrice,
-				salesQuantity, minOrderQuantity, orderUnit, deliveryDate, description, f[0], f[1], f[2], f[3], f[4], mfgYm, usePeriod);
+				salesQuantity, minOrderQuantity, orderUnit, deliveryDate, description, f[0], f[1], f[2], f[3], f[4], makeDate, usePeriod);
 	}
 
 }

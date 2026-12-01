@@ -213,8 +213,8 @@ public class ListingSearchRepository {
 			params.put("states", STATE_FILTERS.get(c.state()));
 		}
 		if (c.madeFrom() != null) {
-			// yyyyMM 문자열 비교 = 연월 비교. null 은 비교에서 빠진다
-			jpql.append(" and l.mfgYm >= :madeFrom");
+			// 저장값 yyyyMMdd 와 yyyyMM 의 문자열 비교 = 연월 이후 비교. null 은 비교에서 빠진다
+			jpql.append(" and l.makeDate >= :madeFrom");
 			params.put("madeFrom", c.madeFrom());
 		}
 		if (c.maxUse() != null) {
