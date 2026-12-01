@@ -139,6 +139,35 @@
 
 검색(`GET /api/v1/listings`, 2026-10-02): 상품명·상품번호·제조사(`trd_prod_master`)에 낱말별 `lower(...) like`, 거래상태는 `trd_prod_reg.dt_expire` 유무, 가격·재고·납기일은 `trd_prod_reg` 컬럼. 검색용 인덱스는 없다 — 느린 게 측정되면 pg_trgm 등 검토. 카테고리 필터는 상품마스터의 대·중·소 조각을 하나씩 비교 (2026-10-28).
 
+## 기초코드: `trd_basic_code` (TRD_BASIC_CODE — 기초 마스터)
+
+> 구현: `V202612011000__create_basic_code.sql`, `V202612011010__seed_basic_code.sql`. 지금 서비스는 이 테이블을 읽지 않고, 기존 컬럼은 글자 값을 저장한다 (사용자 결정 2026-12-01). 코드 값은 이 절이 기준이다.
+
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| code_class_eng | varchar(20) | PK, not null. 구분_영어 |
+| code_class_kor | varchar(20) | 구분_한글 |
+| code_type_eng | varchar(50) | PK, not null. 종류_영어. 정의서는 20 — 늘림 (사용자 결정 2026-12-01) |
+| code_type_kor | varchar(20) | 종류_한글 |
+| code_id | varchar(10) | PK, not null. 코드 |
+| code_name | varchar(50) | not null. 코드 명 |
+| is_usage | varchar(1) | 사용여부 Y/N |
+| dt_reg | varchar(14) | 등록 일시 |
+| spare_col | varchar(40) | 예비컬럼 |
+
+넣는 기준: DB 컬럼에 저장하고 값이 몇 개로 정해진 것. `Y`/`N` 값, 직접 입력 값, 검색에서만 쓰는 값은 넣지 않는다. 카테고리는 지금 그대로 두고 넣지 않는다.
+
+| code_class_eng (kor) | 쓰는 컬럼 | code_id = code_name (code_type_eng / code_type_kor) | 지금 저장하는 값 |
+|---|---|---|---|
+| USER_CLASS (사용자구분) | `trd_user_info.user_class` | P=개인회원 (Personal User / 개인사용자), E=기업회원 (Corporate User / 기업사용자) | personal, business |
+| COMPANY_TYPE (기업구분) | `trd_user_info.company_type` | 1=법인사업자 (Corporation / 법인사업자), 2=개인사업자 (Sole Proprietor / 개인사업자) | corporate, individual |
+| CONTACT_METHOD (연락수단) | `trd_user_info.contact_method` | 1=전체 (All / 전체), 2=휴대폰 (Phone / 휴대폰), 3=이메일 (Email / 이메일) | 1, 2, 3 |
+| PROD_STATE (상품상태) | `prod_state` (매물·거래·장바구니) | 100=미개봉 (Unopened / 미개봉), 95=단순 개봉 (Opened Unused / 단순 개봉), 90=중고 (Used / 중고) | 한글 이름 |
+| WARRANTY_COVERAGE (불량지원방법) | `trd_prod_reg.warranty_coverage` | 1=대체 (Replacement / 대체), 2=환불 (Refund / 환불). 없음은 null | 한글 이름 |
+| TRADE_TYPE (거래종류) | `trade_type` (매물·거래·이력) | 1=구매검토 (Purchase Review / 구매검토), 2=견적조정 (Quote Adjustment / 견적조정), 3=거래 (Trade / 거래) | 한글 이름 |
+| TRADE_STATS (거래상태) | `trd_trade_info.trade_stats` | 1=비교용 (Comparison Cart), 2=장바구니 (Shopping Cart), 3=견적요청 (Quote Requested), 4=견적수락 (Quote Accepted), 5=견적거절 (Quote Rejected), 6=구매요청 (Purchase Requested), 7=구매확정 (Purchase Confirmed). 종류_한글은 코드 명과 같다 | 한글 이름 |
+| CART_TYPE (바구니구분) | `trd_cart_info.cart_type` | 1=비교용 (Comparison Cart / 비교용), 2=장바구니 (Shopping Cart / 장바구니) | 한글 이름 |
+
 ## 거래: `trd_trade_info`, `trd_trade_history`
 
 > 구현: `V202610151000__create_trade_tables.sql`. 사용자가 준 정의서(TRD_TRADE_INFO, TRD_TRADE_HISTORY)를 옮기고 아래 "정의서와 다른 점"만 바꿨다 (사용자 결정, 2026-10-15). 스펙: `docs/superpowers/specs/2026-10-15-purchase-design.md`.
