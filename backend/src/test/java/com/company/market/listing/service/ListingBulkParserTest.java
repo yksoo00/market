@@ -104,6 +104,27 @@ class ListingBulkParserTest {
 		oldHeader.set(13, "제조년월");
 		row[13] = "202403";
 		assertThat(parse(workbook(oldHeader, List.<Object[]>of(row))).get(0).makeDate()).isEqualTo("202403");
+
+		// 옛 헤더 칸의 날짜 셀은 일을 믿을 수 없다 (연월만 넣은 칸을 Excel 이 1일로 바꾼다)
+		row[13] = LocalDate.of(2024, 3, 1);
+		assertThat(parse(workbook(oldHeader, List.<Object[]>of(row))).get(0).makeDate()).isEqualTo("202403");
+	}
+
+	@Test
+	@DisplayName("표시 형식에 일이 없는 날짜 셀은 yyyyMM 으로 읽어 넣지 않은 01 일이 저장되지 않는다")
+	void monthOnlyDateCell() throws IOException {
+		Object[] row = line("A", 1, "2026-12-01");
+		row[13] = LocalDate.of(2024, 3, 1);
+		byte[] file = workbook(ListingBulkParser.HEADER_LABELS, List.<Object[]>of(row));
+		try (XSSFWorkbook wb = new XSSFWorkbook(new java.io.ByteArrayInputStream(file));
+				ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+			Cell cell = wb.getSheetAt(0).getRow(1).getCell(13);
+			CellStyle monthOnly = wb.createCellStyle();
+			monthOnly.setDataFormat(wb.createDataFormat().getFormat("mmm-yy"));
+			cell.setCellStyle(monthOnly);
+			wb.write(out);
+			assertThat(parse(out.toByteArray()).get(0).makeDate()).isEqualTo("202403");
+		}
 	}
 
 	@Test

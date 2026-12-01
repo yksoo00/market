@@ -965,4 +965,5 @@
 - 결정 (사용자 지시): 매물의 `prod_mufc_ym`·`use_period` 를 정의서의 `make_date varchar(10)`·`used_month` 로 바꾼다. 제조일은 일까지 받아 `yyyyMMdd` 로 저장하고, 기존 6자리 값은 `01` 일을 붙인다. 거래정보에 `adjust_count integer default 0`(nullable)을 추가하고, 이번에는 컬럼만 둔다. 2026-11-30 의 "제조년월" 형식과 두 컬럼 이름을 대체한다.
 - API·화면 필드는 `mfgYm` 에서 `makeDate` 로 바꿨다(이름의 `Ym` 이 값과 어긋난다). `usePeriod` 는 뜻이 같아 그대로다. 검색 필터는 계속 연월로 고른다.
 - 감수: `01` 을 붙인 값은 실제 제조일이 아닐 수 있다. 일을 모르는 판매자도 날짜를 골라야 한다. 옛 컬럼은 `main` 에 배포된 적이 없어 이름 변경을 한 번에 했다.
+- 예외: 스키마 변경은 `db/` 브랜치로 분리하는 규칙이지만, 컬럼 이름만 먼저 머지하면 앱이 옛 컬럼을 찾아 `dev` 가 깨져 코드와 한 PR(#183)로 올렸다.
 - 계획: `docs/superpowers/plans/2026-12-01-make-date-used-month-adjust-count.md`.

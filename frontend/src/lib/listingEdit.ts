@@ -22,7 +22,7 @@ export interface ListingEditValues {
   prodBrand: string;
   prodNo: string;
   prodState: string;
-  /** YYYY-MM */
+  /** YYYY-MM-DD */
   makeDate: string;
   usePeriod: string;
   salesUnitPrice: string;

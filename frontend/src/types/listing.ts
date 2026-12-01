@@ -19,7 +19,7 @@ export interface ListingCreateRequest {
   tradeType: string;
   /** 드롭다운 값 (lib/validation/listing PROD_STATES) */
   prodState: string;
-  /** yyyyMM */
+  /** yyyyMMdd */
   makeDate?: string;
   /** 사용기간(개월). 중고만 */
   usePeriod?: number;
@@ -113,7 +113,7 @@ export interface ListingDetail {
   alterProdName: string | null;
   tradeType: string;
   prodState: string;
-  /** yyyyMM */
+  /** yyyyMMdd */
   makeDate: string | null;
   usePeriod: number | null;
   salesUnitPrice: number;
@@ -146,7 +146,7 @@ export interface ListingDetail {
 /** PATCH /api/v1/listings/{userId}/{regDate} 요청. 백엔드 ListingUpdateRequest 와 1:1 — 생략 = 안 바꿈, 파일·납기일·설명 칸의 "" = 비우기 */
 export interface ListingUpdateRequest {
   prodState?: string;
-  /** yyyyMM, "" = 비우기 */
+  /** yyyyMMdd, "" = 비우기 */
   makeDate?: string;
   usePeriod?: number;
   salesUnitPrice?: number;

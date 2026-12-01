@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import com.company.market.common.exception.ValidationException;
@@ -49,6 +50,23 @@ public class ListingBulkParser {
 	 */
 	public static final List<String> FILE_LABELS = List.of("사진1", "사진2", "사진3", "사진4", "데이터시트");
 
+	/** HEADER_LABELS 안의 제조년월일 위치 */
+	private static final int MAKE_DATE_INDEX = HEADER_LABELS.indexOf("제조년월일");
+
+	private static boolean isDateCell(Cell cell) {
+		if (cell == null) {
+			return false;
+		}
+		CellType type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
+		return type == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell);
+	}
+
+	/** 서식에 일(d)이 있는가. [$-409] 같은 대괄호 지시자와 따옴표 글자는 뺀다 */
+	private static boolean showsDay(Cell cell) {
+		String format = cell.getCellStyle().getDataFormatString();
+		return format.replaceAll("\\[[^\\]]*]|\"[^\"]*\"", "").toLowerCase(Locale.ROOT).contains("d");
+	}
+
 	public List<BulkRowDto> parse(InputStream in) {
 		try (XSSFWorkbook wb = new XSSFWorkbook(in)) {
 			if (wb.getNumberOfSheets() == 0) {
@@ -60,6 +78,8 @@ public class ListingBulkParser {
 				throw fileError("1행(헤더)이 없습니다. 양식을 내려받아 사용해 주세요.");
 			}
 			int[] columns = columnIndexes(header);
+			boolean oldMakeDateHeader = columns[MAKE_DATE_INDEX] >= 0
+					&& normalize(cellText(header.getCell(columns[MAKE_DATE_INDEX]))).equals("제조년월");
 			int[] fileColumns = optionalColumnIndexes(header);
 			List<BulkRowDto> rows = new ArrayList<>();
 			// 서식만 칠해 둔 빈 행이 수만 개 있어도 내용이 있는 줄만 센다 (getLastRowNum 으로 막으면 정상 파일이 거절된다)
@@ -71,6 +91,11 @@ public class ListingBulkParser {
 				boolean any = false;
 				for (int i = 0; i < columns.length; i++) {
 					v[i] = columns[i] < 0 ? null : cellText(row.getCell(columns[i]));
+					// 일을 믿을 수 없는 날짜 셀(옛 헤더, 일이 안 보이는 서식)은 연월만 남겨 줄 오류가 되게 한다
+					if (i == MAKE_DATE_INDEX && columns[i] >= 0 && isDateCell(row.getCell(columns[i]))
+							&& (oldMakeDateHeader || !showsDay(row.getCell(columns[i])))) {
+						v[i] = v[i].substring(0, 4) + v[i].substring(5, 7);
+					}
 					any |= v[i] != null;
 				}
 				BulkFile[] files = new BulkFile[fileColumns.length];

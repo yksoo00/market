@@ -335,15 +335,6 @@ public class ListingBulkService {
 		return f != null && f.hasName() && !isBlank(f.key()) ? f.key() : null;
 	}
 
-	/** 2024-03-15·2024.03.15·20240315 를 yyyyMMdd 로. 모양이 다르면 그대로 두어 검증이 거절한다 (일이 없는 202403 포함) */
-	private static String compactDate(String raw) {
-		String text = norm(raw);
-		if (text == null) {
-			return null;
-		}
-		return text.matches("\\d{4}[-./]\\d{2}[-./]\\d{2}") ? text.replaceAll("[-./]", "") : text;
-	}
-
 	private Checked checkOne(BulkRowDto row, Set<String> seen, Set<String> usedKeys) {
 		Map<String, String> fields = new LinkedHashMap<>();
 		String name = norm(row.prodName());
@@ -357,7 +348,7 @@ public class ListingBulkService {
 		Integer unit = optionalNumber(row.orderUnit(), "orderUnit", fields);
 
 		Integer usePeriod = optionalNumber(row.usePeriod(), "usePeriod", fields);
-		String makeDate = compactDate(row.makeDate());
+		String makeDate = KoreanDates.normalizeDateOrKeep(norm(row.makeDate()));
 
 		ListingCreateRequest req = new ListingCreateRequest(prodId, norm(row.categoryCode()), name, norm(row.prodNo()), brand, classNo,
 				null, null, null, null, null, "등록", norm(row.prodState()), price, quantity, minOrder, unit, norm(row.deliveryDate()),

@@ -103,6 +103,11 @@ describe("listingFormSchema", () => {
     for (const bad of ["1979-12-31", "2999-01-01", "2023-02-29", "2024-03", "20240315"]) expect(errorPaths({ makeDate: bad })).toEqual(["makeDate"]);
   });
 
+  it("날짜 칸을 덜 채우면(브라우저가 값을 빈 글자로 준다) 선택 칸이어도 오류", () => {
+    expect(errorPaths({ makeDate: "", makeDateIncomplete: true })).toEqual(["makeDate"]);
+    expect(parse({ makeDate: "2024-03-15", makeDateIncomplete: false }).success).toBe(true);
+  });
+
   it("상품상태는 드롭다운 값만, 안 고르면 필수 오류", () => {
     for (const ok of PROD_STATES) expect(parse({ prodState: ok, usePeriod: ok === "중고" ? "3" : "" }).success).toBe(true);
     expect(errorPaths({ prodState: "" })).toEqual(["prodState"]);

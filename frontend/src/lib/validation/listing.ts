@@ -54,9 +54,11 @@ const optionalUsefulLife = z
  * 제조년월일(YYYY-MM-DD, 선택)·사용기간(개월, 중고만 필수)의 칸 사이 규칙. 서버 UsageRules 와 같다. today = 한국 날짜 YYYY-MM-DD.
  * 중고가 아니면 사용기간 칸은 숨겨져 있고 보내지 않으므로 남은 값은 검사하지 않는다
  */
-export function refineUsage(d: { prodState: unknown; makeDate: unknown; usePeriod: unknown }, ctx: z.RefinementCtx, today: string) {
+export function refineUsage(d: { prodState: unknown; makeDate: unknown; makeDateIncomplete?: boolean; usePeriod: unknown }, ctx: z.RefinementCtx, today: string) {
   const { makeDate, usePeriod } = d;
-  if (typeof makeDate === "string" && makeDate !== "") {
+  if (d.makeDateIncomplete) {
+    ctx.addIssue({ code: "custom", path: ["makeDate"], message: v.makeDate });
+  } else if (typeof makeDate === "string" && makeDate !== "") {
     if (!isValidDate(makeDate) || makeDate < MIN_MAKE_DATE || makeDate > today) {
       ctx.addIssue({ code: "custom", path: ["makeDate"], message: v.makeDate });
     }
@@ -92,6 +94,7 @@ export function listingFormSchema(today: string) {
       alterProdName: optionalText(40, v.alterProdName),
       prodState: z.string().refine((s) => (PROD_STATES as readonly string[]).includes(s), v.prodState),
       makeDate: z.string(),
+      makeDateIncomplete: z.boolean().optional(),
       usePeriod: z.string(),
       salesUnitPrice: requiredInt(0, MAX_PRICE, v.salesUnitPrice),
       salesQuantity: requiredInt(1, MAX_QUANTITY, v.salesQuantity),
