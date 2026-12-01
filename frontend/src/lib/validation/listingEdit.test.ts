@@ -19,6 +19,11 @@ const base: ListingEditValues = {
   description: "",
   photos: [],
   listingDataSheet: "",
+  replaceProd: "",
+  warrantyPeriod: "",
+  warrantyCoverage: "",
+  testReport: "",
+  certificateOfAuthen: "",
 };
 
 const parse = (over: Partial<ListingEditValues>, initialDelivery = "") =>
@@ -102,5 +107,16 @@ describe("listingEditSchema", () => {
     expect(errorPaths({ description: "가".repeat(201) })).toEqual(["description"]);
     expect(parse({ description: "가".repeat(200) }).success).toBe(true);
     expect(errorPaths({ photos: ["a", "b", "c", "d", "e"] })).toEqual(["photos"]);
+  });
+});
+
+describe("보증일·대체품의 옛 값", () => {
+  const old = { warrantyPeriod: "7", replaceProd: "b".repeat(60) };
+  const schema = listingEditSchema(today, "", false, old);
+
+  it("저장된 값 그대로면 통과, 바꾸면 새 규칙", () => {
+    expect(schema.safeParse({ ...base, ...old }).success).toBe(true);
+    expect(schema.safeParse({ ...base, ...old, warrantyPeriod: "8" }).success).toBe(false);
+    expect(schema.safeParse({ ...base, ...old, replaceProd: "c".repeat(41) }).success).toBe(false);
   });
 });

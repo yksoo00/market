@@ -352,7 +352,7 @@ public class ListingBulkService {
 
 		ListingCreateRequest req = new ListingCreateRequest(prodId, norm(row.categoryCode()), name, norm(row.prodNo()), brand, classNo,
 				null, null, null, null, null, "등록", norm(row.prodState()), price, quantity, minOrder, unit, norm(row.deliveryDate()),
-				norm(row.description()), null, null, makeDate, usePeriod);
+				norm(row.description()), null, null, makeDate, usePeriod, null, null, null, null, null);
 		for (ConstraintViolation<ListingCreateRequest> v : validator.validate(req)) {
 			fields.putIfAbsent(v.getPropertyPath().toString(), message(v));
 		}

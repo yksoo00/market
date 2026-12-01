@@ -32,7 +32,12 @@ export function toCreateRequest(v: ListingFormOutput): ListingCreateRequest {
     prodClassNo: picked ? undefined : v.prodClassNo,
     prodUsefulLife: picked ? undefined : v.prodUsefulLife,
     warrantyMethod: picked ? undefined : v.warrantyMethod,
-    alterProdName: picked ? undefined : v.alterProdName,
+    // 대체품은 마스터를 골라도 판매자가 고친 값을 이 매물에 저장한다
+    replaceProd: v.replaceProd || undefined,
+    warrantyPeriod: v.warrantyPeriod ? Number(v.warrantyPeriod) : undefined,
+    warrantyCoverage: v.warrantyCoverage || undefined,
+    testReport: v.testReport || undefined,
+    certificateOfAuthen: v.certificateOfAuthen || undefined,
     minOrderQuantity: v.minOrderQuantity,
     orderUnit: v.orderUnit,
     deliveryDate: v.deliveryDate,

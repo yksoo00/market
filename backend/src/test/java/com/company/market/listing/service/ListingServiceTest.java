@@ -60,7 +60,7 @@ class ListingServiceTest {
 		when(listings.existsByUserIdAndRegDate(userId, "20260929120000")).thenReturn(true);
 
 		ListingCreateRequest req = new ListingCreateRequest(null, "P01-Q01-R001", "노트북", null, "삼성", null, null, null, null, null, null,
-			"판매", "미개봉", 1000, 1, null, null, "2099-12-31", null, null, List.of("p.jpg"), null, null);
+			"판매", "미개봉", 1000, 1, null, null, "2099-12-31", null, null, List.of("p.jpg"), null, null, null, null, null, null, null);
 
 		assertThatThrownBy(() -> service.create(userId, req))
 			.isInstanceOf(ApiException.class)
@@ -78,10 +78,10 @@ class ListingServiceTest {
 			.majorCategory("P01").middleCategory("Q01").minorCategory("R001").prodName("노트북").prodBrand("삼성").build());
 
 		service.create(TestUids.random(), new ListingCreateRequest(null, "P01-Q01-R001", "노트북", null, "삼성", null, null, null, null, null, null,
-				"판매", "미개봉", 1000, 1, null, null, "2026-10-02", null, null, List.of("p.jpg"), null, null));
+				"판매", "미개봉", 1000, 1, null, null, "2026-10-02", null, null, List.of("p.jpg"), null, null, null, null, null, null, null));
 
 		assertThatThrownBy(() -> service.create(TestUids.random(), new ListingCreateRequest(null, "P01-Q01-R001", "노트북", null, "삼성",
-				null, null, null, null, null, null, "판매", "미개봉", 1000, 1, null, null, "2026-10-01", null, null, List.of("p.jpg"), null, null)))
+				null, null, null, null, null, null, "판매", "미개봉", 1000, 1, null, null, "2026-10-01", null, null, List.of("p.jpg"), null, null, null, null, null, null, null)))
 			.isInstanceOfSatisfying(ValidationException.class, e -> assertThat(e.getFields()).containsKey("deliveryDate"));
 	}
 

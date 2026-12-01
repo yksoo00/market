@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isValidDate } from "@/lib/search";
-import { isInt, MAX_DESCRIPTION, MAX_PHOTOS, MAX_PRICE, MAX_QUANTITY, PROD_STATES, refineUsage, requiredDate } from "@/lib/validation/listing";
+import { isInt, MAX_DESCRIPTION, MAX_PHOTOS, MAX_PRICE, MAX_QUANTITY, MAX_REPLACE_PROD, PROD_STATES, refineUsage, requiredDate } from "@/lib/validation/listing";
+import { isWarrantyInput } from "@/lib/warranty";
 import { listing } from "@/messages/listing";
 
 const v = listing.validation;
@@ -17,7 +18,13 @@ const requiredInt = (min: number, max: number, message: string) =>
  * ④ 사진이 있던 매물(hadPhotos)은 전부 뺄 수 없다 — 대표 사진 필수 (서버도 같은 규칙). 사진 없는 옛 매물은 통과.
  * today = 한국 날짜 YYYY-MM-DD.
  */
-export function listingEditSchema(today: string, initialDeliveryDate: string, hadPhotos = false) {
+export function listingEditSchema(
+  today: string,
+  initialDeliveryDate: string,
+  hadPhotos = false,
+  // 저장된 값 그대로면 범위 밖 옛 보증일·40자 넘는 옛 대체품도 통과 (서버와 같다)
+  stored: { warrantyPeriod: string; replaceProd: string } = { warrantyPeriod: "", replaceProd: "" },
+) {
   return z
     .object({
       prodName: z.string().trim().min(1, v.required).max(50, v.prodName),
@@ -36,6 +43,11 @@ export function listingEditSchema(today: string, initialDeliveryDate: string, ha
       description: z.string().trim().max(MAX_DESCRIPTION, v.description),
       photos: z.array(z.string()).max(MAX_PHOTOS, v.photos),
       listingDataSheet: z.string(),
+      replaceProd: z.string().refine((s) => s.trim().length <= MAX_REPLACE_PROD || s === stored.replaceProd, v.replaceProd),
+      warrantyPeriod: z.string().refine((s) => isWarrantyInput(s) || s === stored.warrantyPeriod, v.warrantyPeriod),
+      warrantyCoverage: z.string(),
+      testReport: z.string(),
+      certificateOfAuthen: z.string(),
     })
     // zod 4는 칸 검사가 실패해도 이 단계를 돈다 → 값이 문자열일 때만 비교한다
     .superRefine((d, ctx) => {

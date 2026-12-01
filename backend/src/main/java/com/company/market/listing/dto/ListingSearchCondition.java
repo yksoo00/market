@@ -28,7 +28,7 @@ public record ListingSearchCondition(
 		// 상품상태 "이 상태 이상": sealed=미개봉만, opened=단순 개봉 이상 (ListingSearchRepository.STATE_FILTERS)
 		@Pattern(regexp = "sealed|opened") String state,
 		@Size(max = 50) String brand,
-		// 보증기한(일) 이상. 등록 값은 0·30·90·180·360·720·1080 (ListingService.WARRANTY_DAYS)
+		// 보증기한(일) 이상. 저장 값은 0 또는 14~1080 (ListingService)
 		@Min(0) @Max(1080) Integer minWarranty,
 		// 불량지원: replace=대체, refund=환불 (URL 에 한글을 싣지 않게 영문 키)
 		@Pattern(regexp = "replace|refund") String coverage,

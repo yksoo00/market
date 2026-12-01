@@ -68,6 +68,11 @@ describe("editInitialValues", () => {
       description: "",
       photos: ["public/listings/photos/2026/10/p1.jpg", "public/listings/photos/2026/10/p2.jpg"],
       listingDataSheet: "private/listings/datasheets/2026/10/a.pdf",
+      replaceProd: "",
+      warrantyPeriod: "",
+      warrantyCoverage: "",
+      testReport: "",
+      certificateOfAuthen: "",
     });
   });
 });
@@ -130,6 +135,14 @@ describe("diffToUpdateRequest 공백", () => {
     const initial = { ...editInitialValues(detail), description: "abc" };
     expect(diffToUpdateRequest(initial, { ...initial, description: "abc " })).toEqual({});
     expect(diffToUpdateRequest(initial, { ...initial, description: " abcd " })).toEqual({ description: "abcd" });
+  });
+});
+
+describe("diffToUpdateRequest 보증·대체품·서류", () => {
+  it("보증일을 비우면 0(없음), 대체품·서류를 지우면 빈 글자", () => {
+    const initial = { ...editInitialValues(detail), warrantyPeriod: "90", replaceProd: "대체", testReport: "t.pdf" };
+    expect(diffToUpdateRequest(initial, { ...initial, warrantyPeriod: "", replaceProd: "  ", testReport: "" })).toEqual({ warrantyPeriod: 0, replaceProd: "", testReport: "" });
+    expect(diffToUpdateRequest(initial, { ...initial, warrantyPeriod: "120" })).toEqual({ warrantyPeriod: 120 });
   });
 });
 

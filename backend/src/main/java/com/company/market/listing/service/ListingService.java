@@ -58,8 +58,16 @@ public class ListingService {
 	/** 상품ID 후보를 한 쿼리에 묶는 수 (IN 바인딩이 Postgres 파라미터 상한 32767 을 넘지 않게) */
 	private static final int PRODUCT_ID_CHUNK = 10_000;
 
-	/** 판매정보 추가등록 보증기간 드롭다운(없음·1·3·6·12·24·36개월 × 30일). 자유 숫자를 받으면 365·360 처럼 같은 뜻의 값이 흩어진다 (decisions.md 2026-10-06) */
-	static final Set<Integer> WARRANTY_DAYS = Set.of(0, 30, 90, 180, 360, 720, 1080);
+	/** 보증일 범위 (2026-11-30 일 단위 입력). 0 = 보증 없음 */
+	static final int MIN_WARRANTY_DAYS = 14;
+
+	static final int MAX_WARRANTY_DAYS = 1080;
+
+	static final String WARRANTY_MESSAGE = "보증기간은 14~1080일로 입력해 주세요.";
+
+	static final String REPLACE_PROD_MESSAGE = "대체품은 40자 이하입니다.";
+
+	private static final int MAX_NEW_REPLACE_PROD = 40;
 
 	/** 보증년수(prod_useful_life) 목록 — 개월 수 3·6·…·60 (사용자 결정 2026-10-28 "3 6 9 12 ~", 끝값 60 은 가정) */
 	static final Set<Integer> USEFUL_LIFE_MONTHS = IntStream.rangeClosed(1, 20).map(i -> i * 3).boxed().collect(Collectors.toUnmodifiableSet());
@@ -101,6 +109,10 @@ public class ListingService {
 		}
 		validateDates(req.deliveryDate());
 		validateUsage(req.prodState(), req.usePeriod(), req.makeDate());
+		if (!validWarranty(req.warrantyPeriod())) {
+			throw new ValidationException(Map.of("warrantyPeriod", WARRANTY_MESSAGE));
+		}
+		String replaceProd = req.replaceProd() == null || req.replaceProd().isBlank() ? null : req.replaceProd().strip();
 		if (master == null && req.prodUsefulLife() != null && !USEFUL_LIFE_MONTHS.contains(req.prodUsefulLife())) {
 			throw new ValidationException(Map.of("prodUsefulLife", "보증년수는 목록에서 고른 값이어야 합니다."));
 		}
@@ -110,6 +122,8 @@ public class ListingService {
 		List<UploadRef> files = new ArrayList<>();
 		photos.forEach(p -> files.add(new UploadRef("photos", p, UploadKind.LISTING_PHOTO)));
 		addRef(files, "listingDataSheet", req.listingDataSheet(), UploadKind.LISTING_DATASHEET);
+		addRef(files, "testReport", req.testReport(), UploadKind.LISTING_TEST_REPORT);
+		addRef(files, "certificateOfAuthen", req.certificateOfAuthen(), UploadKind.LISTING_CERTIFICATE);
 		if (master == null) {
 			addRef(files, "productDataSheet", req.productDataSheet(), UploadKind.LISTING_DATASHEET);
 		}
@@ -117,7 +131,9 @@ public class ListingService {
 
 		Product product = master != null ? master : products.findOrCreate(new ProductDraft(category, req.prodName().trim(),
 				req.prodNo(), req.prodBrand().trim(), req.prodClassNo(), req.prodSpecInfo(), req.prodUsefulLife(),
-				req.warrantyMethod(), req.alterProdName(),
+				req.warrantyMethod(),
+				// 직접 입력한 새 상품은 대체품이 곧 새 마스터의 대체상품명 (옛 화면이 alterProdName 을 보내면 그 값)
+				hasText(req.alterProdName()) ? req.alterProdName() : replaceProd,
 				// 새 마스터의 데이터시트는 이 판매자가 올린 것 (productDataSheet 칸은 폼이 안 보낸다)
 				hasText(req.productDataSheet()) ? req.productDataSheet() : req.listingDataSheet(), firstPhoto));
 
@@ -152,6 +168,11 @@ public class ListingService {
 			.stockQuantity(req.salesQuantity())
 			.prodDescription(req.description())
 			.prodDataSheet(dataSheet)
+			.warrantyPeriod(req.warrantyPeriod())
+			.warrantyCoverage(blankToNull(req.warrantyCoverage()))
+			.replaceProd(replaceProd)
+			.testReport(blankToNull(req.testReport()))
+			.certificateOfAuthen(blankToNull(req.certificateOfAuthen()))
 			.prodPhoto1(photoAt(photos, 0))
 			.prodPhoto2(photoAt(photos, 1))
 			.prodPhoto3(photoAt(photos, 2))
@@ -189,9 +210,13 @@ public class ListingService {
 			throw new ValidationException(Map.of("photos", "대표 사진을 올려 주세요."));
 		}
 		// 저장된 값과 같으면 통과 — 옛 값(365)이 있는 매물의 다른 칸 수정이 막히지 않게 (납기일과 같은 이유)
-		if (req.warrantyPeriod() != null && !WARRANTY_DAYS.contains(req.warrantyPeriod())
-				&& !req.warrantyPeriod().equals(listing.getWarrantyPeriod())) {
-			throw new ValidationException(Map.of("warrantyPeriod", "보증기간은 목록에서 고른 값이어야 합니다."));
+		if (!validWarranty(req.warrantyPeriod()) && !req.warrantyPeriod().equals(listing.getWarrantyPeriod())) {
+			throw new ValidationException(Map.of("warrantyPeriod", WARRANTY_MESSAGE));
+		}
+		// 40자를 넘는 옛 대체품은 그대로 다시 보내면 통과, 새 값은 40자
+		if (req.replaceProd() != null && req.replaceProd().strip().length() > MAX_NEW_REPLACE_PROD
+				&& !req.replaceProd().strip().equals(listing.getReplaceProd())) {
+			throw new ValidationException(Map.of("replaceProd", REPLACE_PROD_MESSAGE));
 		}
 		int effectiveMinOrderQuantity = req.minOrderQuantity() == null ? listing.getMinOrderQuantity() : req.minOrderQuantity();
 		int effectiveSalesQuantity = req.salesQuantity() == null ? listing.getSalesQuantity() : req.salesQuantity();
@@ -274,7 +299,9 @@ public class ListingService {
 			Product target = products.findOrCreate(new ProductDraft(category, name,
 					textOrCurrent(req.prodNo(), current.getProdNo()), brand, current.getProdClassNo(),
 					textOrCurrent(req.prodSpecInfo(), current.getProdSpecInfo()), current.getProdUsefulLife(),
-					current.getWarrantyMethod(), current.getAlterProdName(),
+					current.getWarrantyMethod(),
+					// 대체상품명은 다음 판매자의 대체품 칸에 채워진다 — 옛 상품 값이 아니라 이 매물의 대체품(40자 이하일 때)
+					masterAlterName(req.replaceProd() == null ? listing.getReplaceProd() : req.replaceProd()),
 					// 옛 상품의 데이터시트·사진은 처음 등록한 다른 판매자의 파일일 수 있어 물려주지 않는다. 사진은 이 매물의 첫 사진
 					null, firstPhoto(listing)));
 			// 매물의 prod_id(PK) 는 update() 가 다른 칸을 저장한 뒤 바꾼다
@@ -295,6 +322,13 @@ public class ListingService {
 		}
 		current.applyEdit(req.categoryCode() == null ? null : CategoryFragments.parse(req.categoryCode()), req.prodNo(), req.prodSpecInfo());
 		return current;
+	}
+
+	private static String masterAlterName(String replaceProd) {
+		if (replaceProd == null || replaceProd.isBlank() || replaceProd.strip().length() > MAX_NEW_REPLACE_PROD) {
+			return null;
+		}
+		return replaceProd.strip();
 	}
 
 	/** 보낸 값이 있으면(빈 문자열은 비우기 = null) 그 값, 안 보냈으면 옛 값 */
@@ -556,7 +590,7 @@ public class ListingService {
 	}
 
 	/**
-	 * 내 매물만 최신순 20개씩 (추가등록 대상 고르기). 거래완료 매물은 수정할 수 없어 뺀다.
+	 * 내 매물만 최신순 20개씩 (2026-11-30 추가등록 화면을 없애 지금 쓰는 화면은 없다). 거래완료 매물은 수정할 수 없어 뺀다.
 	 * 커서는 regDate 하나 — 같은 사용자의 regDate 는 유일하다. 깨진 커서는 첫 페이지
 	 */
 	public ListingMinePageResponse mine(String userId, String cursor) {
@@ -630,6 +664,15 @@ public class ListingService {
 		if (!failures.isEmpty()) {
 			throw new ValidationException(failures);
 		}
+	}
+
+	/** null(안 보냄)·0(없음)·14~1080 */
+	private static boolean validWarranty(Integer days) {
+		return days == null || days == 0 || (days >= MIN_WARRANTY_DAYS && days <= MAX_WARRANTY_DAYS);
+	}
+
+	private static String blankToNull(String value) {
+		return value == null || value.isBlank() ? null : value;
 	}
 
 	private void validateUsage(String prodState, Integer usePeriod, String makeDate) {

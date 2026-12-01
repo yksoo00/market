@@ -47,13 +47,15 @@ describe("listingFormSchema", () => {
     expect(parse({ prodName: "가".repeat(50), description: "A".repeat(200) }).success).toBe(true);
   });
 
-  it("상품 새 칸: 제조사 40자, 물품분류번호 20, 정품보증방법 20, 대체상품명 40 (정의서, 2026-10-27 설계 PR 2)", () => {
+  it("상품 새 칸: 제조사 40자, 물품분류번호 20, 정품보증방법 20, 대체품 40 (정의서, 2026-10-27 설계 PR 2)", () => {
     expect(errorPaths({ prodBrand: "가".repeat(41) })).toEqual(["prodBrand"]);
     expect(parse({ prodBrand: "가".repeat(40) }).success).toBe(true);
     expect(errorPaths({ prodClassNo: "A".repeat(21) })).toEqual(["prodClassNo"]);
     expect(errorPaths({ warrantyMethod: "A".repeat(21) })).toEqual(["warrantyMethod"]);
-    expect(errorPaths({ alterProdName: "가".repeat(41) })).toEqual(["alterProdName"]);
-    expect(parse({ prodClassNo: " ", warrantyMethod: "", alterProdName: "" }).data?.prodClassNo).toBeUndefined();
+    expect(errorPaths({ replaceProd: "가".repeat(41) })).toEqual(["replaceProd"]);
+    for (const bad of ["13", "1081", "0"]) expect(errorPaths({ warrantyPeriod: bad })).toEqual(["warrantyPeriod"]);
+    for (const ok of ["", "14", "1080"]) expect(parse({ warrantyPeriod: ok }).success).toBe(true);
+    expect(parse({ prodClassNo: " ", warrantyMethod: "", replaceProd: "" }).data?.prodClassNo).toBeUndefined();
   });
 
   it("보증년수는 개월 목록(3·6·…·60)에서 — 목록 밖은 오류, 안 고르면 없음 (사용자 결정 2026-10-28)", () => {

@@ -34,6 +34,12 @@ export interface ListingEditValues {
   description: string;
   photos: string[];
   listingDataSheet: string;
+  replaceProd: string;
+  /** 일수. "" = 보증 없음 */
+  warrantyPeriod: string;
+  warrantyCoverage: string;
+  testReport: string;
+  certificateOfAuthen: string;
 }
 
 const str = (n: number | null) => (n === null ? "" : String(n));
@@ -55,11 +61,17 @@ export function editInitialValues(d: ListingDetail): ListingEditValues {
     description: d.description ?? "",
     photos: [...d.photos],
     listingDataSheet: d.listingDataSheet ?? "",
+    replaceProd: d.replaceProd ?? "",
+    // 0 은 "없음"이라 빈 칸으로
+    warrantyPeriod: d.warrantyPeriod ? String(d.warrantyPeriod) : "",
+    warrantyCoverage: d.warrantyCoverage ?? "",
+    testReport: d.testReport ?? "",
+    certificateOfAuthen: d.certificateOfAuthen ?? "",
   };
 }
 
 const numberFields = ["salesUnitPrice", "salesQuantity", "stockQuantity", "minOrderQuantity", "orderUnit"] as const;
-const textFields = ["prodState", "deliveryDate", "description", "listingDataSheet"] as const;
+const textFields = ["prodState", "deliveryDate", "description", "listingDataSheet", "warrantyCoverage", "testReport", "certificateOfAuthen"] as const;
 // 앞뒤 공백은 잘라 비교·전송한다 (폼이 잘라 보내므로 공백만 바꾼 걸 바뀜으로 보면 [저장]이 켜지는데 보낼 게 없다). 지운 칸은 ""
 const productFields = ["prodName", "prodBrand", "prodNo"] as const;
 
@@ -83,6 +95,10 @@ export function diffToUpdateRequest(initial: ListingEditValues, current: Listing
     const now = current[key].trim();
     if (initial[key].trim() !== now) req[key] = now;
   }
+  // 서버에서 0 = 보증 없음
+  if (initial.warrantyPeriod !== current.warrantyPeriod) req.warrantyPeriod = Number(current.warrantyPeriod || 0);
+  // 대체품은 글이라 앞뒤 공백을 잘라 비교·전송 (공백만 넣어 "있음"이 되지 않게)
+  if (initial.replaceProd.trim() !== current.replaceProd.trim()) req.replaceProd = current.replaceProd.trim();
   if (initial.makeDate !== current.makeDate) req.makeDate = current.makeDate.replaceAll("-", "");
   // 중고가 아니면 보내지 않는다 (서버가 비운다)
   if (current.prodState === USED_STATE && initial.usePeriod !== current.usePeriod) req.usePeriod = Number(current.usePeriod);

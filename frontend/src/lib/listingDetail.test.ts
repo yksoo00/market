@@ -13,9 +13,9 @@ import {
 } from "@/lib/listingDetail";
 
 describe("ownerActions", () => {
-  it("거래완료 매물은 수정·추가등록·삭제 모두 숨김", () => {
-    expect(ownerActions({ tradeStatus: "completed" })).toEqual({ edit: false, extra: false, remove: false });
-    expect(ownerActions({ tradeStatus: "available" })).toEqual({ edit: true, extra: true, remove: true });
+  it("거래완료 매물은 수정·삭제 모두 숨김", () => {
+    expect(ownerActions({ tradeStatus: "completed" })).toEqual({ edit: false, remove: false });
+    expect(ownerActions({ tradeStatus: "available" })).toEqual({ edit: true, remove: true });
   });
 });
 

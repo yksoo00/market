@@ -13,8 +13,7 @@ import jakarta.validation.constraints.Size;
  * 매물 등록. prodId 가 있으면 그 상품마스터를 쓰고 상품 칸(categoryCode~prodSpecInfo)은 무시한다.
  * prodId 가 없으면 상품 칸(categoryCode·prodName·prodBrand 필수)으로 마스터를 찾거나 새로 만든다 — 필수 검사는 서비스(조건부라 @NotBlank 로 못 한다).
  * 새 마스터의 prodId 는 서버가 채번한다 — 클라이언트의 prodId 는 이미 있는 마스터를 고르는 용도뿐 (security.md "매물").
- * 보증기한·불량지원방법·대체품·테스트리포트·정품인증서는 등록 시점에 받지 않는다. 등록 후 필요한 사람만
- * PATCH(ListingUpdateRequest)로 추가한다.
+ * 보증기한·불량지원방법·대체품·테스트리포트·정품인증서도 등록에서 받는다 (2026-11-30, 전부 선택).
  * 경로 필드(photos·데이터시트)는 /api/v1/uploads 가 돌려준 키 — 본인이 올린 것만 받는다 (UploadService.claim).
  */
 public record ListingCreateRequest(
@@ -25,7 +24,7 @@ public record ListingCreateRequest(
 		@Size(max = 40) String prodBrand,
 		@Size(max = 20) String prodClassNo,
 		@Size(max = 100) String prodSpecInfo,
-		// 보증년수 — 개월 수. 목록(ListingService.USEFUL_LIFE_MONTHS) 검사는 서비스 (보증기간 WARRANTY_DAYS 와 같은 방식)
+		// 보증년수 — 개월 수. 목록(ListingService.USEFUL_LIFE_MONTHS) 검사는 서비스 (서비스에서 목록 검사)
 		Integer prodUsefulLife,
 		@Size(max = 20) String warrantyMethod,
 		@Size(max = 40) String alterProdName,
@@ -45,7 +44,13 @@ public record ListingCreateRequest(
 		@Size(max = 4) List<@NotBlank @Size(max = 100) String> photos,
 		// 제조년월일 yyyyMMdd(선택)·사용기간 개월(중고만 필수). 상태와의 관계·날짜 범위는 서비스(UsageRules)
 		@Size(max = 8) String makeDate,
-		@Min(value = 0, message = USE_PERIOD_RANGE) @Max(value = 600, message = USE_PERIOD_RANGE) Integer usePeriod) {
+		@Min(value = 0, message = USE_PERIOD_RANGE) @Max(value = 600, message = USE_PERIOD_RANGE) Integer usePeriod,
+		// 보증·서류 (2026-11-30 추가등록을 등록에 합침). 보증일 규칙(0 또는 14~1080)은 서비스. 대체품은 새로 쓰는 값 40자(마스터 대체상품명 칸과 같다)
+		Integer warrantyPeriod,
+		@Size(max = 10) String warrantyCoverage,
+		@Size(max = 40) String replaceProd,
+		@Size(max = 100) String testReport,
+		@Size(max = 100) String certificateOfAuthen) {
 
 	public ListingCreateRequest {
 		deliveryDate = com.company.market.common.time.KoreanDates.normalizeDateOrKeep(deliveryDate);

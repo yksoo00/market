@@ -18,7 +18,7 @@ export const STATE_FILTERS: readonly StateFilter[] = ["sealed", "opened"];
 export const MAX_USE_FILTER = 600;
 export const COVERAGE_FILTERS: readonly CoverageFilter[] = ["replace", "refund"];
 export const HAS_ITEMS: readonly HasItem[] = ["datasheet", "photo", "testReport", "certificate", "replaceProd"];
-/** 보증기간 "N개월 이상" 선택지. URL·API 는 일수(× 30) — 등록 값(listingExtra WARRANTY_MONTHS)과 같은 단위 */
+/** 보증기간 "N개월 이상" 선택지. URL·API 는 일수(× 30) — 매물에 저장되는 보증 일수와 비교 */
 export const WARRANTY_FILTER_MONTHS = [1, 3, 6, 12, 24, 36] as const;
 
 export interface SearchQuery {

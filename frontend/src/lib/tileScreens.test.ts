@@ -40,7 +40,6 @@ describe("screenOf", () => {
   it("판매 화면은 더 구체적인 경로가 먼저 맞는다", () => {
     expect(screenOf("/quotes/adjust")).toEqual({ id: "sellQuote", group: "sell" });
     expect(screenOf("/listings/new")).toEqual({ id: "sellNew", group: "sell" });
-    expect(screenOf("/listings/extra")).toEqual({ id: "sellExtra", group: "sell" });
     expect(screenOf("/listings/bulk")).toEqual({ id: "sellBulk", group: "sell" });
     expect(screenOf("/buy/bulk")).toEqual({ id: "buyBulk", group: "buy" });
     expect(screenOf("/my/activity?tab=sales&q=R740")).toEqual({ id: "myActivity", group: "common" });
@@ -58,7 +57,6 @@ describe("screenOf", () => {
 
   it("수정·판매정보 추가 입력은 상세와 다른 판매 화면", () => {
     expect(screenOf("/listings/u1/20261001090000/edit")).toEqual({ id: "listingEdit", group: "sell" });
-    expect(screenOf("/listings/u1/20261001090000/extra")).toEqual({ id: "listingExtraForm", group: "sell" });
   });
 
   it("표에 없으면 경로 자체가 화면, 그룹 없음 (쿼리·해시 무시)", () => {

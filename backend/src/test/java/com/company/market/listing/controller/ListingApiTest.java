@@ -508,6 +508,17 @@ class ListingApiTest {
 	}
 
 	@Test
+	@DisplayName("이름을 바꿔 생기는 새 마스터의 대체상품명은 옛 상품 값이 아니라 이 매물의 대체품")
+	void renamedMasterTakesListingReplaceProd() throws Exception {
+		createWithFields("노트북 R1", "\"replaceProd\":\"옛 대체품\"").andExpect(status().isCreated());
+		String regDate = jdbc.queryForObject("select reg_date from trd_prod_reg where replace_prod = '옛 대체품'", String.class);
+
+		patchListing(regDate, "{\"prodName\":\"노트북 R2\",\"replaceProd\":\"\"}").andExpect(status().isOk());
+
+		assertThat(jdbc.queryForObject("select alter_prod_name from trd_prod_master where prod_name = '노트북 R2'", String.class)).isNull();
+	}
+
+	@Test
 	@DisplayName("상품상태는 미개봉·단순 개봉·중고만 받는다")
 	void prodStateFormat() throws Exception {
 		String regDate = createListing(authCookie);
@@ -641,26 +652,68 @@ class ListingApiTest {
 	}
 
 	@Test
-	@DisplayName("보증기간은 허용 일수(0·30·90·180·360·720·1080)만 받는다")
-	void warrantyPeriodAllowsOnlyListedDays() throws Exception {
+	@DisplayName("보증기간은 0(없음) 또는 14~1080일 — 등록·수정 같은 규칙")
+	void warrantyPeriodRange() throws Exception {
 		String regDate = createListing(authCookie);
-		for (int ok : new int[] { 0, 30, 90, 180, 360, 720, 1080 }) {
+		for (int ok : new int[] { 0, 14, 15, 365, 1080 }) {
 			patchListing(regDate, "{\"warrantyPeriod\":%d}".formatted(ok)).andExpect(status().isOk());
 		}
-		for (int bad : new int[] { 1, 365, 1081 }) {
+		createWithFields("노트북 W0", "\"warrantyPeriod\":13").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.fields.warrantyPeriod").value("보증기간은 14~1080일로 입력해 주세요."));
+		for (int bad : new int[] { -1, 1, 13, 1081 }) {
 			patchListing(regDate, "{\"warrantyPeriod\":%d}".formatted(bad)).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fields.warrantyPeriod").isString());
 		}
 	}
 
 	@Test
-	@DisplayName("이미 저장된 옛 보증 일수(365)를 그대로 보내면 통과한다 — 다른 칸 수정이 막히지 않게")
+	@DisplayName("이미 저장된 범위 밖 옛 보증 일수(7)를 그대로 보내면 통과한다 — 다른 칸 수정이 막히지 않게")
 	void warrantyPeriodSameAsStoredPasses() throws Exception {
 		String regDate = createListing(authCookie);
-		jdbc.update("update trd_prod_reg set warranty_period = 365 where user_id = ? and reg_date = ?", userId, regDate);
+		jdbc.update("update trd_prod_reg set warranty_period = 7 where user_id = ? and reg_date = ?", userId, regDate);
 
-		patchListing(regDate, "{\"warrantyPeriod\":365,\"salesUnitPrice\":900}").andExpect(status().isOk())
-			.andExpect(jsonPath("$.data.warrantyPeriod").value(365));
+		patchListing(regDate, "{\"warrantyPeriod\":7,\"salesUnitPrice\":900}").andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.warrantyPeriod").value(7));
+	}
+
+	@Test
+	@DisplayName("등록에서 보증·대체품·서류를 한 번에 받는다 — 서류는 본인의 그 용도 업로드 키만")
+	void createWithWarrantyAndDocs() throws Exception {
+		String report = uploaded(authCookie, UploadKind.LISTING_TEST_REPORT);
+		String cert = uploaded(authCookie, UploadKind.LISTING_CERTIFICATE);
+		createWithFields("노트북 D1", ("\"warrantyPeriod\":90,\"warrantyCoverage\":\"대체\",\"replaceProd\":\"  동급 모델  \","
+				+ "\"testReport\":\"%s\",\"certificateOfAuthen\":\"%s\"").formatted(report, cert))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.data.warrantyPeriod").value(90))
+			.andExpect(jsonPath("$.data.warrantyCoverage").value("대체"))
+			.andExpect(jsonPath("$.data.replaceProd").value("동급 모델"))
+			.andExpect(jsonPath("$.data.testReport").value(report))
+			.andExpect(jsonPath("$.data.certificateOfAuthen").value(cert))
+			// 직접 입력한 새 상품은 대체품이 새 마스터의 대체상품명
+			.andExpect(jsonPath("$.data.alterProdName").value("동급 모델"));
+		createWithFields("노트북 D2", "\"testReport\":\"%s\"".formatted(uploaded(authCookie, UploadKind.LISTING_PHOTO)))
+			.andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.testReport").isString());
+		createWithFields("노트북 D3", "\"testReport\":\"%s\"".formatted(uploaded(otherUserCookie(), UploadKind.LISTING_TEST_REPORT)))
+			.andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.testReport").isString());
+	}
+
+	@Test
+	@DisplayName("대체품: 새 값은 40자까지, 40자를 넘는 저장된 값은 그대로면 통과, 매물에서 바꿔도 마스터는 그대로")
+	void replaceProdLengthAndMasterUntouched() throws Exception {
+		createWithFields("노트북 D4", "\"replaceProd\":\"%s\"".formatted("a".repeat(41))).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.fields.replaceProd").isString());
+		createWithFields("노트북 D5", "\"replaceProd\":\"원래 대체품\"").andExpect(status().isCreated());
+		String prodId = jdbc.queryForObject("select prod_id from trd_prod_master where prod_name = '노트북 D5'", String.class);
+		String regDate = jdbc.queryForObject("select reg_date from trd_prod_reg where prod_id = ?", String.class, prodId);
+
+		patchListing(regDate, "{\"replaceProd\":\"바꾼 값\"}").andExpect(status().isOk());
+		assertThat(jdbc.queryForObject("select alter_prod_name from trd_prod_master where prod_id = ?", String.class, prodId))
+			.isEqualTo("원래 대체품");
+
+		String old = "b".repeat(60);
+		jdbc.update("update trd_prod_reg set replace_prod = ? where prod_id = ?", old, prodId);
+		patchListing(regDate, "{\"replaceProd\":\"%s\",\"salesUnitPrice\":900}".formatted(old)).andExpect(status().isOk());
+		patchListing(regDate, "{\"replaceProd\":\"%s\"}".formatted("c".repeat(41))).andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -797,7 +850,7 @@ class ListingApiTest {
 	}
 
 	@Test
-	@DisplayName("보증기간이 없으면 warrantyUntil 은 null, 0일이면 등록일")
+	@DisplayName("보증기간이 없거나 0일이면 warrantyUntil 은 null")
 	void warrantyUntilEdges() throws Exception {
 		saveListing("ELEC00010106", "20261001091504", null);
 		saveListing("ELEC00010107", "20261001091505", 0);
@@ -805,7 +858,7 @@ class ListingApiTest {
 		mvc.perform(get("/api/v1/listings/" + userId + "/20261001091504"))
 			.andExpect(jsonPath("$.data.warrantyUntil").value(nullValue()));
 		mvc.perform(get("/api/v1/listings/" + userId + "/20261001091505"))
-			.andExpect(jsonPath("$.data.warrantyUntil").value("2026-10-01"));
+			.andExpect(jsonPath("$.data.warrantyUntil").value(nullValue()));
 	}
 
 	@Test
