@@ -16,6 +16,7 @@ create table trd_basic_code (
     constraint trd_basic_code_pkey primary key (code_class_eng, code_type_eng, code_id)
 );
 
+comment on table trd_basic_code is '기초 마스터';
 comment on column trd_basic_code.code_class_eng is '구분_영어';
 comment on column trd_basic_code.code_class_kor is '구분_한글';
 comment on column trd_basic_code.code_type_eng is '종류_영어';
