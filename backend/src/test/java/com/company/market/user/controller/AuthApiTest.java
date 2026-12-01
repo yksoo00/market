@@ -520,6 +520,112 @@ class AuthApiTest {
 
 	}
 
+	@Nested
+	@DisplayName("access 블랙리스트")
+	class Blacklist {
+
+		void me(String access, int expected) throws Exception {
+			mvc.perform(get("/api/v1/users/me").cookie(new Cookie("access_token", access))).andExpect(status().is(expected));
+		}
+
+		MvcResult refreshOk(String refresh) throws Exception {
+			return mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("refresh_token", refresh))).andExpect(status().isOk()).andReturn();
+		}
+
+		void logout(String refresh) throws Exception {
+			mvc.perform(post("/api/v1/auth/logout").cookie(new Cookie("refresh_token", refresh))).andExpect(status().isNoContent());
+		}
+
+		@Test
+		@DisplayName("로그아웃하면 그 access 토큰은 바로 401, 키는 16분")
+		void logoutRevokesAccessToken() throws Exception {
+			MvcResult login = loginOk();
+			me(cookieValue(login, "access_token"), 200);
+
+			logout(cookieValue(login, "refresh_token"));
+
+			me(cookieValue(login, "access_token"), 401);
+			var keys = redis.keys("blacklist:sid:*");
+			assertThat(keys).hasSize(1);
+			assertThat(redis.getExpire(keys.iterator().next())).isBetween(901L, 960L);
+		}
+
+		@Test
+		@DisplayName("한 기기를 로그아웃해도 다른 기기는 그대로")
+		void logoutKeepsOtherDevice() throws Exception {
+			MvcResult deviceA = loginOk();
+			MvcResult deviceB = loginOk();
+
+			logout(cookieValue(deviceA, "refresh_token"));
+
+			me(cookieValue(deviceB, "access_token"), 200);
+		}
+
+		@Test
+		@DisplayName("모든 기기 로그아웃은 모든 access 토큰을 막는다 (:prev 키가 있어도)")
+		void logoutAllRevokesEveryDevice() throws Exception {
+			MvcResult deviceA = loginOk();
+			MvcResult deviceB = loginOk();
+			refreshOk(cookieValue(deviceB, "refresh_token"));
+
+			mvc.perform(post("/api/v1/auth/logout-all").cookie(new Cookie("access_token", cookieValue(deviceA, "access_token"))))
+				.andExpect(status().isNoContent());
+
+			me(cookieValue(deviceA, "access_token"), 401);
+			me(cookieValue(deviceB, "access_token"), 401);
+		}
+
+		@Test
+		@DisplayName("refresh 재사용을 감지하면 access 토큰도 막는다")
+		void reuseDetectionRevokesAccessTokens() throws Exception {
+			String first = cookieValue(loginOk(), "refresh_token");
+			String access = cookieValue(refreshOk(first), "access_token");
+			redis.delete(redis.keys("session:*:prev"));
+
+			mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("refresh_token", first))).andExpect(status().isUnauthorized());
+
+			me(access, 401);
+		}
+
+		@Test
+		@DisplayName("회전 뒤 로그아웃하면 회전 전에 받은 access 토큰도 막힌다")
+		void logoutAfterRotationRevokesOldAccess() throws Exception {
+			MvcResult login = loginOk();
+			MvcResult rotated = refreshOk(cookieValue(login, "refresh_token"));
+
+			logout(cookieValue(rotated, "refresh_token"));
+
+			me(cookieValue(login, "access_token"), 401);
+			me(cookieValue(rotated, "access_token"), 401);
+		}
+
+		@Test
+		@DisplayName("비밀값이 틀린 refresh 로 로그아웃해도 남의 세션은 막히지 않는다")
+		void forgedRefreshSecretDoesNotBlacklist() throws Exception {
+			MvcResult login = loginOk();
+			String[] parts = cookieValue(login, "refresh_token").split("[.]", 3);
+
+			logout(parts[0] + "." + parts[1] + ".forged-secret");
+
+			me(cookieValue(login, "access_token"), 200);
+			assertThat(redis.keys("blacklist:sid:*")).isEmpty();
+		}
+
+		@Test
+		@DisplayName("sid 가 없는 토큰(배포 전 발급)은 통과, sid 형식이 틀리면 401")
+		void tokenWithoutSidStillWorks() throws Exception {
+			var key = new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+			Instant now = Instant.now();
+			var encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
+			var header = JwsHeader.with(MacAlgorithm.HS256).build();
+			var base = JwtClaimsSet.builder().subject(personal.getId().toString()).issuedAt(now).expiresAt(now.plusSeconds(600));
+
+			me(encoder.encode(JwtEncoderParameters.from(header, base.build())).getTokenValue(), 200);
+			me(encoder.encode(JwtEncoderParameters.from(header, base.claim("sid", "not-a-uuid").build())).getTokenValue(), 401);
+		}
+
+	}
+
 	@Test
 	@DisplayName("모르는 경로: 로그인 전엔 401(경로 존재를 안 알려줌), 로그인 후엔 404 JSON")
 	void unknownPath() throws Exception {

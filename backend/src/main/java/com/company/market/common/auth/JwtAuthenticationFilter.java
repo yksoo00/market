@@ -23,10 +23,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	private final AuthCookies cookies;
 
+	private final AccessBlacklist blacklist;
+
 	@Override
 	protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
 			throws ServletException, IOException {
-		cookies.read(req, AuthCookies.ACCESS).flatMap(jwt::parse).ifPresent(user -> {
+		cookies.read(req, AuthCookies.ACCESS).flatMap(jwt::parse)
+			.filter(token -> token.sessionId() == null || !blacklist.isRevoked(token.sessionId()))
+			.ifPresent(token -> {
+			var user = token.user();
 			var auth = new UsernamePasswordAuthenticationToken(user, null,
 					List.of());
 			SecurityContextHolder.getContext().setAuthentication(auth);

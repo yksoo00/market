@@ -74,7 +74,8 @@ public class AuthService {
 		user.recordLogin();
 		users.save(user);
 		log.info("로그인 userId={} ip={}", user.getId(), ip);
-		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId()), sessions.issue(user.getId(), remember), remember);
+		RefreshSessionStore.Issued session = sessions.issue(user.getId(), remember);
+		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId(), session.deviceId()), session.token(), remember);
 	}
 
 	/** refresh 회전. 실패 이유(만료·로그아웃·재사용 감지)는 구분해서 알려주지 않는다 */
@@ -85,7 +86,7 @@ public class AuthService {
 			sessions.revokeAll(rotated.userId());
 			return new ApiException(ErrorCode.SESSION_EXPIRED);
 		});
-		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId()), rotated.token(), rotated.remember());
+		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId(), rotated.deviceId()), rotated.token(), rotated.remember());
 	}
 
 	public void logout(String refreshToken) {
