@@ -193,19 +193,20 @@ public class TradeService {
 				continue;
 			}
 			String remarks = item.remarks() == null || item.remarks().isBlank() ? null : item.remarks().trim();
-			TradeInfo existing = trades.findByUserIdAndSellerIdAndProdRegDateAndProdIdAndTradeTypeAndTradeStatsIn(buyerId,
+			TradeInfo existing = trades.findQuoteForUpdate(buyerId,
 					listing.sellerId(), listing.regDate(), listing.prodId(), TradeType.QUOTE, TradeStats.QUOTE_STAGES).orElse(null);
 			if (existing != null) {
-				// 수락된 견적을 다시 요청하면 수락 때 묶은 수량을 푼다 (2026-11-02). 덮어쓰기 전 수량을 챙긴다
-				ListingId acceptedListing = existing.getTradeStats() == TradeStats.QUOTE_ACCEPTED ? existing.listingId() : null;
-				int acceptedQuantity = existing.getOrderQuantity();
+				// 덮어쓸 수 있는 건 거절된 견적뿐 — 협상 중에 덮으면 조정 횟수가 풀린다 (2026-12-01)
+				if (existing.getTradeStats() == TradeStats.QUOTE_REQUESTED) {
+					throw new ApiException(ErrorCode.QUOTE_IN_PROGRESS);
+				}
+				if (existing.getTradeStats() == TradeStats.QUOTE_ACCEPTED) {
+					throw new ApiException(ErrorCode.QUOTE_ALREADY_ACCEPTED);
+				}
 				existing.requote(listing.prodId(), listing.prodState(), listing.salesUnitPrice(), listing.stockQuantity(),
 						listing.minOrderQuantity(), listing.orderUnit(), listing.provDate(), item.orderUnitPrice(),
 						item.orderQuantity(), item.reqDeliDate(), remarks);
 				saved.add(trades.saveAndFlush(existing));
-				if (acceptedListing != null) {
-					listings.releaseStock(acceptedListing, acceptedQuantity);
-				}
 				// 장바구니에서 누른 견적인데 이미 견적 행이 있어 그 행을 덮어쓴 경우엔 그 장바구니 줄을 지운다(견적 행이 둘이 되지 않게)
 				if (cartRow != null) {
 					releaseAndDropCartRow(cartRow);
@@ -647,7 +648,7 @@ public class TradeService {
 		return new TradeResponse(trade.getTradeId(), trade.getTradeType().code(), status.code(),
 				trade.getSellerId(), trade.getProdRegDate(), prodName, trade.getOrderQuantity(),
 				trade.getSalesUnitPrice(), trade.getOrderUnitPrice(), (long) trade.getOrderUnitPrice() * trade.getOrderQuantity(),
-				trade.getReqDeliDate(), trade.getRemarks(), counterpartNickname, photo);
+				trade.getReqDeliDate(), trade.getRemarks(), counterpartNickname, photo, trade.adjustCount());
 	}
 
 }

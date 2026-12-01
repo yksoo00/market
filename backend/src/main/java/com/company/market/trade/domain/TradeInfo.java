@@ -83,6 +83,9 @@ public class TradeInfo implements Persistable<TradeInfoId> {
 
 	private String spareCol;
 
+	/** 견적 조정 횟수. 짝수면 판매자, 홀수면 구매자가 답할 차례. 옛 행은 null 일 수 있다 */
+	private Integer adjustCount = 0;
+
 	protected TradeInfo() {
 	}
 
@@ -112,7 +115,7 @@ public class TradeInfo implements Persistable<TradeInfoId> {
 	}
 
 	/**
-	 * 견적 재요청 — 같은 행을 새 요청으로 덮어쓴다 (구매자·매물당 견적 행 하나, 사용자 결정 2026-10-21).
+	 * 거절된 견적의 재요청(새 협상) — 같은 행을 새 요청으로 덮어쓴다 (구매자·매물당 견적 행 하나, 사용자 결정 2026-10-21).
 	 * 매물 스냅샷도 지금 값으로 다시 복사하고, 판매자 답을 기다리는 상태로 되돌린다
 	 */
 	public void requote(String prodId, String prodState, Integer salesUnitPrice, Integer stockQuantity,
@@ -130,6 +133,11 @@ public class TradeInfo implements Persistable<TradeInfoId> {
 		this.reqDeliDate = reqDeliDate;
 		this.remarks = remarks;
 		this.tradeStats = TradeStats.QUOTE_REQUESTED;
+		this.adjustCount = 0;
+	}
+
+	public int adjustCount() {
+		return adjustCount == null ? 0 : adjustCount;
 	}
 
 	/**

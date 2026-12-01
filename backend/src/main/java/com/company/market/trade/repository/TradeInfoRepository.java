@@ -27,9 +27,19 @@ public interface TradeInfoRepository extends JpaRepository<TradeInfo, TradeInfoI
 	@Query("select t from TradeInfo t where t.tradeId = :tradeId")
 	Optional<TradeInfo> findForUpdateByTradeId(@Param("tradeId") String tradeId);
 
-	/** 구매자·매물당 견적 단계 행은 하나(ux_trd_trade_info_one_quote) — 재요청이 덮어쓸 행. 구매 단계로 넘어간 행은 찾지 않는다 */
-	Optional<TradeInfo> findByUserIdAndSellerIdAndProdRegDateAndProdIdAndTradeTypeAndTradeStatsIn(String userId,
-			String sellerId, String prodRegDate, String prodId, TradeType tradeType, Collection<TradeStats> stats);
+	/**
+	 * 구매자·매물당 견적 단계 행은 하나(ux_trd_trade_info_one_quote) — 재요청이 볼 행. 구매 단계로 넘어간 행은 찾지 않는다.
+	 * 처음 읽을 때 잠근다 — 상태를 본 뒤 덮어쓰기 전에 [수락]이 끼어들면 수락된 행이 덮인다
+	 */
+	@org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+			select t from TradeInfo t
+			 where t.userId = :userId and t.sellerId = :sellerId and t.prodRegDate = :prodRegDate and t.prodId = :prodId
+			   and t.tradeType = :tradeType and t.tradeStats in :stats
+			""")
+	Optional<TradeInfo> findQuoteForUpdate(@Param("userId") String userId, @Param("sellerId") String sellerId,
+			@Param("prodRegDate") String prodRegDate, @Param("prodId") String prodId, @Param("tradeType") TradeType tradeType,
+			@Param("stats") Collection<TradeStats> stats);
 
 	/** 이 매물에 거래 행이 남아 있는지 — 매물 삭제를 막을 때 (FK 가 없어 DB 가 막지 않는다) */
 	boolean existsBySellerIdAndProdRegDateAndProdId(String sellerId, String prodRegDate, String prodId);

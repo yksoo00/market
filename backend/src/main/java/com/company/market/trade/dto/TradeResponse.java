@@ -21,5 +21,7 @@ public record TradeResponse(
 		String reqDeliDate,
 		String remarks,
 		String counterpartNickname,
-		String photo) {
+		String photo,
+		/** 견적 조정 횟수 (0~3). 짝수면 판매자, 홀수면 구매자 차례 */
+		int adjustCount) {
 }
