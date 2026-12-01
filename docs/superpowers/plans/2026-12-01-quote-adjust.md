@@ -119,7 +119,7 @@
   - `rowActions` `quoteRequested`: (구매자,0)=`["cancel"]`, (판매자,0)=`["accept","adjust","reject"]`, (구매자,1)=`["accept","adjust","reject","cancel"]`, (판매자,1)=`["cancel"]`, (판매자,2)=`["accept","adjust","reject"]`, (구매자,3)=`["accept","reject","cancel"]`, (판매자,3)=`["cancel"]`. 다른 상태는 기존 기대 그대로.
   - `adjustSchema`: 단가 `""`·`0`·상한+1·소수 실패, 지난 날짜 실패(`reqDeliDate`), 둘 다 같음 실패(`orderUnitPrice`, "단가나 납품희망일을 바꿔 주세요."), 하나만 변경 성공.
 - [ ] **Step 2:** `pnpm exec vitest run src/lib/tradeActions.test.ts src/lib/validation/quoteAdjust.test.ts` → FAIL
-- [ ] **Step 3: 구현.** `QuoteDialog` 의 폼·오류 표시 방식을 따른다. 창: 지금 값 미리 채움, 남은 횟수 `3 - adjustCount`, 등록단가, 안 바뀌었거나 오류면 [보내기] 비활성, 서버 `fields` 는 해당 칸. 목록: `조정 N/3`(0이면 숨김), `견적요청`에서 내 차례가 아니면 "상대의 응답을 기다리고 있어요". 409·404 는 문구를 보이고 다시 읽는다. 판매자 취소 확인 문구는 기존 견적 취소 문구를 쓴다. 조정 성공 시 줄을 응답 값으로 바꾼다. `trade.errors` 와 견적 요청 창이 새 409 두 개의 서버 문구를 그대로 보이는지 확인한다.
+- [ ] **Step 3: 구현.** `QuoteDialog` 의 폼·오류 표시 방식을 따른다. 창: 지금 값 미리 채움, 남은 횟수 `3 - adjustCount`, 등록단가, 안 바뀌었거나 오류면 [보내기] 비활성, 서버 `fields` 는 해당 칸. 목록: `조정 N/3`(0이면 숨김), `견적요청`에서 내 차례가 아니면 "상대의 응답을 기다리고 있어요". 409·404·403 은 문구를 보이고 다시 읽는다(낡은 화면은 차례가 아니라서 403 이 될 수 있다). 판매자 취소 확인 문구는 기존 견적 취소 문구를 쓴다. 조정 성공 시 줄을 응답 값으로 바꾼다. `trade.errors` 와 견적 요청 창이 새 409 두 개의 서버 문구를 그대로 보이는지 확인한다.
 - [ ] **Step 4:** `pnpm typecheck && pnpm lint && pnpm test` → PASS
 - [ ] **Step 5: 커밋** `feat(frontend): 견적 조정 버튼과 창`
 
