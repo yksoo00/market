@@ -25,6 +25,7 @@ import com.company.market.common.time.KoreanDates;
 import com.company.market.listing.domain.ListingId;
 import com.company.market.listing.dto.ListingTradeSnapshot;
 import com.company.market.listing.service.ListingService;
+import com.company.market.trade.domain.TradeHistory;
 import com.company.market.trade.domain.TradeInfo;
 import com.company.market.trade.domain.TradeInfoId;
 import com.company.market.trade.domain.TradeStats;
@@ -40,6 +41,7 @@ import com.company.market.trade.dto.TradeFilter;
 import com.company.market.trade.dto.TradePageResponse;
 import com.company.market.trade.dto.TradeResponse;
 import com.company.market.trade.repository.CartInfoRepository;
+import com.company.market.trade.repository.TradeHistoryRepository;
 import com.company.market.trade.repository.TradeInfoRepository;
 import com.company.market.user.service.UserDirectory;
 import lombok.RequiredArgsConstructor;
@@ -70,6 +72,9 @@ public class TradeService {
 
 	/** 상태가 바뀔 때마다 거래이력에 쌓는 곳 (2026-12-02) */
 	private final TradeHistoryRecorder historyRecorder;
+
+	/** 견적 조정 범위·바뀐 값 표시가 지난 제안(이력)을 읽는다 (2026-12-02) */
+	private final TradeHistoryRepository historyRepository;
 
 	private final TradeIdGenerator tradeIds;
 
@@ -429,6 +434,16 @@ public class TradeService {
 		else if (price == trade.getOrderUnitPrice() && req.reqDeliDate().equals(trade.getReqDeliDate())) {
 			failures.put("orderUnitPrice", "단가나 납품희망일을 바꿔 주세요.");
 		}
+		// 단가를 바꾸는 조정은 내 직전 제안과 상대 직전 제안 사이(양 끝 제외). 단가를 그대로 두고 날짜만 바꾸는 조정은 범위 없이 된다 (2026-12-02)
+		if (!failures.containsKey("orderUnitPrice") && price != trade.getOrderUnitPrice()) {
+			QuoteRange range = QuoteRange.of(ownPreviousPrice(trade), trade.getOrderUnitPrice(), QuoteTurns.sellerTurn(trade));
+			if (range.isEmpty()) {
+				failures.put("orderUnitPrice", "이 구간에는 입력할 수 있는 단가가 없어요. 납품희망일만 바꿔 주세요.");
+			}
+			else if (!range.contains(price)) {
+				failures.put("orderUnitPrice", rangeFailure(range));
+			}
+		}
 		String dateFailure = rules.reqDeliDateFailure(req.reqDeliDate());
 		if (dateFailure != null) {
 			failures.put("reqDeliDate", dateFailure);
@@ -448,6 +463,25 @@ public class TradeService {
 				response.prodName(), adjusted.getSalesUnitPrice(), adjusted.getOrderUnitPrice(), adjusted.getOrderQuantity(),
 				adjusted.getReqDeliDate(), adjusted.adjustCount(), trade.getOrderUnitPrice(), trade.getReqDeliDate()));
 		return response;
+	}
+
+	/**
+	 * 내 직전 제안 단가. 판매자 첫 조정은 요청 때 복사한 등록단가, 그 밖에는 이력의 조정회수 n-1 인 가장 최근 견적요청 줄.
+	 * 이력 줄이 없으면(이력 도입 전부터 진행 중이던 협상) null — 호출자가 상대 쪽 끝만 적용한다
+	 */
+	private Integer ownPreviousPrice(TradeInfo trade) {
+		if (trade.adjustCount() == 0) {
+			return trade.getSalesUnitPrice();
+		}
+		return historyRepository.findFirstByTradeIdAndTradeStatsAndAdjustCountOrderByTradeDateDesc(trade.getTradeId(),
+				TradeStats.QUOTE_REQUESTED.label(), trade.adjustCount() - 1).map(TradeHistory::getTradeUnitPrice).orElse(null);
+	}
+
+	private static String rangeFailure(QuoteRange range) {
+		if (range.low() != null && range.high() != null) {
+			return "단가는 %d원 초과 %d원 미만으로 입력해 주세요.".formatted(range.low(), range.high());
+		}
+		return range.low() != null ? "단가는 %d원 초과로 입력해 주세요.".formatted(range.low()) : "단가는 %d원 미만으로 입력해 주세요.".formatted(range.high());
 	}
 
 	/** 내가 지금 답할 수 있는 협상 중 견적. 남은 404, 차례가 아니면 403, 본 횟수가 낡았으면 409 */
