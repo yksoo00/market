@@ -220,10 +220,21 @@ class TradeActivityApiTest {
 	}
 
 	@Test
-	@DisplayName("이력: 구매확정 전(구매요청)은 이력에 없다")
+	@DisplayName("이력: 거래내역 화면은 구매확정만 — 구매요청·취소 줄은 안 나오고, 거래상태가 빈 옛 줄은 나온다 (2026-12-02)")
 	void historyOnlyConfirmed() throws Exception {
 		buy(buyerId, REG_A, 1);
+		String canceled = buy(buyerId, REG_A, 1);
+		mvc.perform(post("/api/v1/trades/" + canceled + "/cancel").cookie(buyer)).andExpect(status().isNoContent());
 		mvc.perform(get("/api/v1/trades/history").cookie(buyer)).andExpect(jsonPath("$.data.items", hasSize(0)));
+		mvc.perform(get("/api/v1/trades/history?page=1").cookie(buyer)).andExpect(jsonPath("$.data.total").value(0));
+
+		// 롤링 배포 중 옛 버전이 쌓았거나 마이그레이션 전부터 있던 줄은 거래상태가 비어 있다 — 구매확정이다
+		jdbc.update("""
+				insert into trd_trade_history (user_id, trade_id, trade_date, prod_id, trade_type, seller_id, trade_unit_price, trade_quantity, trade_amount)
+				values (?, '20261015001', '20261015120000', 'ACTAPI01', '거래', ?, 100, 1, 100)
+				""", buyerId, sellerId);
+		mvc.perform(get("/api/v1/trades/history").cookie(buyer)).andExpect(jsonPath("$.data.items", hasSize(1)))
+			.andExpect(jsonPath("$.data.items[0].tradeId").value("20261015001"));
 	}
 
 	@Test
