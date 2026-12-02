@@ -696,6 +696,15 @@ public class TradeService {
 	}
 
 	/**
+	 * 내 매물별로 수량을 묶고 있는 거래(장바구니·수락된 견적·구매요청)의 수량 합계. 키 = 매물 regDate, 묶인 게 없는 매물은 키가 없다.
+	 * 판매자는 남은 재고만 보므로 "재고가 왜 줄었나"를 알게 하려고 내 판매글 표의 재고 옆에 보인다 (2026-12-02)
+	 */
+	public Map<String, Long> heldQuantities(String sellerId) {
+		return trades.sumHeldBySellerGroupByListing(sellerId, HOLDING_STATS).stream()
+			.collect(Collectors.toMap(r -> (String) r[0], r -> ((Number) r[1]).longValue()));
+	}
+
+	/**
 	 * 장바구니에서 누른 구매·견적이 가리키는 내 장바구니 줄 (cartTradeId 없으면 null = 새 거래). 내 줄이 아니거나 그 매물의 줄이
 	 * 아니거나 장바구니 상태가 아니면 404 — 다른 사람의 줄 존재를 흘리지 않게 없는 것과 같게
 	 */

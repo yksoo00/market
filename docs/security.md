@@ -159,6 +159,7 @@
   - 목록 `GET /trades?role=buyer|seller` 는 본인 거래만(id 는 인증 정보에서). 응답의 상대방은 닉네임만 — 이메일·전화 없음. 사진은 공개 키만. 커서는 거래ID 11자리 숫자, 형식이 틀리면 400 `fields.cursor`(비우면 첫 페이지).
   - 거래ID(`yyMMddHH`+순번)는 UUID 가 아니라 추측할 수 있다. 그래서 모든 거래 API 가 구매자·판매자 확인을 먼저 한다(조회 `get` 은 남의 거래면 404). 확정·취소는 남의 거래에 403 이라 존재 여부는 드러난다 — 내용은 안 보이므로 감수.
   - 취소(2026-10-20)는 행을 지운다 → 204. 지워진 거래에 다시 확정·취소하면 404.
+  - 묶인 수량 `GET /api/v1/trades/held-quantities` (2026-12-02): 로그인 필수. 인증 정보의 id 가 판매자인 매물의 묶인 수량 합계만 돌려준다(구매자 정보 없음, 남의 매물 없음). 쓰기가 아니라 한도 없음.
 - 견적 (2026-10-20, `POST /api/v1/trades/quotes` 외 — 스펙 `2026-10-20-quote-request-design.md`). 프론트 `lib/validation/quote.ts` 와 서버 `QuoteCreateRequest`·`TradeService.requestQuotes` 가 같은 규칙:
   | 항목 | 규칙 |
   |---|---|

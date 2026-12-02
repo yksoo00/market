@@ -24,7 +24,7 @@ import { formatRegDate } from "@/lib/listingDetail";
 import { USED_STATE } from "@/lib/validation/listing";
 import { listing } from "@/messages/listing";
 import { selection, selectionKey, useSelection } from "@/lib/selection";
-import { pendingLabel, salesHref } from "@/lib/tradeCounts";
+import { heldLabel, pendingLabel, salesHref } from "@/lib/tradeCounts";
 import { MAX_CART_ADD } from "@/lib/validation/cart";
 import { MAX_QUOTE_ITEMS } from "@/lib/validation/quote";
 import {
@@ -45,7 +45,7 @@ import { search as t } from "@/messages/search";
 import { trade } from "@/messages/trade";
 import type { CartAddResult } from "@/types/cart";
 import type { ListingSearchItem } from "@/types/listing";
-import type { PendingCounts } from "@/types/trade";
+import type { HeldQuantities, PendingCounts } from "@/types/trade";
 
 const r = t.result;
 const p = trade.purchase;
@@ -101,16 +101,38 @@ interface Props {
   scope?: SearchScope;
   /** mine 모드: 매물별 구매요청 건수 (GET /api/v1/trades/pending-counts). 아직 모르면 null */
   pendingCounts?: PendingCounts | null;
+  /** mine 모드: 매물별 묶인 수량 (GET /api/v1/trades/held-quantities) — 재고 옆에 "묶임 N". 아직 모르면 null */
+  heldQuantities?: HeldQuantities | null;
   /** 구매요청 성공 — 목록이 그 매물 행을 다시 읽게 */
   onPurchased?: (key: { userId: string; regDate: string }) => void;
 }
 
 // 선택 상태는 결과 집합마다 새로 시작한다 — 페이지에서 key={buildSearchHref(query)}로 다시 마운트
-export function ResultList({ items, query, total, scope = "search", pendingCounts = null, onPurchased }: Props) {
+export function ResultList({ items, query, total, scope = "search", pendingCounts = null, heldQuantities = null, onPurchased }: Props) {
   const openTile = useTileOpen();
   const router = useRouter();
   const mine = scope === "mine";
-  const columns: Column[] = listColumns;
+  // 내 판매글은 재고 칸에 "묶임 N"을 붙인다 — 재고는 묶인 수량을 이미 뺀 값이라, 판매자가 줄어든 이유를 알게 (2026-12-02)
+  const columns: Column[] = mine
+    ? listColumns.map((col) =>
+        col.label === c.quantity
+          ? {
+              ...col,
+              width: "w-32",
+              cell: (item, done) => {
+                const held = heldLabel(heldQuantities, item.regDate);
+                return held ? (
+                  <>
+                    {col.cell(item, done)} <span className="text-[11px] text-ink-3" title={trade.held.title(heldQuantities?.[item.regDate] ?? 0)}>({held})</span>
+                  </>
+                ) : (
+                  col.cell(item, done)
+                );
+              },
+            }
+          : col,
+      )
+    : listColumns;
   // 열 머리를 누르면 오름 → 내림 → 기본(최신순). 정렬이 바뀌면 1페이지로 — 정렬 칩과 같은 주소 규칙 (사용자 지시 2026-11-03)
   // scroll: false — 정렬해도 세로 스크롤이 맨 위로 튀지 않게, 가로 위치는 StickyXScroll 이 이어 간다 (사용자 지시 2026-11-03)
   const sortBy = (values: ColumnSortValues<ListingSort>) => {
@@ -483,7 +505,10 @@ export function ResultList({ items, query, total, scope = "search", pendingCount
                 </p>
                 <div className="flex items-center gap-2 text-xs">
                   {done ? <CompletedBadge /> : <span className="text-ink-2">{stateText(item)}</span>}
-                  <span className="tabular-nums text-ink-2">{item.stockQuantity === null ? DASH : `${qty.format(item.stockQuantity)}${r.qtyUnit}`}</span>
+                  <span className="tabular-nums text-ink-2">
+                    {item.stockQuantity === null ? DASH : `${qty.format(item.stockQuantity)}${r.qtyUnit}`}
+                    {mine && heldLabel(heldQuantities, item.regDate) && ` (${heldLabel(heldQuantities, item.regDate)})`}
+                  </span>
                   <span className="num font-semibold">{formatPrice(item.salesUnitPrice)}</span>
                   <span className="ml-auto flex gap-1.5">
                     <Has on={item.hasDataSheet} icon="file" label={r.dataSheet} />

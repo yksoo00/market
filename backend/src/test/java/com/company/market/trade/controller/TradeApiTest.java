@@ -410,6 +410,47 @@ class TradeApiTest {
 			.isEqualTo(2000);
 	}
 
+	// ---- 판매자에게 보이는 묶인 수량 (2026-12-02) ----
+
+	private void insertHeldRow(String userId, String tradeId, String tradeType, String stats, int quantity, String seller) {
+		jdbc.update("""
+				insert into trd_trade_info (user_id, trade_id, trade_type, seller_id, prod_reg_date, prod_id, order_unit_price,
+					order_quantity, prov_date, req_deli_date, trade_stats)
+				values (?, ?, ?, ?, ?, 'TRADEAPI01', 1000, ?, '2099-12-31', '2099-12-31', ?)
+				""", userId, tradeId, tradeType, seller, REG_DATE, quantity, stats);
+	}
+
+	@Test
+	@DisplayName("held-quantities: 내 매물별로 장바구니·수락된 견적·구매요청이 묶은 수량의 합계 — 견적요청·구매확정·남의 매물은 뺀다")
+	void heldQuantitiesCountOnlyHoldingRows() throws Exception {
+		listing(1000, 100, 1, 1, null);
+		String other = newUser("tradeheld2", "01012340099");
+		insertHeldRow(buyerId, "26120210101", "거래", "구매요청", 2, sellerId);
+		insertHeldRow(buyerId, "26120210102", "구매검토", "장바구니", 4, sellerId);
+		insertHeldRow(other, "26120210103", "견적조정", "견적수락", 3, sellerId);
+		// 묶지 않는 상태: 견적요청(다른 구매자 — 구매자·매물당 견적은 하나), 구매확정
+		insertHeldRow(buyerId, "26120210104", "견적조정", "견적요청", 50, sellerId);
+		insertHeldRow(other, "26120210105", "거래", "구매확정", 60, sellerId);
+		// 남의 매물(판매자가 구매자인 행)은 내 판매자 합계에 안 들어간다
+		insertHeldRow(sellerId, "26120210106", "거래", "구매요청", 70, buyerId);
+
+		mvc.perform(get("/api/v1/trades/held-quantities").cookie(seller)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data['" + REG_DATE + "']").value(9));
+		// 구매자는 자기가 판매자인 매물(위 70개 행)만 본다 — 판매자의 9 와 섞이지 않는다
+		mvc.perform(get("/api/v1/trades/held-quantities").cookie(buyer)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data['" + REG_DATE + "']").value(70));
+		// 묶인 게 없는 사람은 빈 객체
+		Cookie nobody = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(other));
+		mvc.perform(get("/api/v1/trades/held-quantities").cookie(nobody)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data['" + REG_DATE + "']").doesNotExist());
+	}
+
+	@Test
+	@DisplayName("held-quantities: 로그인 없이는 401")
+	void heldQuantitiesRequireLogin() throws Exception {
+		mvc.perform(get("/api/v1/trades/held-quantities")).andExpect(status().isUnauthorized());
+	}
+
 	// ---- 거래완료·취소 ----
 
 	private String requested(int quantity) {

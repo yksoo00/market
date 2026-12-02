@@ -10,7 +10,7 @@ import { replaceRow } from "@/lib/rowEdit";
 import { buildSearchHref, type SearchQuery, type SearchScope } from "@/lib/search";
 import { search as t } from "@/messages/search";
 import type { ListingSearchItem } from "@/types/listing";
-import type { PendingCounts } from "@/types/trade";
+import type { HeldQuantities, PendingCounts } from "@/types/trade";
 
 const r = t.result;
 
@@ -34,11 +34,16 @@ export function SearchResults({
   // 내 판매글: 매물별 구매요청 건수. 매물 검색 응답이 아니라 거래 API 에서 따로 받는다 (매물 → 거래 순환 의존 방지).
   // 실패하면 건수 칸이 비어 보일 뿐 목록은 그대로
   const [pendingCounts, setPendingCounts] = useState<PendingCounts | null>(null);
+  // 같은 이유로 매물별 묶인 수량(장바구니·수락된 견적·구매요청)도 거래 API 에서 따로 받아 재고 옆에 "묶임 N" 으로 보인다
+  const [heldQuantities, setHeldQuantities] = useState<HeldQuantities | null>(null);
   useEffect(() => {
     if (scope !== "mine") return;
     let alive = true;
     void tradesApi.pendingCounts().then((res) => {
       if (alive && res.ok) setPendingCounts(res.data);
+    });
+    void tradesApi.heldQuantities().then((res) => {
+      if (alive && res.ok) setHeldQuantities(res.data);
     });
     return () => {
       alive = false;
@@ -88,7 +93,7 @@ export function SearchResults({
 
   return (
     <>
-      <ResultList items={items} query={query} total={total} scope={scope} pendingCounts={pendingCounts} onPurchased={refreshRow} />
+      <ResultList items={items} query={query} total={total} scope={scope} pendingCounts={pendingCounts} heldQuantities={heldQuantities} onPurchased={refreshRow} />
       <Pager page={page} totalPages={totalPages} hrefFor={(n) => buildSearchHref({ ...query, page: n }, scope)} />
     </>
   );

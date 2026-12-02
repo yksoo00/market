@@ -295,6 +295,14 @@ public interface TradeInfoRepository extends JpaRepository<TradeInfo, TradeInfoI
 			""")
 	List<Object[]> countBySellerGroupByListing(@Param("sellerId") String sellerId, @Param("stats") Collection<TradeStats> stats);
 
+	/** 판매자 매물별 그 상태들의 주문 수량 합 → [매물 등록일시, sum]. 수량을 묶고 있는 상태(장바구니·수락된 견적·구매요청)를 넘겨 쓴다 */
+	@Query("""
+			select t.prodRegDate, sum(t.orderQuantity) from TradeInfo t
+			 where t.sellerId = :sellerId and t.tradeStats in :stats
+			 group by t.prodRegDate
+			""")
+	List<Object[]> sumHeldBySellerGroupByListing(@Param("sellerId") String sellerId, @Param("stats") Collection<TradeStats> stats);
+
 	/** 내가 구매자인 거래 중 hidden 종류(구매검토)가 아닌 행이 있나 (검색 "내 구매" 탭 판정) */
 	boolean existsByUserIdAndTradeTypeNot(String userId, TradeType hidden);
 

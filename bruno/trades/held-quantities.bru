@@ -1,0 +1,20 @@
+meta {
+  name: 매물별 묶인 수량
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/trades/held-quantities
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  baseUrl: http://localhost:8080
+}
+
+docs {
+  로그인(login.bru) 먼저. 내 매물별로 수량을 묶고 있는 거래(장바구니·수락된 견적·구매요청)의 수량 합계 { "<regDate>": n } — 내 판매글 표의 재고 옆 "묶임 N".
+  재고(stock_quantity)는 이 수량을 이미 뺀 값이다. 견적요청·견적거절·구매확정은 세지 않는다. 묶인 게 없는 매물은 키가 없다. 로그인 없으면 401. (2026-12-02)
+}
