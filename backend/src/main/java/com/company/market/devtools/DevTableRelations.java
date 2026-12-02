@@ -15,12 +15,12 @@ final class DevTableRelations {
 	}
 
 	static final Map<String, List<Rule>> BY_PARENT = Map.of(
-			// 사용자(uid): 내 매물, 내가 사거나 판 거래, 내 장바구니·비교, 내 거래이력
+			// 사용자(로그인 아이디 user_id — 자식 테이블이 사용자를 이 값으로 가리킨다, 2026-12-02): 내 매물, 내가 사거나 판 거래, 내 장바구니·비교, 내 거래이력
 			"trd_user_info", List.of(
-					new Rule("trd_prod_reg", "user_id = ?", List.of("uid")),
-					new Rule("trd_trade_info", "user_id = ? or seller_id = ?", List.of("uid", "uid")),
-					new Rule("trd_cart_info", "user_id = ? or seller_id = ?", List.of("uid", "uid")),
-					new Rule("trd_trade_history", "user_id = ? or seller_id = ?", List.of("uid", "uid"))),
+					new Rule("trd_prod_reg", "user_id = ?", List.of("user_id")),
+					new Rule("trd_trade_info", "user_id = ? or seller_id = ?", List.of("user_id", "user_id")),
+					new Rule("trd_cart_info", "user_id = ? or seller_id = ?", List.of("user_id", "user_id")),
+					new Rule("trd_trade_history", "user_id = ? or seller_id = ?", List.of("user_id", "user_id"))),
 			// 상품마스터(prod_id): 그 상품의 매물·거래·장바구니(prod_no)·거래이력
 			"trd_prod_master", List.of(
 					new Rule("trd_prod_reg", "prod_id = ?", List.of("prod_id")),
