@@ -20,10 +20,8 @@ export const admin = {
     review: "평가",
     data: "데이터",
   },
-  backToTiles: "관리자 홈",
   preparing: "준비 중입니다.",
   checking: "확인하는 중…",
   forbidden: "관리자만 볼 수 있는 화면입니다.",
   checkFailed: "관리자 여부를 확인하지 못했습니다.",
-  retry: "다시 시도",
 } as const;
