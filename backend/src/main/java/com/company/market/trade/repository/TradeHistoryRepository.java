@@ -17,6 +17,13 @@ public interface TradeHistoryRepository extends JpaRepository<TradeHistory, Trad
 	@Query("select max(h.tradeId) from TradeHistory h where h.tradeId between :from and :to")
 	Optional<String> findMaxTradeIdBetween(@Param("from") String from, @Param("to") String to);
 
+	/** 거래들의 견적요청 줄 전부, 최근 줄이 앞 — 목록의 바뀐 값·조정 범위를 한 번에 읽는다 (건마다 읽지 않게) */
+	@Query("select h from TradeHistory h where h.tradeId in :tradeIds and h.tradeStats = '견적요청' order by h.tradeDate desc")
+	List<TradeHistory> findQuoteLines(@Param("tradeIds") Collection<String> tradeIds);
+
+	/** 그 거래의 조정회수 n 인 가장 최근 줄 — 견적 조정의 직전 제안(범위·바뀐 값 표시). 재요청으로 협상이 다시 시작되면 최근 줄이 새 협상의 것이다 */
+	Optional<TradeHistory> findFirstByTradeIdAndTradeStatsAndAdjustCountOrderByTradeDateDesc(String tradeId, String tradeStats, Integer adjustCount);
+
 	/**
 	 * 내가 구매자인 구매확정 이력이 하나라도 있나 (검색 "내 구매" 탭 판정). 취소·견적 줄만 있으면 아니다 — 목록이 비는 탭이 보이지 않게
 	 * (거래상태가 빈 옛 줄은 구매확정, 2026-12-02)

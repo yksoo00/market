@@ -25,6 +25,7 @@ import com.company.market.common.time.KoreanDates;
 import com.company.market.listing.domain.ListingId;
 import com.company.market.listing.dto.ListingTradeSnapshot;
 import com.company.market.listing.service.ListingService;
+import com.company.market.trade.domain.TradeHistory;
 import com.company.market.trade.domain.TradeInfo;
 import com.company.market.trade.domain.TradeInfoId;
 import com.company.market.trade.domain.TradeStats;
@@ -40,6 +41,7 @@ import com.company.market.trade.dto.TradeFilter;
 import com.company.market.trade.dto.TradePageResponse;
 import com.company.market.trade.dto.TradeResponse;
 import com.company.market.trade.repository.CartInfoRepository;
+import com.company.market.trade.repository.TradeHistoryRepository;
 import com.company.market.trade.repository.TradeInfoRepository;
 import com.company.market.user.service.UserDirectory;
 import lombok.RequiredArgsConstructor;
@@ -70,6 +72,9 @@ public class TradeService {
 
 	/** 상태가 바뀔 때마다 거래이력에 쌓는 곳 (2026-12-02) */
 	private final TradeHistoryRecorder historyRecorder;
+
+	/** 견적 조정 범위·바뀐 값 표시가 지난 제안(이력)을 읽는다 (2026-12-02) */
+	private final TradeHistoryRepository historyRepository;
 
 	private final TradeIdGenerator tradeIds;
 
@@ -267,8 +272,9 @@ public class TradeService {
 		for (int i = 0; i < saved.size(); i++) {
 			TradeInfo trade = saved.get(i);
 			ListingTradeSnapshot listing = snapshots.get(i);
+			// 새 견적(조정회수 0)의 범위까지 담는다 — 같은 키로 다시 보냈을 때 돌려주는 응답(respond)과 같아야 한다
 			responses.add(toResponse(trade, TradeStats.QUOTE_REQUESTED, listing.prodName(), listing.photo(),
-					nicknames.get(trade.getSellerId())));
+					nicknames.get(trade.getSellerId()), quoteContext(trade, TradeStats.QUOTE_REQUESTED, List.of())));
 		}
 		return responses;
 	}
@@ -429,6 +435,16 @@ public class TradeService {
 		else if (price == trade.getOrderUnitPrice() && req.reqDeliDate().equals(trade.getReqDeliDate())) {
 			failures.put("orderUnitPrice", "단가나 납품희망일을 바꿔 주세요.");
 		}
+		// 단가를 바꾸는 조정은 내 직전 제안과 상대 직전 제안 사이(양 끝 제외). 단가를 그대로 두고 날짜만 바꾸는 조정은 범위 없이 된다 (2026-12-02)
+		if (!failures.containsKey("orderUnitPrice") && price != trade.getOrderUnitPrice()) {
+			QuoteRange range = QuoteRange.of(ownPreviousPrice(trade), trade.getOrderUnitPrice(), QuoteTurns.sellerTurn(trade));
+			if (range.isEmpty()) {
+				failures.put("orderUnitPrice", "이 구간에는 입력할 수 있는 단가가 없어요. 납품희망일만 바꿔 주세요.");
+			}
+			else if (!range.contains(price)) {
+				failures.put("orderUnitPrice", rangeFailure(range));
+			}
+		}
 		String dateFailure = rules.reqDeliDateFailure(req.reqDeliDate());
 		if (dateFailure != null) {
 			failures.put("reqDeliDate", dateFailure);
@@ -448,6 +464,25 @@ public class TradeService {
 				response.prodName(), adjusted.getSalesUnitPrice(), adjusted.getOrderUnitPrice(), adjusted.getOrderQuantity(),
 				adjusted.getReqDeliDate(), adjusted.adjustCount(), trade.getOrderUnitPrice(), trade.getReqDeliDate()));
 		return response;
+	}
+
+	/**
+	 * 내 직전 제안 단가. 판매자 첫 조정은 요청 때 복사한 등록단가, 그 밖에는 이력의 조정회수 n-1 인 가장 최근 견적요청 줄.
+	 * 이력 줄이 없으면(이력 도입 전부터 진행 중이던 협상) null — 호출자가 상대 쪽 끝만 적용한다
+	 */
+	private Integer ownPreviousPrice(TradeInfo trade) {
+		if (trade.adjustCount() == 0) {
+			return trade.getSalesUnitPrice();
+		}
+		return historyRepository.findFirstByTradeIdAndTradeStatsAndAdjustCountOrderByTradeDateDesc(trade.getTradeId(),
+				TradeStats.QUOTE_REQUESTED.label(), trade.adjustCount() - 1).map(TradeHistory::getTradeUnitPrice).orElse(null);
+	}
+
+	private static String rangeFailure(QuoteRange range) {
+		if (range.low() != null && range.high() != null) {
+			return "단가는 %d원 초과 %d원 미만으로 입력해 주세요.".formatted(range.low(), range.high());
+		}
+		return range.low() != null ? "단가는 %d원 초과로 입력해 주세요.".formatted(range.low()) : "단가는 %d원 미만으로 입력해 주세요.".formatted(range.high());
 	}
 
 	/** 내가 지금 답할 수 있는 협상 중 견적. 남은 404, 차례가 아니면 403, 본 횟수가 낡았으면 409 */
@@ -601,11 +636,16 @@ public class TradeService {
 				pageRows.stream().map(t -> t.listingId()).collect(Collectors.toSet()));
 		Map<String, String> nicknames = userDirectory.nicknamesOf(
 				pageRows.stream().map(t -> asBuyer ? t.getSellerId() : t.getUserId()).collect(Collectors.toSet()));
+		// 견적의 직전 제안·조정 범위는 이력에서 — 페이지의 견적을 한 번에 읽는다
+		List<String> quoteIds = pageRows.stream().filter(t -> t.getTradeType() == TradeType.QUOTE).map(TradeInfo::getTradeId).toList();
+		Map<String, List<TradeHistory>> quoteLines = quoteIds.isEmpty() ? Map.of()
+				: historyRepository.findQuoteLines(quoteIds).stream().collect(Collectors.groupingBy(TradeHistory::getTradeId));
 		List<TradeResponse> items = pageRows.stream()
 			.map(t -> {
 				ListingTradeSnapshot listing = listingsById.get(t.listingId());
 				return toResponse(t, t.getTradeStats(), listing.prodName(), listing.photo(),
-						nicknames.get(asBuyer ? t.getSellerId() : t.getUserId()));
+						nicknames.get(asBuyer ? t.getSellerId() : t.getUserId()),
+						quoteContext(t, t.getTradeStats(), quoteLines.getOrDefault(t.getTradeId(), List.of())));
 			})
 			.toList();
 		// 커서는 최신순 전용 — 다른 정렬의 다음 장은 page 로만 간다
@@ -701,15 +741,53 @@ public class TradeService {
 	private TradeResponse respond(String viewerId, TradeInfo trade, TradeStats status) {
 		ListingTradeSnapshot listing = listings.snapshotForTrade(trade.listingId());
 		String counterpart = viewerId.equals(trade.getUserId()) ? trade.getSellerId() : trade.getUserId();
-		return toResponse(trade, status, listing.prodName(), listing.photo(), nicknameOf(counterpart));
+		List<TradeHistory> lines = trade.getTradeType() == TradeType.QUOTE
+				? historyRepository.findQuoteLines(List.of(trade.getTradeId())) : List.of();
+		return toResponse(trade, status, listing.prodName(), listing.photo(), nicknameOf(counterpart), quoteContext(trade, status, lines));
+	}
+
+	/** 견적의 직전 제안과 다음 조정 범위 (2026-12-02). 응답에 실리는 값 묶음 */
+	record QuoteContext(Integer previousUnitPrice, String previousReqDeliDate, Integer adjustLow, Integer adjustHigh) {
+
+		static final QuoteContext NONE = new QuoteContext(null, null, null, null);
+
+	}
+
+	/**
+	 * 이력의 견적요청 줄(최근 줄이 앞)로 직전 제안과 범위를 만든다. 견적의 진행 단계에서만, 조정회수 n 의 직전 제안은 n-1 줄이다.
+	 * 이력 줄이 없으면(이력 도입 전부터 진행 중이던 협상) 직전 값은 null 이고 범위는 상대 쪽 끝만이다
+	 */
+	static QuoteContext quoteContext(TradeInfo trade, TradeStats status, List<TradeHistory> quoteLines) {
+		if (trade.getTradeType() != TradeType.QUOTE || !TradeStats.QUOTE_STAGES.contains(status)) {
+			return QuoteContext.NONE;
+		}
+		int n = trade.adjustCount();
+		TradeHistory previous = n == 0 ? null : quoteLines.stream()
+			.filter(h -> h.getAdjustCount() != null && h.getAdjustCount() == n - 1)
+			.findFirst().orElse(null);
+		Integer low = null;
+		Integer high = null;
+		if (status == TradeStats.QUOTE_REQUESTED && n < QuoteTurns.MAX_ADJUST) {
+			Integer own = n == 0 ? trade.getSalesUnitPrice() : previous == null ? null : previous.getTradeUnitPrice();
+			QuoteRange range = QuoteRange.of(own, trade.getOrderUnitPrice(), QuoteTurns.sellerTurn(trade));
+			low = range.low();
+			high = range.high();
+		}
+		return new QuoteContext(previous == null ? null : previous.getTradeUnitPrice(), previous == null ? null : previous.getReqDeliDate(), low, high);
 	}
 
 	static TradeResponse toResponse(TradeInfo trade, TradeStats status, String prodName, String photo,
 			String counterpartNickname) {
+		return toResponse(trade, status, prodName, photo, counterpartNickname, QuoteContext.NONE);
+	}
+
+	static TradeResponse toResponse(TradeInfo trade, TradeStats status, String prodName, String photo,
+			String counterpartNickname, QuoteContext quote) {
 		return new TradeResponse(trade.getTradeId(), trade.getTradeType().code(), status.code(),
 				trade.getSellerId(), trade.getProdRegDate(), prodName, trade.getOrderQuantity(),
 				trade.getSalesUnitPrice(), trade.getOrderUnitPrice(), (long) trade.getOrderUnitPrice() * trade.getOrderQuantity(),
-				trade.getReqDeliDate(), trade.getRemarks(), counterpartNickname, photo, trade.adjustCount());
+				trade.getReqDeliDate(), trade.getRemarks(), counterpartNickname, photo, trade.adjustCount(),
+				quote.previousUnitPrice(), quote.previousReqDeliDate(), quote.adjustLow(), quote.adjustHigh());
 	}
 
 }

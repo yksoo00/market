@@ -23,5 +23,11 @@ public record TradeResponse(
 		String counterpartNickname,
 		String photo,
 		/** 견적 조정 횟수 (0~3). 짝수면 판매자, 홀수면 구매자 차례 */
-		int adjustCount) {
+		int adjustCount,
+		/** 견적의 직전 제안 단가·납품희망일(yyyyMMdd) — 바뀐 값 표시용. 조정회수 0 이거나 이력 줄이 없으면 null (2026-12-02) */
+		Integer previousUnitPrice,
+		String previousReqDeliDate,
+		/** 다음 조정에서 단가가 들어갈 범위의 제외 경계(양 끝 제외). 협상 중이 아니거나 조정이 끝났으면 null, 한쪽만 null 이면 그쪽은 제한 없음 */
+		Integer adjustLow,
+		Integer adjustHigh) {
 }
