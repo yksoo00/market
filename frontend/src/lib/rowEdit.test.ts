@@ -3,7 +3,7 @@ import { applyDetailToItem, replaceRow } from "./rowEdit";
 import type { ListingDetail, ListingSearchItem } from "@/types/listing";
 
 const detail: ListingDetail = {
-  userId: "UP261008001",
+  userId: "selleruser1",
   regDate: "20261001090000",
   prodId: "ELEC00010001",
   prodName: "R740",
