@@ -1,6 +1,7 @@
 package com.company.market.user.service;
 
 
+import com.company.market.common.auth.AdminChecker;
 import com.company.market.common.exception.ApiException;
 import com.company.market.common.exception.ErrorCode;
 import com.company.market.user.domain.User;
@@ -17,10 +18,12 @@ public class UserService {
 
 	private final UserRepository users;
 
+	private final AdminChecker adminChecker;
+
 	public MeResponse me(String id) {
 		User user = users.findById(id)
 			.orElseThrow(() -> new ApiException(ErrorCode.SESSION_EXPIRED));
-		return MeResponse.from(user);
+		return MeResponse.from(user, adminChecker.isAdminLoginId(user.getLoginId()));
 	}
 
 }

@@ -1,0 +1,16 @@
+meta {
+  name: 관리자 확인
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/check
+  body: none
+  auth: none
+}
+
+docs {
+  관리자(.env 의 ADMIN_LOGIN_IDS 에 적힌 로그인 ID 의 계정)면 204. 비로그인 401, 관리자가 아니면 403 FORBIDDEN.
+  /api/v1/admin/** 아래 API 는 모두 같은 관문을 지난다.
+}

@@ -2,6 +2,8 @@ package com.company.market.common.config;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -10,7 +12,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /** application.yml 의 `app.*`. 값은 전부 환경변수 (.env) */
 @ConfigurationProperties("app")
 public record AppProperties(String env, Jwt jwt, IdentityVerification identityVerification, Terms terms,
-		String appUrl, String domainRoot, Boolean cookieSecure, List<String> allowedOrigins) {
+		String appUrl, String domainRoot, Boolean cookieSecure, List<String> allowedOrigins, List<String> adminLoginIds) {
 
 	public AppProperties {
 		// 비어 있으면(COOKIE_SECURE= 처럼 바인딩 결과가 null) 안전한 쪽인 true
@@ -20,6 +22,13 @@ public record AppProperties(String env, Jwt jwt, IdentityVerification identityVe
 			throw new IllegalStateException("COOKIE_SECURE=false 는 APP_ENV=local 에서만 허용 (현재 APP_ENV=" + env + ")");
 		}
 		allowedOrigins = allowedOrigins == null ? List.of() : List.copyOf(allowedOrigins);
+		// 관리자 로그인 ID: 공백을 자르고 소문자로(로그인 ID 는 소문자만 가입된다), 빈 항목·중복은 버린다. 비면 아무도 관리자가 아니다
+		adminLoginIds = adminLoginIds == null ? List.of() : adminLoginIds.stream()
+			.filter(Objects::nonNull)
+			.map(s -> s.trim().toLowerCase(Locale.ROOT))
+			.filter(s -> !s.isEmpty())
+			.distinct()
+			.toList();
 	}
 
 	/**

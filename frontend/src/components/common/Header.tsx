@@ -12,6 +12,7 @@ import { useIsFramed } from "@/hooks/useIsFramed";
 import { authApi } from "@/lib/api/auth";
 import { COMPARE_HREF } from "@/lib/compare";
 import { screenOf } from "@/lib/tileScreens";
+import { admin as adminText } from "@/messages/admin";
 import { dev } from "@/messages/dev";
 import { home as t } from "@/messages/home";
 
@@ -24,7 +25,7 @@ export function Header() {
   const openTile = useTileOpen();
   const onLoginPage = usePathname() === "/login" || panes.some((p) => screenOf(p.path).id === "auth");
   const framed = useIsFramed();
-  const [profile, setProfile] = useState<{ nickname: string; kind: "PERSONAL" | "BUSINESS" } | null>(null);
+  const [profile, setProfile] = useState<{ nickname: string; kind: "PERSONAL" | "BUSINESS"; admin: boolean } | null>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
 
   useEffect(() => {
@@ -78,6 +79,12 @@ export function Header() {
       </Link>
       {/* 앱 메뉴(∷) + 로그인/사용자 메뉴. 회원가입은 로그인 화면의 개인·기업 탭에서만 (사용자 지시, 2026-10-13) */}
       <div className="flex items-center gap-2">
+        {/* 관리자에게만 (me.admin 은 표시용 — 들어가면 /admin 이 서버에 다시 묻는다, 계획 2026-12-02-admin-base) */}
+        {profile?.admin && (
+          <Link href="/admin" className="px-2 py-0.5 rounded border border-on-primary/50 text-[13px] font-medium text-on-primary hover:text-white whitespace-nowrap">
+            {adminText.headerLink}
+          </Link>
+        )}
         {profile && <CartButton />}
         <AppLauncher />
         {profile ? (
