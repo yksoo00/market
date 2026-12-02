@@ -181,4 +181,10 @@ public class TradeController {
 		return ApiResponse.of(trades.pendingCounts(me.id()));
 	}
 
+	/** 내 매물별로 묶인 수량 { regDate: n } — 장바구니·수락된 견적·구매요청이 잡아 둔 합계. pending-counts 와 같은 이유로 매물 응답에 넣지 않는다 */
+	@GetMapping("/held-quantities")
+	public ApiResponse<Map<String, Long>> heldQuantities(@AuthenticationPrincipal AuthenticatedUser me) {
+		return ApiResponse.of(trades.heldQuantities(me.id()));
+	}
+
 }

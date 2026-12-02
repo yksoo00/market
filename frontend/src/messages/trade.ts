@@ -250,4 +250,9 @@ export const trade = {
     count: (n: number) => `${n.toLocaleString("ko-KR")}건`,
     aria: (name: string, n: number) => `${name} 받은 요청 ${n}건 보기`,
   },
+  // 내 판매글 표의 재고 옆 — 장바구니·수락된 견적·구매요청이 잡아 둔 수량 (재고는 이미 이 수량을 뺀 값이다)
+  held: {
+    label: (n: number) => `묶임 ${n.toLocaleString("ko-KR")}`,
+    title: (n: number) => `재고에서 이미 뺀 수량 — 장바구니·수락된 견적·구매요청이 ${n.toLocaleString("ko-KR")}개를 잡아 두고 있어요`,
+  },
 };

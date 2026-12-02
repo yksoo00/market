@@ -107,6 +107,9 @@ export interface TradePage {
 /** GET /api/v1/trades/pending-counts — { 매물 regDate: 판매자가 처리할 견적요청 + 구매요청 건수 } */
 export type PendingCounts = Record<string, number>;
 
+/** 내 매물별 묶인 수량 { regDate: n } — 장바구니·수락된 견적·구매요청이 잡아 둔 합계 (GET /api/v1/trades/held-quantities) */
+export type HeldQuantities = Record<string, number>;
+
 /** 백엔드 TradeHistoryItemResponse — 내 거래이력 한 줄. side = 내가 구매자(buy)냐 판매자(sell)냐, 확정일시 tradeDate 는 yyyyMMddHHmmss */
 export interface TradeHistoryItem {
   tradeId: string;
