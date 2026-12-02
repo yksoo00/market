@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { Icon } from "@/components/common/Icon";
-import { popularQueries } from "@/lib/mock/home";
 import { MAX_QUERY } from "@/lib/search";
 import { home as t } from "@/messages/home";
 
@@ -29,14 +27,6 @@ export function SearchBox() {
         >
           {t.search.button}
         </button>
-      </div>
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[13px] text-ink-3 overflow-hidden max-h-5">
-        <span>{t.search.popularLabel}</span>
-        {popularQueries.map((q) => (
-          <Link key={q} href={`/search?q=${encodeURIComponent(q)}`} className="text-ink-2 font-medium hover:text-primary">
-            {q}
-          </Link>
-        ))}
       </div>
     </form>
   );

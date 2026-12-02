@@ -8,7 +8,6 @@ export const home = {
     label: "장비 검색",
     placeholder: "모델명 · 제조사 · 부품명",
     button: "검색",
-    popularLabel: "인기 검색",
   },
   // 판매·구매 아이콘 이름 — 홈 아이콘 줄(QuickMenu)과 헤더 앱 메뉴(∷, AppLauncher)가 같이 쓴다
   quick: {
