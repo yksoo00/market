@@ -803,17 +803,35 @@ class TradeApiTest {
 	}
 
 	@Test
-	@DisplayName("판매자가 매물 상품을 바꾸면 진행 중 거래도 새 상품을 가리킨다 — 거래는 매물 PK 세 값으로 찾는다 (2026-10-27)")
-	void tradeFollowsListingProductChange() throws Exception {
+	@DisplayName("구매요청이 있는 매물은 상품을 바꿀 수 없다 — 409, 거래는 산 상품 그대로 (2026-12-02, 전엔 거래가 새 상품을 따라갔다)")
+	void purchaseBlocksListingProductChange() throws Exception {
 		listing(1000, 10, 1, 1, null);
 		String tradeId = requested(1);
 		mvc.perform(patch("/api/v1/listings/" + sellerId + "/" + REG_DATE).cookie(seller)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"prodName\":\"새 이름 서버\"}"))
-			.andExpect(status().isOk());
+			.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LISTING_PRODUCT_LOCKED"));
 
 		mvc.perform(get("/api/v1/trades?role=buyer").cookie(buyer))
-			.andExpect(jsonPath("$.data.items[0].prodName").value("새 이름 서버"));
-		action(buyer, tradeId, "complete").andExpect(jsonPath("$.data.prodName").value("새 이름 서버"));
+			.andExpect(jsonPath("$.data.items[0].prodName").value("서버 R740"));
+		action(buyer, tradeId, "complete").andExpect(jsonPath("$.data.prodName").value("서버 R740"));
+	}
+
+	@Test
+	@DisplayName("구매요청이 없고 대기 견적만 있으면 상품을 바꿀 수 있고 그 거래도 새 상품을 가리킨다 — 거래는 매물 PK 세 값으로 찾는다 (2026-10-27)")
+	void pendingQuoteFollowsListingProductChange() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		jdbc.update("""
+				insert into trd_trade_info (user_id, trade_id, trade_type, seller_id, prod_reg_date, prod_id, order_unit_price,
+					order_quantity, prov_date, req_deli_date, trade_stats)
+				values (?, '26120210201', '견적조정', ?, ?, 'TRADEAPI01', 900, 1, '2099-12-31', '2099-12-31', '견적요청')
+				""", buyerId, sellerId, REG_DATE);
+		mvc.perform(patch("/api/v1/listings/" + sellerId + "/" + REG_DATE).cookie(seller)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"prodName\":\"새 이름 서버\"}"))
+			.andExpect(status().isOk());
+
+		assertThat(jdbc.queryForObject("select prod_id from trd_trade_info where trade_id = '26120210201'", String.class))
+			.isEqualTo(jdbc.queryForObject("select prod_id from trd_prod_reg where user_id = ? and reg_date = ?", String.class, sellerId, REG_DATE))
+			.isNotEqualTo("TRADEAPI01");
 	}
 
 	@Test

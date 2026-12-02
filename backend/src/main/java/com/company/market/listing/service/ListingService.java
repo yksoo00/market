@@ -223,6 +223,15 @@ public class ListingService {
 		if (effectiveMinOrderQuantity > effectiveSalesQuantity) {
 			throw new ValidationException(Map.of("minOrderQuantity", "최소주문량은 판매수량을 넘을 수 없습니다."));
 		}
+		// 상품 상태·제공가능일이 실제로 바뀔 때만 거래 쪽에 알린다 — 수락된 견적·구매요청이 있으면 거래 도메인이 예외로 막는다 (2026-12-02).
+		// 같은 값을 다시 보내는 건 바뀐 게 아니다
+		boolean prodStateChanged = req.prodState() != null && !req.prodState().equals(listing.getProdState());
+		boolean deliveryDateChanged = req.deliveryDate() != null
+				&& !Objects.equals(req.deliveryDate(), KoreanDates.normalizeDateOrKeep(listing.getDeliveryDate()));
+		if (prodStateChanged || deliveryDateChanged) {
+			events.publishEvent(new ListingTermsChangingEvent(listing.getUserId(), listing.getRegDate(), listing.getProdId(),
+					prodStateChanged, deliveryDateChanged));
+		}
 		// 재고는 구매·견적 수락·장바구니·취소로 계속 바뀌는 "묶인 수량을 뺀 남은 재고"다. 수정은 입력한 숫자를 그대로 저장하므로, 수정 화면이
 		// 읽은 값이 지금(위에서 잠근 행)과 같을 때만 고친다 — 아니면 그사이의 거래가 덮어써져 사라진다 (2026-12-02).
 		// 입력 오류(400)가 먼저 나가도록 검증 뒤에 둔다. 값이 없으면 거절하는 쪽이 안전하다 (비어 있던 옛 매물은 둘 다 null 이라 통과)
