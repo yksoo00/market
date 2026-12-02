@@ -2,6 +2,7 @@ package com.company.market.trade.repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import com.company.market.trade.domain.TradeHistory;
 import com.company.market.trade.domain.TradeHistoryId;
@@ -11,6 +12,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface TradeHistoryRepository extends JpaRepository<TradeHistory, TradeHistoryId> {
+
+	/** 그 구간(예: 한 시간대)에서 이력에 쓰인 가장 큰 거래ID — 취소로 거래정보에서 지워진 번호를 다시 쓰지 않으려고 (2026-12-02) */
+	@Query("select max(h.tradeId) from TradeHistory h where h.tradeId between :from and :to")
+	Optional<String> findMaxTradeIdBetween(@Param("from") String from, @Param("to") String to);
 
 	/** 내가 구매자인 이력이 하나라도 있나 (검색 "내 구매" 탭 판정) */
 	boolean existsByUserId(String userId);

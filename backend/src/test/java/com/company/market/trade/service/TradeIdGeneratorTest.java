@@ -12,6 +12,7 @@ import com.company.market.common.exception.ErrorCode;
 import com.company.market.trade.domain.TradeInfo;
 import com.company.market.trade.domain.TradeStats;
 import com.company.market.trade.domain.TradeType;
+import com.company.market.trade.repository.TradeHistoryRepository;
 import com.company.market.trade.repository.TradeInfoRepository;
 import com.company.market.user.domain.User;
 import com.company.market.user.domain.UserKind;
@@ -44,6 +45,9 @@ class TradeIdGeneratorTest {
 	TradeInfoRepository trades;
 
 	@Autowired
+	TradeHistoryRepository histories;
+
+	@Autowired
 	JdbcTemplate jdbc;
 
 	@Autowired
@@ -70,7 +74,7 @@ class TradeIdGeneratorTest {
 	@Test
 	@DisplayName("trade_id 는 한국 시간 yyMMddHH + 001 부터, 같은 시간대면 순번이 는다")
 	void koreanHourPrefixAndSequence() {
-		TradeIdGenerator generator = new TradeIdGenerator(trades, jdbc, KST_17H);
+		TradeIdGenerator generator = new TradeIdGenerator(trades, histories, jdbc, KST_17H);
 
 		String first = generator.next();
 		assertThat(first).isEqualTo("26092917001");
@@ -82,7 +86,7 @@ class TradeIdGeneratorTest {
 	@Test
 	@DisplayName("순번은 그 시간대 최댓값 다음 — 중간이 비어도, 다른 시간대 번호와 무관하게")
 	void nextAfterMaxInHour() {
-		TradeIdGenerator generator = new TradeIdGenerator(trades, jdbc, KST_17H);
+		TradeIdGenerator generator = new TradeIdGenerator(trades, histories, jdbc, KST_17H);
 		trades.saveAndFlush(trade("26092917001"));
 		trades.saveAndFlush(trade("26092917005"));
 		trades.saveAndFlush(trade("26092918001"));
@@ -91,11 +95,23 @@ class TradeIdGeneratorTest {
 	}
 
 	@Test
+	@DisplayName("취소로 거래정보 행이 지워져도 이력에 남은 번호는 다시 쓰지 않는다 (2026-12-02)")
+	void historyNumbersAreNotReused() {
+		TradeIdGenerator generator = new TradeIdGenerator(trades, histories, jdbc, KST_17H);
+		trades.saveAndFlush(trade("26092917001"));
+		// 17002·17003 은 취소돼 거래정보에는 없고 이력에만 남은 번호
+		jdbc.update("insert into trd_trade_history (user_id, trade_id, trade_date, prod_id, trade_type, seller_id, trade_stats) "
+				+ "values (?, '26092917003', '20260929083000', 'PROD000001', '거래', 'SELLER00001', '취소')", buyerId);
+
+		assertThat(generator.next()).isEqualTo("26092917004");
+	}
+
+	@Test
 	@DisplayName("한 시간대 999번까지 쓰면 TRADE_ID_EXHAUSTED")
 	void exhaustedAfter999() {
 		TradeInfoRepository full = mock(TradeInfoRepository.class);
 		when(full.findMaxTradeIdBetween("26092917000", "26092917999")).thenReturn(Optional.of("26092917999"));
-		TradeIdGenerator generator = new TradeIdGenerator(full, mock(JdbcTemplate.class), KST_17H);
+		TradeIdGenerator generator = new TradeIdGenerator(full, mock(TradeHistoryRepository.class), mock(JdbcTemplate.class), KST_17H);
 
 		assertThatThrownBy(generator::next).isInstanceOfSatisfying(ApiException.class,
 				e -> assertThat(e.getCode()).isEqualTo(ErrorCode.TRADE_ID_EXHAUSTED));
