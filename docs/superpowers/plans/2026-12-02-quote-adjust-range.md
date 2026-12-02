@@ -33,7 +33,7 @@
 ### 바뀐 내용 표시
 - 조정회수 n ≥ 1 인 견적은 직전 상태(`adjust_count = n-1` 인 가장 최근 `견적요청` 줄)의 단가·납품희망일과 지금 값이 다르면 그 차이를 보인다. n = 0 이면 비교할 것이 없어 안 보인다.
 - 서버가 `TradeResponse` 에 내려 준다. 새 필드: `previousUnitPrice`(Integer), `previousReqDeliDate`(String yyyyMMdd) — 직전 줄이 없거나 n = 0 이면 null. 범위 안내용 `adjustLow`·`adjustHigh`(Integer, 양 끝 제외 경계, 허용 범위를 모르면 null).
-- 프론트: 목록(`TradeList`, `QuoteRequestsDialog`)에서 단가·납품희망일 옆에 작은 회색 글씨로 `이전 1,000원`·`이전 11/30`. 조정창은 "N원 초과 M원 미만으로 입력" 안내와 같은 규칙의 입력 검사.
+- 프론트: 목록(`TradeList`)에서 단가·납품희망일 옆에 작은 회색 글씨로 `이전 1,000원`·`이전 20991130`(목록의 현재 값과 같은 형식). 받은 견적요청 한꺼번에 처리 창(`QuoteRequestsDialog`)은 별도 응답(`QuoteRequestListResponse`)이라 이번에 제외한다(구현하며 정함, 감수로 decisions.md 에 적음). 조정창은 "N원 초과 M원 미만으로 입력" 안내와 같은 규칙의 입력 검사.
 
 ### 영향 검토
 - API: `TradeResponse` 필드 추가(기존 소비자는 무시). `POST /trades/{id}/adjust` 가 범위 밖 단가를 400(`fields.orderUnitPrice`)으로 거절한다 — 새 거절 사유.
@@ -99,7 +99,7 @@
 ### 작업 3: 프론트 표시와 검증
 
 **Files:**
-- Modify: `frontend/src/types/trade.ts`, `frontend/src/lib/validation/quoteAdjust.ts`, `frontend/src/components/trade/AdjustDialog.tsx`, `frontend/src/components/trade/TradeList.tsx`, `frontend/src/components/trade/QuoteRequestsDialog.tsx`, `frontend/src/messages/trade.ts`
+- Modify: `frontend/src/types/trade.ts`, `frontend/src/lib/validation/quoteAdjust.ts`, `frontend/src/components/trade/AdjustDialog.tsx`, `frontend/src/components/trade/TradeList.tsx`, `frontend/src/messages/trade.ts`
 - Test: `frontend/src/lib/validation/quoteAdjust.test.ts`, 표시용 순수 함수 테스트(`lib/tradeActions.test.ts` 또는 새 `lib/quoteDiff.test.ts`)
 
 **Interfaces:**
