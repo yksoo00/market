@@ -212,7 +212,7 @@
 | remarks | varchar(100) | | 요청사항 (견적은 비고) |
 | trade_stats | varchar(10) | not null | 거래상태: 위 표 |
 | adjust_count | integer ? | default 0 | 조정회수 (정의서 ADJUST_COUNT, 2026-12-01). 컬럼만 있고 올리는 코드는 아직 없다 |
-| trade_date | varchar(14) | | 거래일시 yyyyMMddHHmmss (UTC) — 상태가 마지막으로 바뀐 시각 (정의서 TRADE_DATE, 2026-12-02). 컬럼만 있고 채우는 코드는 아직 없다. 기존 행은 reg_date 로 채움 |
+| trade_date | varchar(14) | | 거래일시 yyyyMMddHHmmss (UTC) — 상태가 마지막으로 바뀐 시각 (정의서 TRADE_DATE, 2026-12-02). 상태가 바뀔 때마다 TradeHistoryRecorder 가 이력에 쌓은 시각과 같은 값으로 쓴다(장바구니·비교는 안 씀). 비어 있으면(이 변경 전 행) reg_date 로 본다. 견적요청의 48·72시간은 reg_date 가 아니라 이 값으로 잰다 |
 | spare_col | varchar(100) | | |
 
 인덱스: `ix_trd_trade_info_listing (seller_id, prod_reg_date, prod_id)` (판매자 목록·매물별 요청 건수). `ix_trd_trade_info_trade_id (trade_id)` — 거래ID 로만 찾는 조회용 일반 인덱스(중복 금지 아님, 정의서 밖, 2026-10-27 사용자 승인). 부분 unique `ux_trd_trade_info_one_quote`(견적)·`ux_trd_trade_info_one_compare`(비교용) 도 `(user_id, seller_id, prod_reg_date, prod_id)`. 외래키 없음 — 매물 삭제 때 남은 거래 행이 있으면 서버가 409 `LISTING_HAS_TRADES`. 구매자 목록은 PK 앞부분 `user_id`.
@@ -247,7 +247,7 @@
 
 ### trd_trade_history (TRD_TRADE_HISTORY — 거래이력)
 
-거래가 완료된(구매확정) 거래만 1줄. 취소는 쌓지 않는다 (거래정보 행도 지워진다, 2026-10-20).
+거래 상태가 바뀔 때마다 1줄 — 견적요청·견적수락·견적거절·구매요청·구매확정·`취소` (2026-12-02, 장바구니·비교 제외, 조정은 기능이 생기면). 쌓는 곳은 `TradeHistoryRecorder` 한 곳이고 거래정보를 고친 같은 트랜잭션 안이다. 취소는 거래정보 행을 지우고(2026-10-20) 이력에 `취소` 한 줄만 남긴다(취소자는 안 남김). 거래내역 화면은 `구매확정`(또는 거래상태가 빈 옛 줄)만 보인다. 같은 거래가 같은 초에 두 번 바뀌면 PK 가 겹치므로 1초씩 늦춰 쌓는다. 거래ID 순번은 거래정보와 이력 두 곳의 최댓값에서 이어 취소한 번호를 다시 쓰지 않는다.
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
@@ -265,7 +265,7 @@
 | req_deli_date | varchar(10) | | 납품희망일 yyyyMMdd (2026-12-02) |
 | spare_col | varchar(103) | | 정의서 길이 (전엔 100) |
 
-인덱스: `ix_trd_trade_history_seller` (판매 이력). 구매 이력은 PK 앞자리 `user_id`. 외래키 없음 (2026-10-27). 지금 흐름은 거래 1건 = 이력 1줄이지만 PK 는 정의서대로 둔다(나중 견적·분할 확정).
+인덱스: `ix_trd_trade_history_seller` (판매 이력). 구매 이력은 PK 앞자리 `user_id`. 외래키 없음 (2026-10-27). 거래 1건이 단계마다 여러 줄을 갖는다(PK 의 거래일시가 줄을 가른다).
 
 ## 문의 게시판: `trd_inquiry`, `trd_inquiry_reply`
 
