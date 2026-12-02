@@ -38,7 +38,7 @@ interface Props {
  * 장바구니 카드 목록 (사용자 지시 2026-11-03 — 표를 쿠팡식 카드로). 위 줄: 전체 선택 · [장바구니 비우기],
  * 아래 고정 막대: 선택 N개 · 합계 · [선택 빼기]·[견적 요청]·[구매]. 구매·견적 규칙은 옛 표와 같다:
  * 구매는 한 번에 1개, 견적은 여러 개(최대 20, 같은 매물이 여러 줄이면 거절), 거래완료 줄은 빼고 알린 뒤 진행.
- * 선택은 이 화면의 상태다 — 사라진 줄(다른 칸에서 뺌·1시간 자동 삭제)은 걸러 센다
+ * 선택은 이 화면의 상태다 — 사라진 줄(다른 칸에서 뺌·30분 자동 삭제)은 걸러 센다
  */
 export function CartCardList({ items, onRemove, removing, onChangeQuantity, quantityBusy }: Props) {
   const openTile = useTileOpen();

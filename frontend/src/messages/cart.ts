@@ -12,7 +12,7 @@ export const cart = {
     toCart: "장바구니 보기",
     dialog: {
       title: "장바구니에 담기",
-      desc: "수량과 납품희망일을 정해 담아요. 담은 수량은 1시간 동안 내 몫으로 잡혀 있고, 같은 상품도 담을 때마다 따로 담겨요.",
+      desc: "수량과 납품희망일을 정해 담아요. 담은 수량은 30분 동안 내 몫으로 잡혀 있고, 같은 상품도 담을 때마다 따로 담겨요.",
       loading: "매물 정보를 불러오는 중…",
       loadFailed: "매물 정보를 불러오지 못했어요.",
       retry: "다시 시도",
@@ -46,7 +46,7 @@ export const cart = {
     loadFailed: "장바구니를 불러오지 못했어요.",
     retry: "다시 시도",
     // 담은 수량은 그 시간 동안 내 몫으로 잡혀 있고, 지나면 자동으로 빠지며 수량이 풀린다 (2026-11-02)
-    autoRemoveHint: "담은 지 1시간이 지나면 자동으로 빠지고, 잡아 둔 수량이 풀려요.",
+    autoRemoveHint: "담은 지 30분이 지나면 자동으로 빠지고, 잡아 둔 수량이 풀려요.",
     quantityDownGlyph: "−",
     quantityUpGlyph: "+",
     quantityDown: (name: string) => `${name} 수량 줄이기`,

@@ -9,7 +9,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 담은 지 1시간이 지난 장바구니 줄을 지우고 묶인 수량을 푼다 (사용자 결정 2026-11-02). 1분마다.
+ * 담은 지 30분이 지난 장바구니 줄을 지우고 묶인 수량을 푼다 (사용자 결정 2026-11-02). 1분마다.
  * 컨테이너 둘이 동시에 돌아도 CartService.expire 가 조건부로 한 번만 풀므로 안전하다 — 상태는 DB 에만 있다(stateless).
  * 한 줄이 실패해도 나머지는 계속한다.
  */
