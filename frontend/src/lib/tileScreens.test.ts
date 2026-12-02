@@ -15,9 +15,12 @@ describe("isAux", () => {
 });
 
 describe("isSolo", () => {
-  it("임시 테이블만 혼자 뜬다 (쿼리가 붙어도)", () => {
+  it("임시 테이블·관리자만 혼자 뜬다 (쿼리가 붙어도)", () => {
     expect(isSolo("/dev/tables")).toBe(true);
     expect(isSolo("/dev/tables?tab=users")).toBe(true);
+    expect(isSolo("/admin")).toBe(true);
+    expect(isSolo("/admin?group=trade&tab=status")).toBe(true);
+    expect(screenOf("/admin")).toEqual({ id: "admin", group: "common" });
     expect(isSolo("/search")).toBe(false);
     expect(isSolo("/")).toBe(false);
   });
