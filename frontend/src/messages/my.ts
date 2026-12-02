@@ -11,6 +11,11 @@ export const my = {
     personal: "개인",
     business: "사업자",
   },
+  // 신뢰 온도 (헤더 메뉴·마이페이지)
+  temperature: {
+    label: "신뢰 온도",
+    unit: "℃",
+  },
   // /my 허브
   page: {
     title: "마이페이지",

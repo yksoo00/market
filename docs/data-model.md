@@ -3,7 +3,7 @@
 > 현재 계정 데이터는 `trd_user_info` 한 테이블에 둔다. 다른 계정 테이블은 사용하지 않는다.
 > 매물 스키마(`trd_prod_master`, `trd_prod_reg`)는 사용자가 제공한 레거시 스펙을 그대로 옮긴 초안이다. PRD 확정 전이라 카테고리 마스터·이미지 구조·상태값 체계는 다시 바뀔 수 있다. 거래 스키마(`trd_trade_info`, `trd_trade_history`)는 직접 구매·견적·장바구니가 쓴다 — 비교는 화면만이라 행이 없다(2026-10-22) (채팅은 기능에서 제외, decisions.md 2026-10-01).
 
-> 모든 테이블·컬럼에 정의서 논리명(한글)을 DB 코멘트로 달았다(`V202611051100__comment_korean_names.sql`, 2026-11-05). DBeaver·pgAdmin·ERD 도구에서 한글로 보이는 표시용이고 이름·타입·제약은 그대로다. 값은 `DevTableAliases`(임시 테이블 별명)와 같고 `DevTableAliasTest` 가 둘이 같은지 확인한다 — 새 컬럼을 만들면 코멘트와 별명을 같이 단다.
+> 모든 테이블·컬럼에 정의서 논리명(한글)을 DB 코멘트로 달았다(`V202611051100__comment_korean_names.sql`, 2026-11-05). DBeaver·pgAdmin·ERD 도구에서 한글로 보이는 표시용이고 이름·타입·제약은 그대로다. 값은 `DevTableAliases`(임시 테이블 별명)와 같고 `DevTableAliasTest` 가 둘이 같은지 확인한다 — 새 컬럼을 만들면 코멘트와 별명을 같이 단다. 예외: 문의 게시판(`trd_inquiry*`)과 기초코드(`trd_basic_code`)는 임시 테이블 화면 대상이 아니라 별명이 없고 검사에서 뺀다.
 
 ## 계정: `trd_user_info`
 
@@ -28,7 +28,7 @@
 | `dt_reg`, `dt_update`, `dt_expire` | varchar(14) | 등록·갱신·만료 시각 (`yyyyMMddHHmmss`) |
 | `user_nickname` | varchar(100) | 별칭 |
 | `nickname_usage` | varchar(1) | `Y`면 별칭 사용, 아니면 이름/회사명을 표시 |
-| `contact_method` | varchar(1) | 연락 수단 (`1` 전체, `2` 전화, `3` 이메일) |
+| `contact_method` | varchar(1) | 연락 수단 (`1` 전체, `2` 휴대폰, `3` 이메일) |
 | `spare_col` | varchar(40) | 약관 동의 기록 `terms:<약관 판>@<동의 시각 UTC yyyyMMddHHmmss>` (2026-10-13~, 동의 이력 테이블이 없어 축약). 그 전 가입 행은 비어 있음 |
 
 인덱스: `user_id` 유일, 기업 `bus_reg_id` 유일, 사용 별칭 유일 (이메일 유일 제약은 2026-11-20, 휴대폰 유일 제약은 2026-11-24 에 없앴다), `user_class` 조회 인덱스. 기업 행의 `bus_reg_id`·`company_type`·`company_name` 필수 체크 제약은 2026-11-30 에 없앴다(`V202611301000`) — 필수 여부는 가입 API 검증만 본다. 역할·상태·탈퇴·`user_tel` 컬럼은 2026-10-13에 정의서 기준으로 삭제했다 (decisions.md 2026-10-13).
@@ -139,10 +139,43 @@
 
 검색(`GET /api/v1/listings`, 2026-10-02): 상품명·상품번호·제조사(`trd_prod_master`)에 낱말별 `lower(...) like`, 거래상태는 `trd_prod_reg.dt_expire` 유무, 가격·재고·납기일은 `trd_prod_reg` 컬럼. 검색용 인덱스는 없다 — 느린 게 측정되면 pg_trgm 등 검토. 카테고리 필터는 상품마스터의 대·중·소 조각을 하나씩 비교 (2026-10-28).
 
+## 기초코드: `trd_basic_code` (TRD_BASIC_CODE — 기초 마스터)
+
+> 구현: `V202612011000__create_basic_code.sql`, `V202612011010__seed_basic_code.sql`. 지금 서비스는 이 테이블을 읽지 않고, 기존 컬럼은 글자 값을 저장한다 (사용자 결정 2026-12-01). 코드 값은 이 절이 기준이다.
+
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| code_class_eng | varchar(20) | PK, not null. 구분_영어 |
+| code_class_kor | varchar(20) | 구분_한글 |
+| code_type_eng | varchar(50) | PK, not null. 종류_영어. 정의서는 20 — 늘림 (사용자 결정 2026-12-01) |
+| code_type_kor | varchar(20) | 종류_한글 |
+| code_id | varchar(10) | PK, not null. 코드 |
+| code_name | varchar(50) | not null. 코드 명 |
+| is_usage | varchar(1) | 사용여부 Y/N |
+| dt_reg | varchar(14) | 등록 일시 |
+| spare_col | varchar(40) | 예비컬럼 |
+
+넣는 기준: DB 컬럼에 저장하고 값이 몇 개로 정해진 것. `Y`/`N` 값(별명사용여부·메뉴노출 여부), 직접 입력 값(정품보증방법·주문단위), 검색에서만 쓰는 값, 테이블이 없어진 값(소셜 로그인·약관·본인인증·조직)은 넣지 않는다. 상품 카테고리 239개는 `trd_ctgr_code`·`trd_ctgr_master` 에 이미 있어 다시 넣지 않고, 카테고리를 나누는 기준(용도·분류레벨)만 넣었다.
+
+값을 새로 추가할 때: `db/` 브랜치에서 insert 마이그레이션 하나로 한다(코드 변경과 섞지 않는다). `code_id` 는 같은 구분 안에서 겹치지 않게 정한다 — PK 는 영어 이름까지 포함해 3개라 DB 가 같은 번호의 중복을 막지 못한다. 이 절 표도 같은 PR 에서 고치고, `BasicCodeMigrationTest` 의 줄 수와 값 목록도 맞춘다. 값을 지우거나 번호를 바꾸는 일은 이미 번호로 저장한 데이터가 생긴 뒤에는 데이터 변환이 따라야 한다.
+
+| code_class_eng (kor) | 쓰는 컬럼 | code_id = code_name (code_type_eng / code_type_kor) | 지금 저장하는 값 |
+|---|---|---|---|
+| CATEGORY_DEPTH (카테고리구분) | `trd_ctgr_code.category_depth` | P=개인용 (Personal Use / 개인용), E=기업용 (Corporate Use / 기업용), G=일반용 (General Use / 일반용) | 개인/사무용, 기업용, 일반 — 이름이 코드 명과 다르다 |
+| CATEGORY_CLASS (분류레벨) | `trd_ctgr_code.category_class`, `trd_ctgr_master.category_depth` | 1=대 (Major / 대분류), 2=중 (Middle / 중분류), 3=소 (Minor / 소분류) | 대, 중, 소 |
+| USER_CLASS (사용자구분) | `trd_user_info.user_class` | P=개인회원 (Personal User / 개인사용자), E=기업회원 (Corporate User / 기업사용자) | personal, business |
+| COMPANY_TYPE (기업구분) | `trd_user_info.company_type` | 1=법인사업자 (Corporation / 법인사업자), 2=개인사업자 (Sole Proprietor / 개인사업자) | corporate, individual |
+| CONTACT_METHOD (연락수단) | `trd_user_info.contact_method` | 1=전체 (All / 전체), 2=휴대폰 (Phone / 휴대폰), 3=이메일 (Email / 이메일) | 1, 2, 3 |
+| PROD_STATE (상품상태) | `prod_state` (매물·거래·장바구니) | 100=미개봉 (Unopened / 미개봉), 95=단순 개봉 (Opened Unused / 단순 개봉), 90=중고 (Used / 중고) | 한글 이름 |
+| WARRANTY_COVERAGE (불량지원방법) | `trd_prod_reg.warranty_coverage` | 1=대체 (Replacement / 대체), 2=환불 (Refund / 환불). 없음은 null | 한글 이름 |
+| TRADE_TYPE (거래종류) | `trade_type` (매물·거래·이력) | 1=등록 (Product Registration / 등록), 2=구매검토 (Purchase Review / 구매검토), 3=견적조정 (Quote Adjustment / 견적조정), 4=거래 (Trade / 거래) | 한글 이름. `등록`은 `trd_prod_reg`, 나머지는 거래정보·이력 |
+| TRADE_STATS (거래상태) | `trd_trade_info.trade_stats` | 1=비교용 (Comparison Cart), 2=장바구니 (Shopping Cart), 3=견적요청 (Quote Requested), 4=견적수락 (Quote Accepted), 5=견적거절 (Quote Rejected), 6=구매요청 (Purchase Requested), 7=구매확정 (Purchase Confirmed). 종류_한글은 코드 명과 같다 | 한글 이름 |
+| CART_TYPE (바구니구분) | `trd_cart_info.cart_type` | 1=비교용 (Comparison Cart / 비교용), 2=장바구니 (Shopping Cart / 장바구니) | 한글 이름 |
+
 ## 거래: `trd_trade_info`, `trd_trade_history`
 
 > 구현: `V202610151000__create_trade_tables.sql`. 사용자가 준 정의서(TRD_TRADE_INFO, TRD_TRADE_HISTORY)를 옮기고 아래 "정의서와 다른 점"만 바꿨다 (사용자 결정, 2026-10-15). 스펙: `docs/superpowers/specs/2026-10-15-purchase-design.md`.
-> 코드 값은 지금은 한글 문자열이다. 나중에 공통코드 테이블과 숫자 코드로 바꾼다 (사용자 지시) — 변환은 백엔드 enum 한 곳.
+> 코드 값은 지금은 한글 문자열이다. 공통코드 테이블(`trd_basic_code`, 위 "기초코드" 절)은 2026-12-01 에 만들었다. 이 칸들을 숫자 `code_id` 로 저장하도록 바꾸는 일은 별도 작업이다 — 변환은 백엔드 enum 한 곳.
 
 ### trd_trade_info (TRD_TRADE_INFO — 거래정보)
 
