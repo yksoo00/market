@@ -156,10 +156,10 @@ public class TradeActivityService {
 		return me.equals(key[2]) ? (String) key[3] : (String) key[2];
 	}
 
-	/** 검색 범위 탭 판정: 내 매물이 있나 / 구매 거래(구매검토 아님)나 거래이력이 있나 */
+	/** 검색 범위 탭 판정: 내 매물이 있나 / 구매 거래(구매검토 아님)나 구매확정 거래이력이 있나 */
 	public TradeScopesResponse scopes(String me) {
 		boolean sales = listings.hasListings(me);
-		boolean purchases = trades.existsByUserIdAndTradeTypeNot(me, TradeType.REVIEW) || histories.existsByUserId(me);
+		boolean purchases = trades.existsByUserIdAndTradeTypeNot(me, TradeType.REVIEW) || histories.existsConfirmedByUserId(me);
 		return new TradeScopesResponse(sales, purchases);
 	}
 

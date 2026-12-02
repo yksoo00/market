@@ -173,6 +173,16 @@ class TradeActivityApiTest {
 	}
 
 	@Test
+	@DisplayName("범위: 취소만 남은 구매자(거래 행은 지워지고 이력엔 구매요청·취소뿐)는 구매 범위가 아니다 (2026-12-02)")
+	void canceledOnlyBuyerHasNoPurchaseScope() throws Exception {
+		String tradeId = buy(buyerId, REG_A, 1);
+		mvc.perform(post("/api/v1/trades/" + tradeId + "/cancel").cookie(buyer)).andExpect(status().isNoContent());
+
+		mvc.perform(get("/api/v1/trades/scopes").cookie(buyer)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.purchases").value(false));
+	}
+
+	@Test
 	@DisplayName("범위: 거래 행이 없어도 거래이력이 있으면 구매 범위")
 	void scopesByHistoryOnly() throws Exception {
 		jdbc.update("""

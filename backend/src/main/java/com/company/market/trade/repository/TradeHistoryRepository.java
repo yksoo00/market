@@ -17,8 +17,12 @@ public interface TradeHistoryRepository extends JpaRepository<TradeHistory, Trad
 	@Query("select max(h.tradeId) from TradeHistory h where h.tradeId between :from and :to")
 	Optional<String> findMaxTradeIdBetween(@Param("from") String from, @Param("to") String to);
 
-	/** 내가 구매자인 이력이 하나라도 있나 (검색 "내 구매" 탭 판정) */
-	boolean existsByUserId(String userId);
+	/**
+	 * 내가 구매자인 구매확정 이력이 하나라도 있나 (검색 "내 구매" 탭 판정). 취소·견적 줄만 있으면 아니다 — 목록이 비는 탭이 보이지 않게
+	 * (거래상태가 빈 옛 줄은 구매확정, 2026-12-02)
+	 */
+	@Query("select count(h) > 0 from TradeHistory h where h.userId = :userId and (h.tradeStats is null or h.tradeStats = '구매확정')")
+	boolean existsConfirmedByUserId(@Param("userId") String userId);
 
 	/**
 	 * 거래내역은 구매확정 줄만 — 이력에는 견적·구매요청·취소 줄도 쌓인다. 거래상태가 빈 줄(2026-12-02 이전·롤링 배포 중 옛 버전이 쌓은 줄)은 구매확정이다 (사용자 결정, 2026-12-02).
