@@ -144,7 +144,7 @@ class TradeMailTest {
 		return mvc.perform(post("/api/v1/trades/quotes").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
 			.content("""
 					{"items":[{"sellerId":"%s","regDate":"%s","orderUnitPrice":%d,"orderQuantity":1,"reqDeliDate":"2099-12-31"}]}
-					""".formatted(sellerId, REG, price)));
+					""".formatted(uid(sellerId), REG, price)));
 	}
 
 	private String quoteId() {
@@ -153,7 +153,7 @@ class TradeMailTest {
 
 	private ResultActions purchase() throws Exception {
 		return mvc.perform(post("/api/v1/trades").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
-			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":2,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(sellerId, REG)));
+			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":2,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(uid(sellerId), REG)));
 	}
 
 	private String purchaseId() {
@@ -329,4 +329,9 @@ class TradeMailTest {
 		assertThat(mailer.sent).isEmpty();
 	}
 
+
+	/** 요청·주소의 판매자 키는 공개용 uid (2026-12-02) — DB 칸·소유자 비교는 로그인 아이디 그대로 */
+	private String uid(String loginId) {
+		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
+	}
 }

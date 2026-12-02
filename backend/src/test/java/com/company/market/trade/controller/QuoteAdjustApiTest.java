@@ -147,7 +147,7 @@ class QuoteAdjustApiTest {
 	}
 
 	private String quoted(int quantity) throws Exception {
-		quotes(buyer, item(sellerId, REG_A, 800, quantity, "20991130")).andExpect(status().isCreated());
+		quotes(buyer, item(uid(sellerId), REG_A, 800, quantity, "20991130")).andExpect(status().isCreated());
 		return jdbc.queryForObject("select trade_id from trd_trade_info where trade_stats = '견적요청'", String.class);
 	}
 
@@ -224,7 +224,7 @@ class QuoteAdjustApiTest {
 				List.of("견적요청", 0, 800, "20991130"), List.of("견적요청", 1, 900, "20991130"), List.of("견적거절", 1, 900, "20991130"));
 
 		// 거절 뒤 재요청은 새 협상 — 조정회수 0 으로 돌아간다
-		quotes(buyer, item(sellerId, REG_A, 700, 1, "20991130")).andExpect(status().isCreated());
+		quotes(buyer, item(uid(sellerId), REG_A, 700, 1, "20991130")).andExpect(status().isCreated());
 		adjust(seller, rejected, 800, "20991130", 0).andExpect(status().isOk());
 		cancel(seller, rejected).andExpect(status().isNoContent());
 		assertThat(trail(rejected)).containsExactly(
@@ -264,7 +264,7 @@ class QuoteAdjustApiTest {
 		adjust(seller, id, 900, "20991130", 0).andExpect(status().isOk());
 		reply(buyer, id, "reject", 1).andExpect(status().isOk());
 		// 새 협상: 구매자가 600 으로 다시 요청 (이전 협상의 조정회수 0 줄은 단가 800)
-		quotes(buyer, item(sellerId, REG_A, 600, 1, "20991130")).andExpect(status().isCreated());
+		quotes(buyer, item(uid(sellerId), REG_A, 600, 1, "20991130")).andExpect(status().isCreated());
 		adjust(seller, id, 700, "20991130", 0).andExpect(status().isOk());
 
 		// 구매자의 범위 = (내 직전 제안 600, 상대 직전 제안 700). 이전 협상의 800 이 섞이면 650 이 막힌다
@@ -512,4 +512,9 @@ class QuoteAdjustApiTest {
 		assertThat(column(id, "adjust_count")).isEqualTo(1);
 	}
 
+
+	/** 요청·주소의 판매자 키는 공개용 uid (2026-12-02) — DB 칸·소유자 비교는 로그인 아이디 그대로 */
+	private String uid(String loginId) {
+		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
+	}
 }

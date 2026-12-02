@@ -192,6 +192,66 @@ class ListingSearchApiTest {
 	}
 
 	@Test
+	@DisplayName("비로그인 검색 응답과 커서에 판매자 로그인 아이디가 없고 공개용 uid 가 나온다 (2026-12-02)")
+	void searchResponseCarriesPublicIdOnly() throws Exception {
+		for (int i = 0; i < 21; i++) {
+			save("ELEC0004%04d".formatted(i), "202610040900%02d".formatted(i), "공개" + i, null, "삼성", 1000, 1, null);
+		}
+		String uid = jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, userId);
+
+		String first = mvc.perform(get("/api/v1/listings")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat((List<String>) JsonPath.read(first, "$.data.items[*].userId")).hasSize(20).containsOnly(uid);
+		assertThat(first).doesNotContain(userId);
+		String cursor = JsonPath.read(first, "$.data.nextCursor");
+
+		// 커서도 uid 로 이어진다 — 둘째 장이 이어지고 로그인 아이디는 없다
+		String second = mvc.perform(get("/api/v1/listings").param("cursor", cursor)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat((List<String>) JsonPath.read(second, "$.data.items")).hasSize(1);
+		assertThat(second).doesNotContain(userId);
+
+		// 내 매물 목록도 같다 (프론트가 이 값으로 주소를 만든다)
+		String mine = mvc.perform(get("/api/v1/listings/mine").cookie(mine())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat((List<String>) JsonPath.read(mine, "$.data.items[*].userId")).isNotEmpty().containsOnly(uid);
+	}
+
+	@Test
+	@DisplayName("사용자 행이 없는 판매자의 매물은 uid 가 없어 커서를 주지 않고 거기서 끝난다 — 원본 문자열을 커서에 싣지 않는다 (2026-12-02)")
+	void sellerWithoutUserRowEndsPaging() throws Exception {
+		for (int i = 0; i < 21; i++) {
+			String prodId = "ORPH0001%04d".formatted(i);
+			productRepository.saveAndFlush(Product.builder().prodId(prodId).majorCategory("P01").middleCategory("Q01").minorCategory("R001")
+				.prodName("고아" + i).prodBrand("삼성").regDate("202610050900%02d".formatted(i)).build());
+			listingRepository.saveAndFlush(Listing.builder().userId("orphanseller").regDate("202610050900%02d".formatted(i)).prodId(prodId)
+				.tradeType("등록").prodState("양호").salesUnitPrice(1000).salesQuantity(1).minOrderQuantity(1).orderUnit(1)
+				.stockQuantity(1).deliveryDate("2099-12-31").build());
+		}
+
+		String first = mvc.perform(get("/api/v1/listings")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat((List<String>) JsonPath.read(first, "$.data.items")).hasSize(20);
+		assertThat(JsonPath.<Object>read(first, "$.data.nextCursor")).isNull();
+		assertThat(first).doesNotContain("orphanseller");
+	}
+
+	@Test
+	@DisplayName("커서의 사용자 값이 uid 로 풀리지 않으면(로그인 아이디·임의 글자·옛 커서) 첫 페이지와 같다 — 비교 결과로 판매자 로그인 아이디를 알아낼 수 없다 (2026-12-02)")
+	void cursorWithoutResolvableUidActsAsFirstPage() throws Exception {
+		for (int i = 0; i < 3; i++) {
+			save("ELEC0005%04d".formatted(i), "202610060900%02d".formatted(i), "오라클" + i, null, "삼성", 1000, 1, null);
+		}
+		String first = mvc.perform(get("/api/v1/listings")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		List<String> expected = JsonPath.read(first, "$.data.items[*].regDate");
+		assertThat(expected).hasSize(3);
+
+		// 가운데 매물의 regDate 에 로그인 아이디·접두사·임의 글자를 붙여 보내도 키셋 비교에 쓰이지 않는다
+		String middle = expected.get(1);
+		for (String guess : new String[] { userId, userId.substring(0, 3), "zzzz", "0", "UP000000000" }) {
+			String body = mvc.perform(get("/api/v1/listings").param("cursor", middle + "_" + guess)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+			assertThat((List<String>) JsonPath.read(body, "$.data.items[*].regDate")).as("cursor 사용자 값 " + guess).isEqualTo(expected);
+		}
+	}
+
+	@Test
 	@DisplayName("mine=true 커서 다음 페이지도 내 글만, total 도 내 글 수")
 	void mineTrueCursorStaysMine() throws Exception {
 		for (int i = 0; i < 21; i++) {
@@ -542,7 +602,7 @@ class ListingSearchApiTest {
 	void itemShape() throws Exception {
 		saveFour();
 		mvc.perform(get("/api/v1/listings").param("q", "LM324AD"))
-			.andExpect(jsonPath("$.data.items[0].userId").value(userId.toString()))
+			.andExpect(jsonPath("$.data.items[0].userId").value(jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, userId)))
 			.andExpect(jsonPath("$.data.items[0].prodNo").value("LM324AD"))
 			.andExpect(jsonPath("$.data.items[0].prodBrand").value("STMICROELECTRONICS"))
 			.andExpect(jsonPath("$.data.items[0].category").value("P01-Q01-R001"))

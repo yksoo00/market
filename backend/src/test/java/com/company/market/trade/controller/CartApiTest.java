@@ -144,7 +144,7 @@ class CartApiTest {
 	}
 
 	private String item(String regDate, int quantity, String reqDeliDate, String remarks) {
-		return "{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":%d,\"reqDeliDate\":\"%s\"%s}".formatted(sellerId, regDate,
+		return "{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":%d,\"reqDeliDate\":\"%s\"%s}".formatted(uid(sellerId), regDate,
 				quantity, reqDeliDate, remarks == null ? "" : ",\"remarks\":\"" + remarks + "\"");
 	}
 
@@ -445,7 +445,7 @@ class CartApiTest {
 	/** seenUnitPrice = 구매 화면에서 본 단가 */
 	private ResultActions buy(String regDate, int quantity, String cartTradeId, int seenUnitPrice) throws Exception {
 		return mvc.perform(post("/api/v1/trades").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
-			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":%d,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":%d%s}".formatted(sellerId, regDate, quantity,
+			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":%d,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":%d%s}".formatted(uid(sellerId), regDate, quantity,
 					seenUnitPrice, cartTradeId == null ? "" : ",\"cartTradeId\":\"" + cartTradeId + "\"")));
 	}
 
@@ -477,7 +477,7 @@ class CartApiTest {
 	private ResultActions quote(String regDate, int price, String cartTradeId) throws Exception {
 		return mvc.perform(post("/api/v1/trades/quotes").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"items\":[{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderUnitPrice\":%d,\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\"%s}]}"
-				.formatted(sellerId, regDate, price, cartTradeId == null ? "" : ",\"cartTradeId\":\"" + cartTradeId + "\"")));
+				.formatted(uid(sellerId), regDate, price, cartTradeId == null ? "" : ",\"cartTradeId\":\"" + cartTradeId + "\"")));
 	}
 
 	private ResultActions changeQuantity(Cookie who, String tradeId, int quantity) throws Exception {
@@ -818,7 +818,7 @@ class CartApiTest {
 		Cookie other = cookieOf(otherId);
 		add(buyer, REG_A).andExpect(status().isOk());
 		mvc.perform(post("/api/v1/trades").cookie(other).contentType(MediaType.APPLICATION_JSON)
-			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(sellerId, REG_A)))
+			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(uid(sellerId), REG_A)))
 			.andExpect(status().isCreated());
 		assertThat(stockOf(REG_A)).isZero();
 		String tradeId = jdbc.queryForObject("select trade_id from trd_trade_info where trade_type = '거래'", String.class);
@@ -836,7 +836,7 @@ class CartApiTest {
 		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/cart/compare").cookie(buyer)
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"items\":[{\"sellerId\":\"%s\",\"regDate\":\"%s\"},{\"sellerId\":\"%s\",\"regDate\":\"%s\"}]}"
-				.formatted(sellerId, REG_A, sellerId, REG_B)))
+				.formatted(uid(sellerId), REG_A, uid(sellerId), REG_B)))
 			.andExpect(status().isOk());
 		buy(REG_A, 1).andExpect(status().isCreated());
 		quote(REG_B, 400).andExpect(status().isCreated());
@@ -851,7 +851,7 @@ class CartApiTest {
 	void productChangeFollowsCartInfo() throws Exception {
 		add(buyer, REG_A).andExpect(status().isOk());
 		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-			.patch("/api/v1/listings/" + sellerId + "/" + REG_A).cookie(seller).contentType(MediaType.APPLICATION_JSON)
+			.patch("/api/v1/listings/" + uid(sellerId) + "/" + REG_A).cookie(seller).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"prodName\":\"완전 새 상품\"}")).andExpect(status().isOk());
 		String newProdId = jdbc.queryForObject("select prod_id from trd_prod_reg where reg_date = ?", String.class, REG_A);
 		assertThat(newProdId).isNotEqualTo("CARTAPI001");
@@ -866,10 +866,10 @@ class CartApiTest {
 		add(buyer, REG_A).andExpect(status().isOk());
 		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/cart/compare").cookie(buyer)
 			.contentType(MediaType.APPLICATION_JSON)
-			.content("{\"items\":[{\"sellerId\":\"%s\",\"regDate\":\"%s\"},{\"sellerId\":\"%s\",\"regDate\":\"%s\"}]}".formatted(sellerId, REG_A, sellerId, REG_B)))
+			.content("{\"items\":[{\"sellerId\":\"%s\",\"regDate\":\"%s\"},{\"sellerId\":\"%s\",\"regDate\":\"%s\"}]}".formatted(uid(sellerId), REG_A, uid(sellerId), REG_B)))
 			.andExpect(status().isOk());
 		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-			.delete("/api/v1/listings/" + sellerId + "/" + REG_A).cookie(seller)).andExpect(status().isNoContent());
+			.delete("/api/v1/listings/" + uid(sellerId) + "/" + REG_A).cookie(seller)).andExpect(status().isNoContent());
 		assertThat(cartRows()).isZero();
 		assertThat(cartInfoRows("장바구니")).isZero();
 		assertThat(cartInfoRows("비교용")).isEqualTo(1);
@@ -909,4 +909,9 @@ class CartApiTest {
 			.andExpect(status().isUnauthorized());
 	}
 
+
+	/** 요청·주소의 판매자 키는 공개용 uid (2026-12-02) — DB 칸·소유자 비교는 로그인 아이디 그대로 */
+	private String uid(String loginId) {
+		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
+	}
 }

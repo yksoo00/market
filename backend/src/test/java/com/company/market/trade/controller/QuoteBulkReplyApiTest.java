@@ -127,7 +127,7 @@ class QuoteBulkReplyApiTest {
 		mvc.perform(post("/api/v1/trades/quotes").cookie(who).contentType(MediaType.APPLICATION_JSON)
 			.content("""
 					{"items":[{"sellerId":"%s","regDate":"%s","orderUnitPrice":%d,"orderQuantity":%d,"reqDeliDate":"2099-11-30"}]}
-					""".formatted(sellerId, regDate, price, quantity))).andExpect(status().isCreated());
+					""".formatted(uid(sellerId), regDate, price, quantity))).andExpect(status().isCreated());
 		return jdbc.queryForObject("select trade_id from trd_trade_info where user_id = ? and prod_reg_date = ? and trade_type = '견적조정'",
 				String.class, whoId, regDate);
 	}
@@ -341,4 +341,9 @@ class QuoteBulkReplyApiTest {
 			.content("{\"tradeIds\":[\"X1\"],\"decision\":\"accept\"}")).andExpect(status().isUnauthorized());
 	}
 
+
+	/** 요청·주소의 판매자 키는 공개용 uid (2026-12-02) — DB 칸·소유자 비교는 로그인 아이디 그대로 */
+	private String uid(String loginId) {
+		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
+	}
 }

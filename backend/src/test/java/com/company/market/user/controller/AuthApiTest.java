@@ -333,7 +333,7 @@ class AuthApiTest {
 
 			String body = mvc.perform(get("/api/v1/users/me").cookie(new Cookie("access_token", access)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.id").value(personal.getLoginId().toString()))
+				.andExpect(jsonPath("$.data.id").value(personal.getId()))
 				.andExpect(jsonPath("$.data.kind").value("PERSONAL"))
 				.andExpect(jsonPath("$.data.nickname").value("테스터"))
 				.andReturn().getResponse().getContentAsString();
@@ -351,7 +351,7 @@ class AuthApiTest {
 				.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
 
 			mvc.perform(get("/api/v1/users/me").cookie(new Cookie("access_token", token))).andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.id").value(personal.getLoginId().toString()));
+				.andExpect(jsonPath("$.data.id").value(personal.getId()));
 		}
 
 	}

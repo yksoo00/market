@@ -1,5 +1,6 @@
 package com.company.market.trade.service;
 
+import com.company.market.TestUsers;
 import com.company.market.TestUids;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -65,6 +66,7 @@ class CartBulkCommitTest {
 	@BeforeEach
 	void setUp() {
 		cleanUp();
+		TestUsers.uid(jdbc, seller);
 		a = products.findOrCreate(draft("구매담기 상품 A", null));
 		b = products.findOrCreate(draft("구매담기 상품 B", null));
 		// c 는 매물이 없고 대체상품명이 A 의 이름 — A 의 매물을 대체품으로 고르는 줄에 쓴다
@@ -73,6 +75,7 @@ class CartBulkCommitTest {
 
 	@AfterEach
 	void cleanUp() {
+		jdbc.update("delete from trd_user_info where user_id like 'ut%'");
 		jdbc.update("delete from trd_cart_info where user_id = ?", buyer);
 		jdbc.update("delete from trd_trade_info where user_id = ?", buyer);
 		jdbc.update("delete from trd_prod_reg where user_id = ?", seller);
@@ -147,7 +150,7 @@ class CartBulkCommitTest {
 	void sameListingTwoRows() {
 		String regA = listing("20261105100000", a, 1500, 3);
 		// 줄 2 = A 를 3개(재고를 다 씀), 줄 3 = C 를 요청하되 대체품으로 A 의 같은 매물을 고름 (검사 때는 둘 다 통과)
-		CartBulkRowDto second = new CartBulkRowDto(3, null, "구매담기 상품 C", "Acme", null, "2", "20991231", null, seller.toString(), regA, null, null, null, null, null, null, null, null);
+		CartBulkRowDto second = new CartBulkRowDto(3, null, "구매담기 상품 C", "Acme", null, "2", "20991231", null, TestUsers.uid(jdbc, seller), regA, null, null, null, null, null, null, null, null);
 
 		CartBulkCommitResult result = service.commit(buyer, List.of(row(2, "구매담기 상품 A", "3", null), second));
 
@@ -165,7 +168,7 @@ class CartBulkCommitTest {
 		listing("20261105100001", b, 100, 1000);
 		// 99줄을 먼저 채운다 — 이 마스터의 매물 하나를 99번 담는다
 		for (int i = 0; i < 99; i++) {
-			cart.add(buyer, new CartAddRequest(List.of(new CartAddRequest.Item(seller, "20261105100000", 1, "20991231", null))));
+			cart.add(buyer, new CartAddRequest(List.of(new CartAddRequest.Item(TestUsers.uid(jdbc, seller), "20261105100000", 1, "20991231", null))));
 		}
 
 		CartBulkCommitResult result = service.commit(buyer, List.of(row(2, "구매담기 상품 A", "1", null), row(3, "구매담기 상품 B", "1", null)));
@@ -183,7 +186,7 @@ class CartBulkCommitTest {
 		Product d = products.findOrCreate(draft("구매담기 상품 D", null));
 		String regD = listing("20261105100002", d, 100, 5);
 		for (int i = 0; i < 100; i++) {
-			cart.add(buyer, new CartAddRequest(List.of(new CartAddRequest.Item(seller, "20261105100000", 1, "20991231", null))));
+			cart.add(buyer, new CartAddRequest(List.of(new CartAddRequest.Item(TestUsers.uid(jdbc, seller), "20261105100000", 1, "20991231", null))));
 		}
 
 		CartBulkCommitResult result = service.commit(buyer, List.of(row(2, "구매담기 상품 B", "1", null), row(3, "구매담기 상품 D", "1", null)));
@@ -198,7 +201,7 @@ class CartBulkCommitTest {
 	void choiceNoLongerBuyable() {
 		String regA = listing("20261105100000", a, 1500, 1);
 		listing("20261105100001", b, 700, 10);
-		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매담기 상품 A", "Acme", null, "3", "20991231", null, seller.toString(), regA, null, null, null, null, null, null, null, null);
+		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매담기 상품 A", "Acme", null, "3", "20991231", null, TestUsers.uid(jdbc, seller), regA, null, null, null, null, null, null, null, null);
 
 		CartBulkCommitResult result = service.commit(buyer, List.of(pick, row(3, "구매담기 상품 B", "2", null)));
 
@@ -211,7 +214,7 @@ class CartBulkCommitTest {
 	@DisplayName("대체품으로 담으면 요청사항에 원래 요청이 붙는다")
 	void substitutedRemarks() {
 		String regA = listing("20261105100000", a, 1500, 10);
-		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매담기 상품 C", "Acme", null, "2", "20991231", "급해요", seller.toString(), regA, null, null, null, null, null, null, null, null);
+		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매담기 상품 C", "Acme", null, "2", "20991231", "급해요", TestUsers.uid(jdbc, seller), regA, null, null, null, null, null, null, null, null);
 
 		CartBulkCommitResult result = service.commit(buyer, List.of(pick));
 

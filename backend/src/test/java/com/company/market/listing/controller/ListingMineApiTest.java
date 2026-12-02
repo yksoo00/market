@@ -94,7 +94,7 @@ class ListingMineApiTest {
 			.andExpect(jsonPath("$.data.items[0].prodName").value("C"))
 			.andExpect(jsonPath("$.data.items[1].prodName").value("B"))
 			.andExpect(jsonPath("$.data.items[2].prodName").value("A"))
-			.andExpect(jsonPath("$.data.items[0].userId").value(userId.toString()))
+			.andExpect(jsonPath("$.data.items[0].userId").value(jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, userId)))
 			.andExpect(jsonPath("$.data.items[0].email").doesNotExist())
 			.andExpect(jsonPath("$.data.items[0].phone").doesNotExist())
 			.andExpect(jsonPath("$.data.nextCursor").value(nullValue()));

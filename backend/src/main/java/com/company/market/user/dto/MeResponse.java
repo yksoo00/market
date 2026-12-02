@@ -9,7 +9,7 @@ public record MeResponse(String id, UserKind kind, String nickname, boolean admi
 
 	/** admin 은 화면(헤더 버튼)을 보일지 정하는 표시용 값이다. 권한 판단은 서버(AdminInterceptor)가 한다 */
 	public static MeResponse from(User u, boolean admin) {
-		return new MeResponse(u.getLoginId(), u.getKind(), u.getNickname(), admin);
+		return new MeResponse(u.getId(), u.getKind(), u.getNickname(), admin);
 	}
 
 }

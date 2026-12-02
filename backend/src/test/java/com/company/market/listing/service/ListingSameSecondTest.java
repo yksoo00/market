@@ -1,5 +1,6 @@
 package com.company.market.listing.service;
 
+import com.company.market.user.service.UserPublicIds;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -78,7 +79,7 @@ class ListingSameSecondTest {
 		cleanUp();
 		Clock sameSecond = Clock.fixed(Instant.parse("2026-10-27T03:00:00Z"), ZoneOffset.UTC);
 		service = new ListingService(listings, searchRepository, products, categories, mock(UploadService.class), sameSecond,
-				events);
+				events, mock(UserPublicIds.class));
 		sellerId = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("samesecond")
 			.passwordHash("$2a$12$hash").nickname("samesecond").email("samesecond@example.com")
 			.name("홍길동").phone("01012345678").phoneHash(hasher.hash("01012345678")).build()).getLoginId();

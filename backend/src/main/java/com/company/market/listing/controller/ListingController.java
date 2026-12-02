@@ -46,7 +46,7 @@ public class ListingController {
 		// TODO(rate limit 보류, decisions.md 2026-10-19): 등록·수정·삭제·비로그인 검색 한도를 지웠다. 운영 전에 다시 넣는다
 		ListingResponse created = idempotency.run("listing-create", me.id(), idempotencyKey,
 				() -> listings.create(me.id(), req),
-				ListingResponse::regDate, regDate -> listings.get(me.id(), regDate));
+				ListingResponse::regDate, regDate -> listings.getByOwner(me.id(), regDate));
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.of(created));
 	}
 

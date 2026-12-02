@@ -126,7 +126,7 @@ class CompareApiTest {
 	private ResultActions compare(Cookie who, int... indexes) throws Exception {
 		List<String> parts = new ArrayList<>();
 		for (int i : indexes) {
-			parts.add("{\"sellerId\":\"%s\",\"regDate\":\"%s\"}".formatted(sellerId, REGS[i]));
+			parts.add("{\"sellerId\":\"%s\",\"regDate\":\"%s\"}".formatted(uid(sellerId), REGS[i]));
 		}
 		return mvc.perform(put("/api/v1/cart/compare").cookie(who).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"items\":[" + String.join(",", parts) + "]}"));
@@ -135,7 +135,7 @@ class CompareApiTest {
 	private ResultActions addCompare(Cookie who, int... indexes) throws Exception {
 		List<String> parts = new ArrayList<>();
 		for (int i : indexes) {
-			parts.add("{\"sellerId\":\"%s\",\"regDate\":\"%s\"}".formatted(sellerId, REGS[i]));
+			parts.add("{\"sellerId\":\"%s\",\"regDate\":\"%s\"}".formatted(uid(sellerId), REGS[i]));
 		}
 		return mvc.perform(post("/api/v1/cart/compare").cookie(who).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"items\":[" + String.join(",", parts) + "]}"));
@@ -195,7 +195,7 @@ class CompareApiTest {
 		compare(seller, 0, 1).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("TRADE_OWN_LISTING"));
 		mvc.perform(put("/api/v1/cart/compare").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"items\":[{\"sellerId\":\"%s\",\"regDate\":\"%s\"},{\"sellerId\":\"%s\",\"regDate\":\"20991231000000\"}]}"
-				.formatted(sellerId, REGS[2], sellerId)))
+				.formatted(uid(sellerId), REGS[2], uid(sellerId))))
 			.andExpect(status().isNotFound());
 		assertThat(compareProdDates()).containsExactly(REGS[0], REGS[1]);
 		assertThat(compareTradeRows()).isEqualTo(2);
@@ -240,19 +240,19 @@ class CompareApiTest {
 		// 견적 요청은 아직 사는 게 아니다 — 비교에 그대로
 		mvc.perform(post("/api/v1/trades/quotes").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"items\":[{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderUnitPrice\":900,\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\"}]}"
-				.formatted(sellerId, REGS[1])))
+				.formatted(uid(sellerId), REGS[1])))
 			.andExpect(status().isCreated());
 		assertThat(compareProdDates()).containsExactly(REGS[0], REGS[1], REGS[2]);
 		// 구매요청이 만들어지면 그 매물만 빠진다
 		mvc.perform(post("/api/v1/trades").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
-			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(sellerId, REGS[0])))
+			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(uid(sellerId), REGS[0])))
 			.andExpect(status().isCreated());
 		assertThat(compareProdDates()).containsExactly(REGS[1], REGS[2]);
 		assertThat(compareTradeRows()).isEqualTo(2);
 		mvc.perform(get("/api/v1/cart/compare").cookie(buyer)).andExpect(jsonPath("$.data.items", hasSize(2)));
 		// 비교에 없던 매물을 사도 오류 없이 — 남은 비교는 그대로
 		mvc.perform(post("/api/v1/trades").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
-			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":3,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(sellerId, REGS[3])))
+			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":3,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(uid(sellerId), REGS[3])))
 			.andExpect(status().isCreated());
 		assertThat(compareProdDates()).containsExactly(REGS[1], REGS[2]);
 	}
@@ -282,7 +282,7 @@ class CompareApiTest {
 	void sameListingInCartAndCompare() throws Exception {
 		mvc.perform(post("/api/v1/cart").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"items\":[{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\"}]}"
-				.formatted(sellerId, REGS[0])))
+				.formatted(uid(sellerId), REGS[0])))
 			.andExpect(status().isOk());
 		compare(buyer, 0, 1).andExpect(status().isOk());
 		assertThat(jdbc.queryForObject("select count(*) from trd_trade_info where prod_reg_date = ?", Integer.class, REGS[0])).isEqualTo(2);
@@ -333,4 +333,9 @@ class CompareApiTest {
 			.andExpect(status().isUnauthorized());
 	}
 
+
+	/** 요청·주소의 판매자 키는 공개용 uid (2026-12-02) — DB 칸·소유자 비교는 로그인 아이디 그대로 */
+	private String uid(String loginId) {
+		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
+	}
 }
