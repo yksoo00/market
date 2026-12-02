@@ -1,5 +1,6 @@
 package com.company.market.trade.controller;
 
+import java.util.List;
 import java.util.UUID;
 
 import com.company.market.TestInfraConfiguration;
@@ -325,6 +326,11 @@ class QuoteApiTest {
 		return jdbc.queryForObject("select trade_stats from trd_trade_info where trade_id = ?", String.class, tradeId);
 	}
 
+	/** 그 거래가 이력에 지나온 단계 (쌓인 순서) — 2026-12-02 부터 상태가 바뀔 때마다 쌓는다 */
+	private List<String> trail(String tradeId) {
+		return jdbc.queryForList("select trade_stats from trd_trade_history where trade_id = ? order by trade_date", String.class, tradeId);
+	}
+
 	@Test
 	@DisplayName("판매자 수락: 견적수락, 매물 단가는 그대로(수락 단가는 이 거래에서만), 견적 수량만큼 재고를 묶는다. 두 번째 수락·거절은 409")
 	void sellerAccepts() throws Exception {
@@ -499,13 +505,49 @@ class QuoteApiTest {
 		String tradeId = acceptedQuote(REG_A, 900);
 		buyFromQuote(buyer, tradeId, 1).andExpect(status().isOk());
 		action(buyer, tradeId, "complete").andExpect(status().isOk()).andExpect(jsonPath("$.data.tradeStats").value("confirmed"));
-		assertThat(jdbc.queryForObject("select count(*) from trd_trade_history where trade_id = ?", Integer.class, tradeId)).isEqualTo(1);
-		assertThat(jdbc.queryForObject("select trade_type from trd_trade_history where trade_id = ?", String.class, tradeId))
-			.isEqualTo("거래");
+		assertThat(trail(tradeId)).containsExactly("견적요청", "견적수락", "구매요청", "구매확정");
+		// 견적에서 이어진 거래라 이력의 거래종류도 견적조정 (전엔 구매확정 줄에 항상 거래를 썼다)
+		assertThat(jdbc.queryForList("select distinct trade_type from trd_trade_history where trade_id = ?", String.class, tradeId))
+			.containsExactly("견적조정");
+		assertThat(jdbc.queryForObject("select trade_date from trd_trade_info where trade_id = ?", String.class, tradeId))
+			.isEqualTo(jdbc.queryForObject("select max(trade_date) from trd_trade_history where trade_id = ?", String.class, tradeId));
 
 		quotes(buyer, item(sellerId, REG_A, 800, 1)).andExpect(status().isCreated());
 		assertThat(tradeCount()).isEqualTo(2);
 		assertThat(statsOf(tradeId)).isEqualTo("구매확정");
+	}
+
+	@Test
+	@DisplayName("견적 거절 → 재요청 → 취소: 이력에 견적요청·견적거절·견적요청·취소, 거래정보 행은 지워진다")
+	void rejectRequoteCancelTrail() throws Exception {
+		String tradeId = quoted(REG_A, 900);
+		action(seller, tradeId, "reject").andExpect(status().isOk());
+		quotes(buyer, item(sellerId, REG_A, 800, 1)).andExpect(status().isCreated());
+		assertThat(statsOf(tradeId)).isEqualTo("견적요청");
+		action(buyer, tradeId, "cancel").andExpect(status().isNoContent());
+
+		assertThat(trail(tradeId)).containsExactly("견적요청", "견적거절", "견적요청", "취소");
+		assertThat(tradeCount()).isZero();
+	}
+
+	@Test
+	@DisplayName("수락된 견적을 취소하면 이력은 견적요청·견적수락·취소")
+	void acceptedQuoteCancelTrail() throws Exception {
+		String tradeId = acceptedQuote(REG_A, 900);
+		action(seller, tradeId, "cancel").andExpect(status().isNoContent());
+
+		assertThat(trail(tradeId)).containsExactly("견적요청", "견적수락", "취소");
+	}
+
+	@Test
+	@DisplayName("매물을 삭제하면 지워지는 견적요청·견적거절 행도 이력에 취소가 남는다")
+	void listingDeleteLeavesCancelLines() throws Exception {
+		String requested = quoted(REG_A, 900);
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/listings/" + sellerId + "/" + REG_A).cookie(seller))
+			.andExpect(status().isNoContent());
+
+		assertThat(tradeCount()).isZero();
+		assertThat(trail(requested)).containsExactly("견적요청", "취소");
 	}
 
 	@Test

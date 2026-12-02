@@ -116,6 +116,16 @@ public interface TradeInfoRepository extends JpaRepository<TradeInfo, TradeInfoI
 	@Query(value = "select 1 from (select pg_advisory_xact_lock(hashtext('compare:' || cast(:userId as text)))) l", nativeQuery = true)
 	Integer lockCompare(@Param("userId") String userId);
 
+	/** 매물 삭제 때 지워질 행 — 지우기 전에 거래이력에 취소를 남기려고 같은 조건으로 읽는다 */
+	@Query("""
+			select t from TradeInfo t
+			 where t.sellerId = :sellerId and t.prodRegDate = :prodRegDate and t.prodId = :prodId and t.tradeType = :type
+			   and t.tradeStats in :stats
+			""")
+	List<TradeInfo> findByListingAndTypeAndStats(@Param("sellerId") String sellerId, @Param("prodRegDate") String prodRegDate,
+			@Param("prodId") String prodId,
+			@Param("type") TradeType type, @Param("stats") Collection<TradeStats> stats);
+
 	/** 매물 삭제 때 그 매물의 견적 단계 행을 모두 지운다 (구매요청·구매확정 행은 그대로 — 남아 있으면 TradeListingCleanup 이 삭제를 막는다) */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("""

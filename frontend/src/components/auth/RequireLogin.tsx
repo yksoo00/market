@@ -7,7 +7,7 @@ import { authApi } from "@/lib/api/auth";
 import { common } from "@/messages/common";
 
 // 로그인 안 됨으로 보는 코드. 그 외(서버 장애·네트워크)는 로그인된 사용자도 받을 수 있어 로그인 화면으로 보내지 않는다
-const NOT_LOGGED_IN = new Set(["UNAUTHORIZED", "UNAUTHENTICATED", "SESSION_EXPIRED"]);
+export const NOT_LOGGED_IN = new Set(["UNAUTHORIZED", "UNAUTHENTICATED", "SESSION_EXPIRED"]);
 
 /**
  * 로그인해야 쓰는 화면. 비로그인이면 로그인 화면으로 보내고 돌아올 경로를 next 로 넘긴다

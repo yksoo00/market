@@ -15,8 +15,9 @@ import lombok.Getter;
 import org.springframework.data.domain.Persistable;
 
 /**
- * 거래이력(TRD_TRADE_HISTORY). 구매확정된 거래만 1줄 — 취소는 쌓지 않는다. PK 는 정의서 (user_id 구매자, trade_id, trade_date)
- * (2026-10-27). PK 직접 채움이라 Persistable (TradeInfo 와 같은 이유)
+ * 거래이력(TRD_TRADE_HISTORY). 거래 상태가 바뀔 때마다 1줄 — 견적요청·수락·거절·구매요청·구매확정·취소 (2026-12-02, 장바구니·비교 제외).
+ * 쌓는 곳은 TradeHistoryRecorder 한 곳. PK 는 정의서 (user_id 구매자, trade_id, trade_date) (2026-10-27).
+ * PK 직접 채움이라 Persistable (TradeInfo 와 같은 이유)
  */
 @Entity
 @Table(name = "trd_trade_history")
@@ -56,6 +57,13 @@ public class TradeHistory implements Persistable<TradeHistoryId> {
 
 	private Integer tradeAmount;
 
+	/** 그 줄이 쌓인 때의 거래상태 라벨. 비어 있으면(2026-12-02 이전 줄) 구매확정 */
+	private String tradeStats;
+
+	private Integer adjustCount;
+
+	private String reqDeliDate;
+
 	private String spareCol;
 
 	protected TradeHistory() {
@@ -63,7 +71,7 @@ public class TradeHistory implements Persistable<TradeHistoryId> {
 
 	@Builder
 	private TradeHistory(String userId, String tradeId, String tradeDate, String prodId, TradeType tradeType, String sellerId,
-			Integer tradeUnitPrice, Integer tradeQuantity, Integer tradeAmount) {
+			Integer tradeUnitPrice, Integer tradeQuantity, Integer tradeAmount, String tradeStats, Integer adjustCount, String reqDeliDate) {
 		this.userId = userId;
 		this.tradeId = tradeId;
 		this.tradeDate = tradeDate;
@@ -73,6 +81,9 @@ public class TradeHistory implements Persistable<TradeHistoryId> {
 		this.tradeUnitPrice = tradeUnitPrice;
 		this.tradeQuantity = tradeQuantity;
 		this.tradeAmount = tradeAmount;
+		this.tradeStats = tradeStats;
+		this.adjustCount = adjustCount;
+		this.reqDeliDate = reqDeliDate;
 	}
 
 	@Override

@@ -119,13 +119,13 @@ class DevTableCascadeTest {
 	}
 
 	@Test
-	@DisplayName("미리보기: 매물을 지우면 같이 지워질 다른 테이블의 행 수(거래 2·장바구니 정보 1·거래이력 1)를 알려 준다 — 매물 자신은 세지 않는다")
+	@DisplayName("미리보기: 매물을 지우면 같이 지워질 다른 테이블의 행 수(거래 2·장바구니 정보 1·거래이력 2)를 알려 준다 — 매물 자신은 세지 않는다")
 	void relatedRowsOfListing() throws Exception {
 		mvc.perform(post("/api/v1/dev/tables/trd_prod_reg/rows/related").contentType(MediaType.APPLICATION_JSON).content(listingKey()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.related.trd_trade_info").value(2))
 			.andExpect(jsonPath("$.data.related.trd_cart_info").value(1))
-			.andExpect(jsonPath("$.data.related.trd_trade_history").value(1))
+			.andExpect(jsonPath("$.data.related.trd_trade_history").value(2))
 			.andExpect(jsonPath("$.data.related.trd_prod_reg").doesNotExist());
 		// 미리보기는 아무것도 지우지 않는다
 		assertThat(count("trd_prod_reg")).isEqualTo(1);
@@ -137,7 +137,7 @@ class DevTableCascadeTest {
 	void deletingListingCascadesToChildrenOnly() throws Exception {
 		mvc.perform(delete("/api/v1/dev/tables/trd_prod_reg/rows").contentType(MediaType.APPLICATION_JSON).content(listingKey()))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.data.deleted").value(5))
+			.andExpect(jsonPath("$.data.deleted").value(6))
 			.andExpect(jsonPath("$.data.tables.trd_prod_reg").value(1))
 			.andExpect(jsonPath("$.data.tables.trd_trade_info").value(2));
 		assertThat(count("trd_prod_reg")).isZero();
@@ -157,8 +157,8 @@ class DevTableCascadeTest {
 			.andExpect(status().isOk()).andExpect(jsonPath("$.data.deleted").value(2));
 		assertThat(count("trd_trade_info")).isEqualTo(1);
 		assertThat(count("trd_cart_info")).isZero();
-		// 거래(확정)와 그 거래이력, 매물은 그대로
-		assertThat(count("trd_trade_history")).isEqualTo(1);
+		// 거래(확정)와 그 거래이력(구매요청·구매확정 두 줄, 2026-12-02), 매물은 그대로
+		assertThat(count("trd_trade_history")).isEqualTo(2);
 		assertThat(count("trd_prod_reg")).isEqualTo(1);
 	}
 

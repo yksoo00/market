@@ -57,6 +57,8 @@ public class SecurityConfig {
 				.requestMatchers("/api/v1/dev/**").permitAll()
 				// TODO(사내 테스트용 게시판): 문의 게시판은 로그인 없이 읽는다(GET). 쓰기·수정·삭제는 아래 anyRequest 로 로그인 필요. 운영 공개 전 제거 (decisions.md 2026-11-18)
 				.requestMatchers(HttpMethod.GET, "/api/v1/inquiries", "/api/v1/inquiries/*").permitAll()
+				// 관리자 API: 로그인이 먼저(401). 관리자인지는 AdminInterceptor 가 403 으로 (2026-12-02)
+				.requestMatchers("/api/v1/admin/**").authenticated()
 				.anyRequest().authenticated())
 			.exceptionHandling(e -> e
 				.authenticationEntryPoint((req, res, ex) -> write(res, json, ErrorCode.UNAUTHENTICATED))

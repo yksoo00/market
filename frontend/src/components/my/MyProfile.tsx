@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TrustTemperature } from "@/components/common/TrustTemperature";
 import { authApi } from "@/lib/api/auth";
 import { initialOf } from "@/lib/userMenu";
 import { my } from "@/messages/my";
@@ -33,7 +34,7 @@ export function MyProfile() {
       >
         {initialOf(profile.nickname)}
       </span>
-      <div className="min-w-0 flex flex-col gap-1">
+      <div className="min-w-0 flex-1 flex flex-col gap-1">
         <span className="truncate text-[17px] font-bold text-ink" title={profile.nickname}>
           {profile.nickname}
         </span>
@@ -45,6 +46,7 @@ export function MyProfile() {
           {business ? my.menu.business : my.menu.personal}
         </span>
       </div>
+      <TrustTemperature />
     </div>
   );
 }

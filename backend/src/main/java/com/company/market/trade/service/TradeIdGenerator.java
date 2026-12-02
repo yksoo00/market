@@ -2,10 +2,13 @@ package com.company.market.trade.service;
 
 import java.time.Clock;
 import java.time.format.DateTimeFormatter;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 import com.company.market.common.exception.ApiException;
 import com.company.market.common.exception.ErrorCode;
 import com.company.market.common.time.KoreanDates;
+import com.company.market.trade.repository.TradeHistoryRepository;
 import com.company.market.trade.repository.TradeInfoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,6 +32,9 @@ public class TradeIdGenerator {
 
 	private final TradeInfoRepository trades;
 
+	/** 취소하면 거래정보 행이 지워지지만 이력에는 번호가 남는다 — 두 곳의 최댓값을 모두 본다 (2026-12-02) */
+	private final TradeHistoryRepository histories;
+
 	private final JdbcTemplate jdbc;
 
 	private final Clock clock;
@@ -37,8 +43,11 @@ public class TradeIdGenerator {
 	public String next() {
 		String prefix = KoreanDates.now(clock).format(PREFIX_FORMAT);
 		jdbc.queryForList("select pg_advisory_xact_lock(hashtext('trade_id:' || ?))", prefix);
-		int sequence = trades.findMaxTradeIdBetween(prefix + "000", prefix + "999")
-			.map(max -> Integer.parseInt(max.substring(prefix.length())) + 1)
+		int sequence = Stream.of(trades.findMaxTradeIdBetween(prefix + "000", prefix + "999"),
+				histories.findMaxTradeIdBetween(prefix + "000", prefix + "999"))
+			.flatMap(Optional::stream)
+			.mapToInt(max -> Integer.parseInt(max.substring(prefix.length())) + 1)
+			.max()
 			.orElse(1);
 		if (sequence > MAX_SEQUENCE) {
 			throw new ApiException(ErrorCode.TRADE_ID_EXHAUSTED);
