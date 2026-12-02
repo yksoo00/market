@@ -165,6 +165,7 @@ class InquiryApiTest {
 			.andExpect(jsonPath("$.data.title").value("제목"))
 			.andExpect(jsonPath("$.data.content").value("내용"))
 			.andExpect(jsonPath("$.data.authorUid").doesNotExist())
+			.andExpect(jsonPath("$.data.authorUserId").doesNotExist())
 			.andExpect(jsonPath("$.data.author").doesNotExist());
 	}
 

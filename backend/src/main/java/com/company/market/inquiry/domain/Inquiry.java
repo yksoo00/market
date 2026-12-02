@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 문의 글 (사내 테스트용 게시판, 스펙 2026-11-18-inquiry-board-design.md). 작성자 uid 는 수정·삭제 권한 검사에만 쓰고 응답에 내지 않는다.
- * authorUid 가 없는 글은 작성자 기록 전(익명 시절)에 쓴 글이다 — 아무도 수정할 수 없고 관리자만 지운다.
+ * authorUserId 가 없는 글은 작성자 기록 전(익명 시절)에 쓴 글이다 — 아무도 수정할 수 없고 관리자만 지운다.
  * TODO(사내 테스트용 게시판): 운영 공개 전 제거 (decisions.md 2026-11-18)
  */
 @Entity
@@ -23,11 +23,11 @@ public class Inquiry extends BaseEntity {
 
 	private String content;
 
-	private String authorUid;
+	private String authorUserId;
 
-	public static Inquiry create(String authorUid, String title, String content) {
+	public static Inquiry create(String authorUserId, String title, String content) {
 		Inquiry inquiry = new Inquiry();
-		inquiry.authorUid = authorUid;
+		inquiry.authorUserId = authorUserId;
 		inquiry.title = title;
 		inquiry.content = content;
 		return inquiry;
@@ -38,8 +38,8 @@ public class Inquiry extends BaseEntity {
 		this.content = content;
 	}
 
-	public boolean isAuthor(String uid) {
-		return authorUid != null && authorUid.equals(uid);
+	public boolean isAuthor(String userId) {
+		return authorUserId != null && authorUserId.equals(userId);
 	}
 
 }

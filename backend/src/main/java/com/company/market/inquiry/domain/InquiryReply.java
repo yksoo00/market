@@ -20,11 +20,11 @@ public class InquiryReply extends BaseEntity {
 
 	private String content;
 
-	private String authorUid;
+	private String authorUserId;
 
-	public static InquiryReply create(String authorUid, UUID inquiryId, String content) {
+	public static InquiryReply create(String authorUserId, UUID inquiryId, String content) {
 		InquiryReply reply = new InquiryReply();
-		reply.authorUid = authorUid;
+		reply.authorUserId = authorUserId;
 		reply.inquiryId = inquiryId;
 		reply.content = content;
 		return reply;
@@ -34,8 +34,8 @@ public class InquiryReply extends BaseEntity {
 		this.content = content;
 	}
 
-	public boolean isAuthor(String uid) {
-		return authorUid != null && authorUid.equals(uid);
+	public boolean isAuthor(String userId) {
+		return authorUserId != null && authorUserId.equals(userId);
 	}
 
 }
