@@ -440,6 +440,8 @@ public class TradeService {
 			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
 		}
 		TradeInfo adjusted = trades.findByTradeId(tradeId).orElseThrow(() -> new ApiException(ErrorCode.TRADE_NOT_FOUND));
+		// 조정도 이력에 견적요청 한 줄 — 새 단가·납품희망일·조정회수로, 거래정보 거래일시(48·72시간 기준)도 이때로 새로 쓴다 (2026-12-02)
+		historyRecorder.record(adjusted, TradeStats.QUOTE_REQUESTED);
 		TradeResponse response = respond(me, adjusted, TradeStats.QUOTE_REQUESTED);
 		// 갱신 쿼리가 영속성 컨텍스트를 비워 trade 는 갱신 전 값 그대로다 — 이전 값은 거기서, 새 값은 다시 읽은 행에서
 		events.publishEvent(new TradeMailEvent(Kind.QUOTE_ADJUSTED, tradeId, adjusted.getUserId(), adjusted.getSellerId(), me,

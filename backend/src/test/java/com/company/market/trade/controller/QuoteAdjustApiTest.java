@@ -1,5 +1,6 @@
 package com.company.market.trade.controller;
 
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -183,6 +184,51 @@ class QuoteAdjustApiTest {
 
 	private int stockOf(String regDate) {
 		return jdbc.queryForObject("select stock_quantity from trd_prod_reg where reg_date = ?", Integer.class, regDate);
+	}
+
+	/** 그 거래가 이력에 지나온 줄 (쌓인 순서) — [거래상태, 조정회수, 단가, 납품희망일] (2026-12-02 거래 이력) */
+	private List<List<Object>> trail(String tradeId) {
+		return jdbc.queryForList("select trade_stats, adjust_count, trade_unit_price, req_deli_date from trd_trade_history "
+				+ "where trade_id = ? order by trade_date", tradeId).stream()
+			.map(r -> List.of(r.get("trade_stats"), r.get("adjust_count"), r.get("trade_unit_price"), r.get("req_deli_date")))
+			.toList();
+	}
+
+	@Test
+	@DisplayName("조정마다 이력에 견적요청 한 줄 — 그때의 조정회수·단가·납품희망일, 마지막은 구매자 수락. 거래정보 거래일시는 마지막 줄과 같다")
+	void adjustmentsLeaveTrail() throws Exception {
+		String id = quoted(1);
+		adjust(seller, id, 900, "20991130", 0).andExpect(status().isOk());
+		adjust(buyer, id, 850, "20991201", 1).andExpect(status().isOk());
+		adjust(seller, id, 870, "20991201", 2).andExpect(status().isOk());
+		reply(buyer, id, "accept", 3).andExpect(status().isOk());
+
+		assertThat(trail(id)).containsExactly(
+				List.of("견적요청", 0, 800, "20991130"),
+				List.of("견적요청", 1, 900, "20991130"),
+				List.of("견적요청", 2, 850, "20991201"),
+				List.of("견적요청", 3, 870, "20991201"),
+				List.of("견적수락", 3, 870, "20991201"));
+		assertThat(column(id, "trade_date")).isEqualTo(
+				jdbc.queryForObject("select max(trade_date) from trd_trade_history where trade_id = ?", String.class, id));
+	}
+
+	@Test
+	@DisplayName("협상 중 거절·취소도 그때의 조정회수로 남는다")
+	void rejectAndCancelDuringNegotiationLeaveTrail() throws Exception {
+		String rejected = quoted(1);
+		adjust(seller, rejected, 900, "20991130", 0).andExpect(status().isOk());
+		reply(buyer, rejected, "reject", 1).andExpect(status().isOk());
+		assertThat(trail(rejected)).containsExactly(
+				List.of("견적요청", 0, 800, "20991130"), List.of("견적요청", 1, 900, "20991130"), List.of("견적거절", 1, 900, "20991130"));
+
+		// 거절 뒤 재요청은 새 협상 — 조정회수 0 으로 돌아간다
+		quotes(buyer, item(sellerId, REG_A, 700, 1, "20991130")).andExpect(status().isCreated());
+		adjust(seller, rejected, 800, "20991130", 0).andExpect(status().isOk());
+		cancel(seller, rejected).andExpect(status().isNoContent());
+		assertThat(trail(rejected)).containsExactly(
+				List.of("견적요청", 0, 800, "20991130"), List.of("견적요청", 1, 900, "20991130"), List.of("견적거절", 1, 900, "20991130"),
+				List.of("견적요청", 0, 700, "20991130"), List.of("견적요청", 1, 800, "20991130"), List.of("취소", 1, 800, "20991130"));
 	}
 
 	@Test
