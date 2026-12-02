@@ -562,7 +562,56 @@ class ListingApiTest {
 		jdbc.update("update trd_prod_reg set prod_state = '중고' where user_id = ? and reg_date = ?", userId, regDate);
 		patchListing(regDate, "{\"stockQuantity\":1}").andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.usePeriod").isString());
-		patchListing(regDate, "{\"stockQuantity\":1,\"usePeriod\":14}").andExpect(status().isOk());
+		patchListing(regDate, "{\"stockQuantity\":1,\"seenStockQuantity\":1,\"usePeriod\":14}").andExpect(status().isOk());
+	}
+
+	/** 재고 10(판매수량 10)인 매물 — 재고 수정 충돌 테스트용 */
+	private String listingWithStock10() throws Exception {
+		String regDate = createListing(authCookie);
+		jdbc.update("update trd_prod_reg set sales_quantity = 10, stock_quantity = 10 where user_id = ? and reg_date = ?", userId, regDate);
+		return regDate;
+	}
+
+	private int stockOf(String regDate) {
+		return jdbc.queryForObject("select stock_quantity from trd_prod_reg where user_id = ? and reg_date = ?", Integer.class, userId, regDate);
+	}
+
+	@Test
+	@DisplayName("재고를 고칠 때 본 재고가 지금과 다르면 409 — 재고는 그대로")
+	void stockEditWithStaleSeenStockRejected() throws Exception {
+		String regDate = listingWithStock10();
+		// 수정 화면을 연 뒤 다른 구매자가 3개를 묶었다 (재고 10 → 7)
+		jdbc.update("update trd_prod_reg set stock_quantity = 7 where user_id = ? and reg_date = ?", userId, regDate);
+		patchListing(regDate, "{\"stockQuantity\":12,\"seenStockQuantity\":10}").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("LISTING_STOCK_CHANGED"));
+		assertThat(stockOf(regDate)).isEqualTo(7);
+	}
+
+	@Test
+	@DisplayName("본 재고가 지금과 같으면 재고 수정이 된다")
+	void stockEditWithSeenStockApplied() throws Exception {
+		String regDate = listingWithStock10();
+		patchListing(regDate, "{\"stockQuantity\":8,\"seenStockQuantity\":10}").andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.stockQuantity").value(8));
+		assertThat(stockOf(regDate)).isEqualTo(8);
+	}
+
+	@Test
+	@DisplayName("재고를 바꾸는데 본 재고가 없으면 409 — 안전한 쪽으로 거절")
+	void stockEditWithoutSeenStockRejected() throws Exception {
+		String regDate = listingWithStock10();
+		patchListing(regDate, "{\"stockQuantity\":8}").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("LISTING_STOCK_CHANGED"));
+		assertThat(stockOf(regDate)).isEqualTo(10);
+	}
+
+	@Test
+	@DisplayName("재고를 안 바꾼 수정은 본 재고 없이도 통과 — 재고가 바뀌어 있어도 건드리지 않는다")
+	void editWithoutStockChangeIgnoresStock() throws Exception {
+		String regDate = listingWithStock10();
+		jdbc.update("update trd_prod_reg set stock_quantity = 7 where user_id = ? and reg_date = ?", userId, regDate);
+		patchListing(regDate, "{\"salesUnitPrice\":600000}").andExpect(status().isOk());
+		assertThat(stockOf(regDate)).isEqualTo(7);
 	}
 
 	@Test

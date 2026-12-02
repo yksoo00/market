@@ -9,7 +9,7 @@ export interface CartItem {
   orderQuantity: number;
   reqDeliDate: string;
   remarks: string | null;
-  /** 담은 시각 yyyyMMddHHmmss (UTC). 장바구니는 담은 지 1시간 뒤 자동으로 빠진다 */
+  /** 담은 시각 yyyyMMddHHmmss (UTC). 장바구니는 담은 지 30분 뒤 자동으로 빠진다 */
   addedAt: string;
   listing: ListingSearchItem;
 }

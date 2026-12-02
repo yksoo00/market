@@ -232,6 +232,12 @@ public class ListingService {
 			events.publishEvent(new ListingTermsChangingEvent(listing.getUserId(), listing.getRegDate(), listing.getProdId(),
 					prodStateChanged, deliveryDateChanged));
 		}
+		// 재고는 구매·견적 수락·장바구니·취소로 계속 바뀌는 "묶인 수량을 뺀 남은 재고"다. 수정은 입력한 숫자를 그대로 저장하므로, 수정 화면이
+		// 읽은 값이 지금(위에서 잠근 행)과 같을 때만 고친다 — 아니면 그사이의 거래가 덮어써져 사라진다 (2026-12-02).
+		// 입력 오류(400)가 먼저 나가도록 검증 뒤에 둔다. 값이 없으면 거절하는 쪽이 안전하다 (비어 있던 옛 매물은 둘 다 null 이라 통과)
+		if (req.stockQuantity() != null && !Objects.equals(req.seenStockQuantity(), listing.getStockQuantity())) {
+			throw new ApiException(ErrorCode.LISTING_STOCK_CHANGED);
+		}
 
 		if (req.categoryCode() != null) {
 			categories.resolveMinor(req.categoryCode());

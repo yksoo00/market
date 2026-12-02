@@ -100,6 +100,10 @@ public class TradeService {
 		if (listing.completed()) {
 			throw new ApiException(ErrorCode.LISTING_COMPLETED);
 		}
+		// 매물을 잠근 채로 비교한다 — 화면을 연 뒤 판매자가 단가를 바꿨으면(오르든 내리든) 새 단가를 보고 다시 정하게 한다 (2026-12-02)
+		if (!Objects.equals(req.seenUnitPrice(), listing.salesUnitPrice())) {
+			throw new ApiException(ErrorCode.TRADE_PRICE_CHANGED);
+		}
 		String reqDeliDate = req.reqDeliDate();
 		rules.validate(listing, req.orderQuantity(), reqDeliDate);
 		// 장바구니에서 누른 구매면 그 줄(cartTradeId)이 구매요청이 된다 — 같은 매물이 여러 줄이라 줄을 가리켜야 한다. 직접 구매는 새 거래.

@@ -153,7 +153,7 @@ class TradeMailTest {
 
 	private ResultActions purchase() throws Exception {
 		return mvc.perform(post("/api/v1/trades").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
-			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":2,\"reqDeliDate\":\"2099-12-31\"}".formatted(sellerId, REG)));
+			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":2,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(sellerId, REG)));
 	}
 
 	private String purchaseId() {
