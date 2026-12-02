@@ -1,5 +1,6 @@
 package com.company.market.trade.service;
 
+import com.company.market.TestUsers;
 import com.company.market.TestUids;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -65,12 +66,16 @@ class CartBulkServiceTest {
 	@BeforeEach
 	void setUp() {
 		cleanUp();
+		TestUsers.uid(jdbc, sellerA);
+		TestUsers.uid(jdbc, sellerB);
+		TestUsers.uid(jdbc, sellerC);
 		alt = products.findOrCreate(draft("구매검사 대체품 X", "Acme", null));
 		main = products.findOrCreate(draft("구매검사 원품 A", "Acme", "구매검사 대체품 X"));
 	}
 
 	@AfterEach
 	void cleanUp() {
+		jdbc.update("delete from trd_user_info where user_id like 'ut%'");
 		jdbc.update("delete from trd_prod_reg where user_id in (?, ?, ?, ?)", buyer, sellerA, sellerB, sellerC);
 		jdbc.update("delete from trd_prod_master where prod_name like '구매검사 %'");
 	}
@@ -101,8 +106,8 @@ class CartBulkServiceTest {
 		return service.check(buyer, List.of(row)).results().get(0);
 	}
 
-	private static ListingOption option(CartBulkRowResult r, String seller) {
-		return r.options().stream().filter(o -> o.sellerId().equals(seller.toString())).findFirst().orElseThrow();
+	private ListingOption option(CartBulkRowResult r, String seller) {
+		return r.options().stream().filter(o -> TestUsers.uid(jdbc, seller).equals(o.sellerId())).findFirst().orElseThrow();
 	}
 
 	@Test
@@ -117,7 +122,7 @@ class CartBulkServiceTest {
 		assertThat(r.status()).isEqualTo(Status.CHOOSE);
 		assertThat(r.chosen()).isNull();
 		assertThat(r.options()).hasSize(3);
-		assertThat(recommended(r)).isEqualTo(sellerB.toString());
+		assertThat(recommended(r)).isEqualTo(TestUsers.uid(jdbc, sellerB));
 		assertThat(option(r, sellerC).reason()).contains("재고");
 		assertThat(option(r, sellerA).reason()).isNull();
 		assertThat(r.substituted()).isFalse();
@@ -129,18 +134,19 @@ class CartBulkServiceTest {
 	void tieBreak() {
 		listing(sellerA, "20261105100000", main, 900, 5, 1, 1, false);
 		listing(sellerB, "20261105100001", main, 900, 8, 1, 1, false);
-		assertThat(recommended(only(row(2, "구매검사 원품 A", "3")))).isEqualTo(sellerB.toString());
+		assertThat(recommended(only(row(2, "구매검사 원품 A", "3")))).isEqualTo(TestUsers.uid(jdbc, sellerB));
 
 		cleanUp();
 		setUp();
 		listing(sellerA, "20261105100000", main, 900, 5, 1, 1, false);
 		listing(sellerB, "20261105100001", main, 900, 5, 1, 1, false);
-		assertThat(recommended(only(row(2, "구매검사 원품 A", "3")))).isEqualTo(sellerA.toString());
+		assertThat(recommended(only(row(2, "구매검사 원품 A", "3")))).isEqualTo(TestUsers.uid(jdbc, sellerA));
 	}
 
 	@Test
 	@DisplayName("못 사는 매물은 빼지 않고 사유를 남긴다: 최소주문량·주문단위·내 매물·거래완료")
 	void reasons() {
+		TestUsers.uid(jdbc, buyer); // 내 매물 — 구매자도 판매자라 uid 가 있어야 옵션을 찾는다
 		listing(sellerA, "20261105100000", main, 1000, 50, 5, 1, false); // 최소주문량 5
 		listing(sellerB, "20261105100001", main, 1000, 50, 1, 2, false); // 주문단위 2
 		listing(buyer, "20261105100002", main, 1000, 50, 1, 1, false); // 내 매물
@@ -229,7 +235,7 @@ class CartBulkServiceTest {
 		assertThat(r.chosen()).isNull();
 		assertThat(r.alternatives()).hasSize(1);
 		assertThat(r.alternatives().get(0).prodId()).isEqualTo(alt.getProdId());
-		assertThat(r.alternatives().get(0).options()).extracting(ListingOption::sellerId).containsExactly(sellerA.toString());
+		assertThat(r.alternatives().get(0).options()).extracting(ListingOption::sellerId).containsExactly(TestUsers.uid(jdbc, sellerA));
 		assertThat(r.substituted()).isFalse();
 	}
 
@@ -241,9 +247,9 @@ class CartBulkServiceTest {
 
 		assertThat(only(row(2, "구매검사 원품 A", "3")).alternatives()).isEmpty();
 
-		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 원품 A", "Acme", null, "3", "2099-12-31", null, sellerB.toString(), "20261105100001", null, null, null, null, null, null, null, null);
+		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 원품 A", "Acme", null, "3", "2099-12-31", null, TestUsers.uid(jdbc, sellerB), "20261105100001", null, null, null, null, null, null, null, null);
 		CartBulkRowResult r = only(pick);
-		assertThat(r.chosen().sellerId()).isEqualTo(sellerB.toString());
+		assertThat(r.chosen().sellerId()).isEqualTo(TestUsers.uid(jdbc, sellerB));
 		assertThat(r.substituted()).isTrue();
 	}
 
@@ -251,12 +257,12 @@ class CartBulkServiceTest {
 	@DisplayName("대체 매물을 고르면 chosen 이 되고 substituted — 서버가 판단한다")
 	void choosingAlternative() {
 		listing(sellerA, "20261105100000", alt, 700, 5, 1, 1, false);
-		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 원품 A", "Acme", null, "3", "2099-12-31", null, sellerA.toString(), "20261105100000", null, null, null, null, null, null, null, null);
+		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 원품 A", "Acme", null, "3", "2099-12-31", null, TestUsers.uid(jdbc, sellerA), "20261105100000", null, null, null, null, null, null, null, null);
 
 		CartBulkRowResult r = only(pick);
 
 		assertThat(r.status()).isEqualTo(Status.AVAILABLE);
-		assertThat(r.chosen().sellerId()).isEqualTo(sellerA.toString());
+		assertThat(r.chosen().sellerId()).isEqualTo(TestUsers.uid(jdbc, sellerA));
 		assertThat(r.substituted()).isTrue();
 	}
 
@@ -264,7 +270,7 @@ class CartBulkServiceTest {
 	@DisplayName("고른 매물이 후보에 없으면 다른 매물로 바꾸지 않고 listing 오류")
 	void unknownChoice() {
 		listing(sellerA, "20261105100000", main, 1000, 5, 1, 1, false);
-		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 원품 A", "Acme", null, "3", "2099-12-31", null, sellerB.toString(), "20261105100999", null, null, null, null, null, null, null, null);
+		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 원품 A", "Acme", null, "3", "2099-12-31", null, TestUsers.uid(jdbc, sellerB), "20261105100999", null, null, null, null, null, null, null, null);
 
 		CartBulkRowResult r = only(pick);
 
@@ -277,7 +283,7 @@ class CartBulkServiceTest {
 	@DisplayName("고른 매물이 못 사게 바뀌었으면 그 사유가 listing 오류")
 	void choiceNoLongerBuyable() {
 		listing(sellerA, "20261105100000", main, 1000, 2, 1, 1, false); // 수량 3 에 재고 2
-		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 원품 A", "Acme", null, "3", "2099-12-31", null, sellerA.toString(), "20261105100000", null, null, null, null, null, null, null, null);
+		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 원품 A", "Acme", null, "3", "2099-12-31", null, TestUsers.uid(jdbc, sellerA), "20261105100000", null, null, null, null, null, null, null, null);
 
 		CartBulkRowResult r = only(pick);
 
@@ -290,9 +296,9 @@ class CartBulkServiceTest {
 	void choiceOverridesDefault() {
 		listing(sellerA, "20261105100000", main, 1000, 5, 1, 1, false);
 		listing(sellerB, "20261105100001", main, 900, 5, 1, 1, false);
-		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 원품 A", "Acme", null, "3", "2099-12-31", null, sellerA.toString(), "20261105100000", null, null, null, null, null, null, null, null);
+		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 원품 A", "Acme", null, "3", "2099-12-31", null, TestUsers.uid(jdbc, sellerA), "20261105100000", null, null, null, null, null, null, null, null);
 
-		assertThat(only(pick).chosen().sellerId()).isEqualTo(sellerA.toString());
+		assertThat(only(pick).chosen().sellerId()).isEqualTo(TestUsers.uid(jdbc, sellerA));
 	}
 
 	@Test
@@ -396,7 +402,7 @@ class CartBulkServiceTest {
 		Product b = withClassNo("구매검사 합침 J", "Acme", "PD-0002");
 		listing(sellerA, "20261105100000", a, 1000, 5, 1, 1, false);
 		listing(sellerB, "20261105100001", b, 900, 5, 1, 1, false);
-		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 합침 J", "Acme", null, "3", "2099-12-31", null, sellerA.toString(), "20261105100000", null, null, null, null, null, null, null, null);
+		CartBulkRowDto pick = new CartBulkRowDto(2, null, "구매검사 합침 J", "Acme", null, "3", "2099-12-31", null, TestUsers.uid(jdbc, sellerA), "20261105100000", null, null, null, null, null, null, null, null);
 
 		CartBulkRowResult r = only(pick);
 

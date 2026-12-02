@@ -402,7 +402,7 @@ public class CartBulkService {
 	}
 
 	private static boolean same(ListingOption o, String sellerId, String regDate) {
-		return o.sellerId().equalsIgnoreCase(sellerId) && o.regDate().equals(regDate);
+		return o.sellerId() != null && o.sellerId().equalsIgnoreCase(sellerId) && o.regDate().equals(regDate);
 	}
 
 	/** 수량. 비면 필수, 글자면 형식 오류, 1~100,000 밖은 범위 오류(큰 수도 정수 형식 오류가 아니라 범위 오류로). 쉼표("1,000")는 허용 */
