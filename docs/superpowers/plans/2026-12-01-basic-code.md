@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** `trd_basic_code` 테이블을 만들고 코드 24줄을 넣는다.
+**Goal:** `trd_basic_code` 테이블을 만들고 코드 31줄을 넣는다.
 
 **Architecture:** Flyway 마이그레이션 두 개만 추가한다. 애플리케이션 코드(엔티티·API·화면)는 바꾸지 않는다.
 
 **Tech Stack:** Flyway, PostgreSQL 16, JUnit + Testcontainers(`JdbcTemplate`)
 
-**Spec:** `docs/superpowers/specs/2026-12-01-basic-code-design.md` (컬럼·24줄 값의 원본은 `docs/data-model.md` "기초코드" 절)
+**Spec:** `docs/superpowers/specs/2026-12-01-basic-code-design.md` (컬럼·31줄 값의 원본은 `docs/data-model.md` "기초코드" 절)
 
 ## Global Constraints
 
@@ -55,7 +55,7 @@ void tableHasDefinedShape() {
 }
 
 @Test
-@DisplayName("코드 24줄이 있다")
+@DisplayName("코드 31줄이 구분·종류·코드·이름까지 정해진 값이다")
 void seedRows() {
 	assertThat(jdbc.queryForList("select code_class_eng || ':' || code_id || '=' || code_name from trd_basic_code", String.class))
 		.containsExactlyInAnyOrder(
@@ -70,7 +70,7 @@ void seedRows() {
 				"CART_TYPE:1=비교용", "CART_TYPE:2=장바구니");
 	assertThat(jdbc.queryForObject("select count(*) from trd_basic_code where is_usage = 'Y' "
 			+ "and dt_reg ~ '^[0-9]{14}$' and spare_col is null and code_class_kor is not null "
-			+ "and code_type_kor is not null", Integer.class)).isEqualTo(24);
+			+ "and code_type_kor is not null", Integer.class)).isEqualTo(31);
 }
 ```
 
@@ -78,7 +78,7 @@ void seedRows() {
 
 - [ ] **Step 4: 마이그레이션 두 개 작성**
   - 생성: 컬럼은 `docs/data-model.md` 표 그대로, `comment on column` 에 논리명(기존 `V202611051100` 방식). 파일 주석에 정의서와 다른 점, `-- 되돌리기: drop table trd_basic_code;`
-  - 데이터: `insert` 24줄. 영어·한글 종류 이름과 `code_class_kor` 는 `docs/data-model.md` 표 값. `TRADE_STATS` 의 `code_type_kor` 는 `code_name` 과 같다. `dt_reg` 는 `to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS')`. 파일 주석에 `-- 되돌리기: delete from trd_basic_code;`
+  - 데이터: `insert` 31줄. 영어·한글 종류 이름과 `code_class_kor` 는 `docs/data-model.md` 표 값. `TRADE_STATS` 의 `code_type_kor` 는 `code_name` 과 같다. `dt_reg` 는 `to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS')`. 파일 주석에 `-- 되돌리기: delete from trd_basic_code;`
 
 - [ ] **Step 5: 통과 확인** — Step 3 명령. 기대: PASS (2 tests).
 
