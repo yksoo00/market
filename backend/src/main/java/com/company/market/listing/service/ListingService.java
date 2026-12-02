@@ -223,6 +223,15 @@ public class ListingService {
 		if (effectiveMinOrderQuantity > effectiveSalesQuantity) {
 			throw new ValidationException(Map.of("minOrderQuantity", "최소주문량은 판매수량을 넘을 수 없습니다."));
 		}
+		// 상품 상태·제공가능일이 실제로 바뀔 때만 거래 쪽에 알린다 — 수락된 견적·구매요청이 있으면 거래 도메인이 예외로 막는다 (2026-12-02).
+		// 같은 값을 다시 보내는 건 바뀐 게 아니다
+		boolean prodStateChanged = req.prodState() != null && !req.prodState().equals(listing.getProdState());
+		boolean deliveryDateChanged = req.deliveryDate() != null
+				&& !Objects.equals(req.deliveryDate(), KoreanDates.normalizeDateOrKeep(listing.getDeliveryDate()));
+		if (prodStateChanged || deliveryDateChanged) {
+			events.publishEvent(new ListingTermsChangingEvent(listing.getUserId(), listing.getRegDate(), listing.getProdId(),
+					prodStateChanged, deliveryDateChanged));
+		}
 
 		if (req.categoryCode() != null) {
 			categories.resolveMinor(req.categoryCode());
