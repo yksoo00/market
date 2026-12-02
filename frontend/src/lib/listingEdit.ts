@@ -85,6 +85,8 @@ export function diffToUpdateRequest(initial: ListingEditValues, current: Listing
   for (const key of numberFields) {
     if (initial[key] !== current[key]) req[key] = Number(current[key]);
   }
+  // 재고는 구매·취소로 계속 바뀌는 값이라 "이 값에서 고친다"를 같이 보낸다 — 서버가 지금 재고와 다르면 거절한다. 처음 재고가 비어 있던 옛 매물은 보낼 값이 없다
+  if (req.stockQuantity !== undefined && initial.stockQuantity !== "") req.seenStockQuantity = Number(initial.stockQuantity);
   // 설명은 폼이 앞뒤 공백을 잘라 보내므로(zod trim) 같은 기준으로 비교한다 — 공백만 바꾼 걸 "바뀜"으로 보면 [저장]이 켜지는데 보낼 게 없다
   const trimmed = { ...current, description: current.description.trim() };
   for (const key of textFields) {

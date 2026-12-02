@@ -562,7 +562,56 @@ class ListingApiTest {
 		jdbc.update("update trd_prod_reg set prod_state = '중고' where user_id = ? and reg_date = ?", userId, regDate);
 		patchListing(regDate, "{\"stockQuantity\":1}").andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.usePeriod").isString());
-		patchListing(regDate, "{\"stockQuantity\":1,\"usePeriod\":14}").andExpect(status().isOk());
+		patchListing(regDate, "{\"stockQuantity\":1,\"seenStockQuantity\":1,\"usePeriod\":14}").andExpect(status().isOk());
+	}
+
+	/** 재고 10(판매수량 10)인 매물 — 재고 수정 충돌 테스트용 */
+	private String listingWithStock10() throws Exception {
+		String regDate = createListing(authCookie);
+		jdbc.update("update trd_prod_reg set sales_quantity = 10, stock_quantity = 10 where user_id = ? and reg_date = ?", userId, regDate);
+		return regDate;
+	}
+
+	private int stockOf(String regDate) {
+		return jdbc.queryForObject("select stock_quantity from trd_prod_reg where user_id = ? and reg_date = ?", Integer.class, userId, regDate);
+	}
+
+	@Test
+	@DisplayName("재고를 고칠 때 본 재고가 지금과 다르면 409 — 재고는 그대로")
+	void stockEditWithStaleSeenStockRejected() throws Exception {
+		String regDate = listingWithStock10();
+		// 수정 화면을 연 뒤 다른 구매자가 3개를 묶었다 (재고 10 → 7)
+		jdbc.update("update trd_prod_reg set stock_quantity = 7 where user_id = ? and reg_date = ?", userId, regDate);
+		patchListing(regDate, "{\"stockQuantity\":12,\"seenStockQuantity\":10}").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("LISTING_STOCK_CHANGED"));
+		assertThat(stockOf(regDate)).isEqualTo(7);
+	}
+
+	@Test
+	@DisplayName("본 재고가 지금과 같으면 재고 수정이 된다")
+	void stockEditWithSeenStockApplied() throws Exception {
+		String regDate = listingWithStock10();
+		patchListing(regDate, "{\"stockQuantity\":8,\"seenStockQuantity\":10}").andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.stockQuantity").value(8));
+		assertThat(stockOf(regDate)).isEqualTo(8);
+	}
+
+	@Test
+	@DisplayName("재고를 바꾸는데 본 재고가 없으면 409 — 안전한 쪽으로 거절")
+	void stockEditWithoutSeenStockRejected() throws Exception {
+		String regDate = listingWithStock10();
+		patchListing(regDate, "{\"stockQuantity\":8}").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("LISTING_STOCK_CHANGED"));
+		assertThat(stockOf(regDate)).isEqualTo(10);
+	}
+
+	@Test
+	@DisplayName("재고를 안 바꾼 수정은 본 재고 없이도 통과 — 재고가 바뀌어 있어도 건드리지 않는다")
+	void editWithoutStockChangeIgnoresStock() throws Exception {
+		String regDate = listingWithStock10();
+		jdbc.update("update trd_prod_reg set stock_quantity = 7 where user_id = ? and reg_date = ?", userId, regDate);
+		patchListing(regDate, "{\"salesUnitPrice\":600000}").andExpect(status().isOk());
+		assertThat(stockOf(regDate)).isEqualTo(7);
 	}
 
 	@Test
@@ -1126,6 +1175,82 @@ class ListingApiTest {
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("LISTING_HAS_TRADES"));
 		assertThat(jdbc.queryForObject("select count(*) from trd_trade_info", Integer.class)).isEqualTo(1);
+	}
+
+	// ---- 거래 중인 매물의 상품·조건 잠금 (2026-12-02) ----
+
+	/** 그 매물을 가리키는 거래 행 하나 (구매자 = 다른 사용자) */
+	private void insertTrade(String tradeId, String tradeType, String stats, String regDate) {
+		jdbc.update("""
+				insert into trd_trade_info (user_id, trade_id, trade_type, seller_id, prod_reg_date, prod_id, order_unit_price,
+					order_quantity, prov_date, req_deli_date, trade_stats)
+				values (?, ?, ?, ?, ?, ?, 500000, 1, '2099-12-31', '2099-12-31', ?)
+				""", userIdOf(otherUserCookie()), tradeId, tradeType, userId, regDate, prodIdOf(regDate), stats);
+	}
+
+	@Test
+	@DisplayName("구매요청·수락된 견적·구매확정이 있으면 상품 이름·제조사를 바꿀 수 없다 — 409, 매물과 거래 행의 상품 그대로")
+	void productLockedByPurchaseStageTrades() throws Exception {
+		String regDate = createListing(authCookie);
+		String prodId = prodIdOf(regDate);
+		String[][] locking = { { "거래", "구매요청" }, { "견적조정", "견적수락" }, { "거래", "구매확정" } };
+		for (String[] row : locking) {
+			insertTrade("26120210001", row[0], row[1], regDate);
+			patchListing(regDate, "{\"prodName\":\"바꾼 상품 이름\",\"prodBrand\":\"삼성\"}").andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("LISTING_PRODUCT_LOCKED"));
+			assertThat(prodIdOf(regDate)).as(row[1]).isEqualTo(prodId);
+			assertThat(jdbc.queryForObject("select prod_id from trd_trade_info where trade_id = '26120210001'", String.class)).isEqualTo(prodId);
+			jdbc.update("delete from trd_trade_info");
+		}
+	}
+
+	@Test
+	@DisplayName("견적요청·장바구니·비교용만 있으면 상품을 바꿀 수 있고 그 행들도 새 상품을 따라간다")
+	void productChangeAllowedWithoutPurchaseStageTrades() throws Exception {
+		String regDate = createListing(authCookie);
+		insertTrade("26120210002", "견적조정", "견적요청", regDate);
+		insertTrade("26120210003", "구매검토", "장바구니", regDate);
+		insertTrade("26120210004", "구매검토", "비교용", regDate);
+		patchListing(regDate, "{\"prodName\":\"바꾼 상품 이름\",\"prodBrand\":\"삼성\"}").andExpect(status().isOk());
+		String changed = prodIdOf(regDate);
+		assertThat(jdbc.queryForList("select distinct prod_id from trd_trade_info", String.class)).containsExactly(changed);
+	}
+
+	@Test
+	@DisplayName("같은 이름·제조사를 다시 보내 상품이 안 바뀌면 구매확정이 있어도 통과한다")
+	void sameProductResendPassesEvenWithConfirmedTrade() throws Exception {
+		String regDate = createListing(authCookie);
+		insertTrade("26120210005", "거래", "구매확정", regDate);
+		patchListing(regDate, "{\"prodName\":\"노트북 U\",\"prodBrand\":\"삼성\"}").andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("구매요청이나 수락된 견적이 있으면 상품 상태·제공가능일을 바꿀 수 없다 — 409 LISTING_TERMS_LOCKED")
+	void termsLockedByPurchaseRequestOrAcceptedQuote() throws Exception {
+		String regDate = createListing(authCookie);
+		String[][] locking = { { "거래", "구매요청" }, { "견적조정", "견적수락" } };
+		for (String[] row : locking) {
+			insertTrade("26120210006", row[0], row[1], regDate);
+			patchListing(regDate, "{\"prodState\":\"단순 개봉\"}").andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("LISTING_TERMS_LOCKED"));
+			patchListing(regDate, "{\"deliveryDate\":\"20991230\"}").andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("LISTING_TERMS_LOCKED"));
+			jdbc.update("delete from trd_trade_info");
+		}
+		assertThat(jdbc.queryForObject("select prod_state from trd_prod_reg where reg_date = ?", String.class, regDate)).isEqualTo("미개봉");
+	}
+
+	@Test
+	@DisplayName("대기 견적만 있으면 상품 상태·제공가능일을 바꿀 수 있고, 거래가 있어도 단가·설명·같은 값 재전송은 바꿀 수 있다")
+	void termsFreeWithPendingQuoteAndOtherFieldsFreeWithTrades() throws Exception {
+		String regDate = createListing(authCookie);
+		insertTrade("26120210007", "견적조정", "견적요청", regDate);
+		patchListing(regDate, "{\"prodState\":\"단순 개봉\",\"deliveryDate\":\"20991230\"}").andExpect(status().isOk());
+		jdbc.update("delete from trd_trade_info");
+
+		insertTrade("26120210008", "거래", "구매요청", regDate);
+		patchListing(regDate, "{\"salesUnitPrice\":600000,\"description\":\"설명 바꿈\"}").andExpect(status().isOk());
+		patchListing(regDate, "{\"prodState\":\"단순 개봉\",\"deliveryDate\":\"20991230\"}").andExpect(status().isOk());
 	}
 
 	@Test

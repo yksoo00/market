@@ -27,6 +27,8 @@ docs {
   상품 칸(categoryCode·prodName·prodBrand·prodNo·prodSpecInfo, 선택): 상품명·제조사가 바뀌면 그 이름·제조사의 상품을 찾아 이 매물만 옮긴다
   (없으면 새로 만든다, 남의 매물은 그대로). 그대로이고 번호·사양·카테고리만 바뀌면 이 매물만 쓰는 상품일 때만 고친다.
   번호·사양은 "" = 비우기. (옛 클라이언트가 보내는 prodMufcDate 는 2026-11-04 부터 무시한다)
+  거래 중 잠금(2026-12-02): 구매요청·수락된 견적·구매확정이 있으면 상품 이름·제조사 변경 409 LISTING_PRODUCT_LOCKED, 구매요청·수락된 견적이 있으면 상품 상태·제공가능일 변경 409 LISTING_TERMS_LOCKED (fields 에 칸별 문구).
+  재고 stockQuantity 를 바꿀 때는 seenStockQuantity(수정 화면이 읽은 재고)를 같이 보낸다 — 지금 재고와 다르거나 없으면 409 LISTING_STOCK_CHANGED (2026-12-02).
   200 { ok, data: ListingResponse }.
   403: 다른 사용자의 매물. 404 LISTING_NOT_FOUND. 422 PRODUCT_SHARED(fields 에 칸별 문구): 다른 판매자도 쓰는 상품의 번호·사양 등을 고치려 할 때. 429: 20회/시간/사용자.
 }
