@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserPublicIds {
 
 	/** uid 형식: 두 글자 접두사 + 숫자 9자리 (UP261008001). 이 모양이 아니면 DB 를 읽지 않는다 */
-	private static final Pattern PUBLIC_ID = Pattern.compile("^[A-Z]{2}\d{9}$");
+	private static final Pattern PUBLIC_ID = Pattern.compile("^[A-Z]{2}\\d{9}$");
 
 	private final UserRepository users;
 
