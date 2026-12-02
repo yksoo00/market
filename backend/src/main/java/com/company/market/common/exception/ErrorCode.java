@@ -51,6 +51,7 @@ public enum ErrorCode {
 	TRADE_NOT_FOUND(HttpStatus.NOT_FOUND, "거래를 찾을 수 없습니다."),
 	TRADE_OWN_LISTING(HttpStatus.FORBIDDEN, "내 매물은 구매할 수 없습니다."),
 	TRADE_OUT_OF_STOCK(HttpStatus.CONFLICT, "재고가 부족합니다."),
+	TRADE_PRICE_CHANGED(HttpStatus.CONFLICT, "매물 단가가 바뀌었습니다. 새 단가를 확인해 주세요."),
 	TRADE_NOT_PENDING(HttpStatus.CONFLICT, "이미 확정되었거나 취소된 거래입니다."),
 	TRADE_ID_EXHAUSTED(HttpStatus.CONFLICT, "주문이 몰려 있습니다. 잠시 후 다시 시도해 주세요."),
 	QUOTE_ALREADY_REQUESTED(HttpStatus.CONFLICT, "같은 매물의 견적 요청이 겹쳤습니다. 다시 시도해 주세요."),
