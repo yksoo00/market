@@ -1,5 +1,6 @@
 package com.company.market.trade.service;
 
+import com.company.market.user.service.UserPublicIds;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -53,6 +54,8 @@ public class CompareService {
 
 	private final ListingService listings;
 
+	private final UserPublicIds publicIds;
+
 	private final Clock clock;
 
 	/**
@@ -88,8 +91,10 @@ public class CompareService {
 		trades.lockCompare(buyerId);
 		List<CartInfo> existing = cartInfos.findByUserIdAndCartTypeOrderBySerNo(buyerId, CartType.COMPARE);
 		Set<String> have = new HashSet<>();
+		// 요청의 판매자 키는 uid 라 비교용 키도 uid 로 맞춘다 (행에는 로그인 아이디가 있다, 2026-12-02)
+		Map<String, String> sellerUids = publicIds.publicIdsOf(existing.stream().map(CartInfo::getSellerId).collect(Collectors.toSet()));
 		for (CartInfo c : existing) {
-			have.add(c.getSellerId() + "/" + c.getProdDate());
+			have.add(sellerUids.get(c.getSellerId()) + "/" + c.getProdDate());
 		}
 		unique.keySet().removeAll(have);
 		if (unique.isEmpty()) {
@@ -145,7 +150,7 @@ public class CompareService {
 
 	/** 매물 지금 값. 없는 매물은 404, 내 매물은 403 */
 	private List<ListingTradeSnapshot> snapshotsOf(String buyerId, Collection<CompareRequest.Item> items) {
-		List<ListingTradeSnapshot> targets = items.stream().map(i -> listings.snapshotForTrade(i.sellerId(), i.regDate())).toList();
+		List<ListingTradeSnapshot> targets = items.stream().map(i -> listings.snapshotForTradeByPublicId(i.sellerId(), i.regDate())).toList();
 		for (ListingTradeSnapshot l : targets) {
 			if (buyerId.equals(l.sellerId())) {
 				throw new ApiException(ErrorCode.TRADE_OWN_LISTING);

@@ -192,6 +192,29 @@ class ListingSearchApiTest {
 	}
 
 	@Test
+	@DisplayName("비로그인 검색 응답과 커서에 판매자 로그인 아이디가 없고 공개용 uid 가 나온다 (2026-12-02)")
+	void searchResponseCarriesPublicIdOnly() throws Exception {
+		for (int i = 0; i < 21; i++) {
+			save("ELEC0004%04d".formatted(i), "202610040900%02d".formatted(i), "공개" + i, null, "삼성", 1000, 1, null);
+		}
+		String uid = jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, userId);
+
+		String first = mvc.perform(get("/api/v1/listings")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat((List<String>) JsonPath.read(first, "$.data.items[*].userId")).hasSize(20).containsOnly(uid);
+		assertThat(first).doesNotContain(userId);
+		String cursor = JsonPath.read(first, "$.data.nextCursor");
+
+		// 커서도 uid 로 이어진다 — 둘째 장이 이어지고 로그인 아이디는 없다
+		String second = mvc.perform(get("/api/v1/listings").param("cursor", cursor)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat((List<String>) JsonPath.read(second, "$.data.items")).hasSize(1);
+		assertThat(second).doesNotContain(userId);
+
+		// 내 매물 목록도 같다 (프론트가 이 값으로 주소를 만든다)
+		String mine = mvc.perform(get("/api/v1/listings/mine").cookie(mine())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat((List<String>) JsonPath.read(mine, "$.data.items[*].userId")).isNotEmpty().containsOnly(uid);
+	}
+
+	@Test
 	@DisplayName("mine=true 커서 다음 페이지도 내 글만, total 도 내 글 수")
 	void mineTrueCursorStaysMine() throws Exception {
 		for (int i = 0; i < 21; i++) {
@@ -542,7 +565,7 @@ class ListingSearchApiTest {
 	void itemShape() throws Exception {
 		saveFour();
 		mvc.perform(get("/api/v1/listings").param("q", "LM324AD"))
-			.andExpect(jsonPath("$.data.items[0].userId").value(userId.toString()))
+			.andExpect(jsonPath("$.data.items[0].userId").value(jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, userId)))
 			.andExpect(jsonPath("$.data.items[0].prodNo").value("LM324AD"))
 			.andExpect(jsonPath("$.data.items[0].prodBrand").value("STMICROELECTRONICS"))
 			.andExpect(jsonPath("$.data.items[0].category").value("P01-Q01-R001"))

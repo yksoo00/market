@@ -1,5 +1,6 @@
 package com.company.market.listing.service;
 
+import com.company.market.user.service.UserPublicIds;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -85,6 +86,9 @@ public class ListingService {
 	private final Clock clock;
 
 	private final ApplicationEventPublisher events;
+
+	/** 주소·API 의 판매자 키는 공개용 uid 다 — 경계에서만 로그인 아이디와 바꾼다 (2026-12-02) */
+	private final UserPublicIds publicIds;
 
 	@Transactional
 	public ListingResponse create(String userId, ListingCreateRequest req) {
@@ -186,8 +190,8 @@ public class ListingService {
 	}
 
 	@Transactional
-	public ListingResponse update(String pathUserId, String regDate, String requesterId, ListingUpdateRequest req) {
-		Listing listing = lockOwned(pathUserId, regDate, requesterId);
+	public ListingResponse update(String pathPublicUserId, String regDate, String requesterId, ListingUpdateRequest req) {
+		Listing listing = lockOwned(ownerOf(pathPublicUserId), regDate, requesterId);
 		// 거래완료(재고 소진)된 매물은 못 고친다 (사용자 결정 2026-10-15). 취소로 재고가 돌아오면 dt_expire 가 지워져 다시 된다
 		if (listing.getDtExpire() != null) {
 			throw new ApiException(ErrorCode.LISTING_COMPLETED);
@@ -348,7 +352,8 @@ public class ListingService {
 	}
 
 	@Transactional
-	public void delete(String pathUserId, String regDate, String requesterId) {
+	public void delete(String pathPublicUserId, String regDate, String requesterId) {
+		String pathUserId = ownerOf(pathPublicUserId);
 		Listing listing = lockOwned(pathUserId, regDate, requesterId);
 		// 견적·장바구니 행은 매물과 함께 지우고, 남은 거래가 있으면 LISTING_HAS_TRADES 로 막는다 — 거래 도메인이 같은
 		// 트랜잭션에서 듣는다 (listing → trade 직접 호출 금지, FK 가 없어 DB 는 막지 않는다 2026-10-27)
@@ -361,6 +366,22 @@ public class ListingService {
 	 * 매물 행을 잠가 구매요청을 막을 수 있다. 확인용 조회는 엔티티를 올리지 않는다(exists) — 먼저 올려 두면
 	 * 잠금 조회가 그 옛 상태를 그대로 돌려준다. 없는 매물은 남이 보내도 404 (기존 응답 그대로)
 	 */
+	/** 주소·요청의 판매자 uid → 로그인 아이디. 형식이 틀리거나 없으면(로그인 아이디를 넣은 경우 포함) 매물이 없는 것과 같은 404 */
+	private String ownerOf(String publicUserId) {
+		return publicIds.loginIdOf(publicUserId).orElseThrow(() -> new ApiException(ErrorCode.LISTING_NOT_FOUND));
+	}
+
+	/** 요청에 실린 판매자 uid 로 (구매·견적·담기·비교) — lockForTrade 와 같다 */
+	@Transactional
+	public ListingTradeSnapshot lockForTradeByPublicId(String sellerPublicId, String regDate) {
+		return lockForTrade(ownerOf(sellerPublicId), regDate);
+	}
+
+	/** 요청에 실린 판매자 uid 로 — snapshotForTrade 와 같다 */
+	public ListingTradeSnapshot snapshotForTradeByPublicId(String sellerPublicId, String regDate) {
+		return snapshotForTrade(ownerOf(sellerPublicId), regDate);
+	}
+
 	private Listing lockOwned(String pathUserId, String regDate, String requesterId) {
 		if (!requesterId.equals(pathUserId)) {
 			throw new ApiException(listings.existsByUserIdAndRegDate(pathUserId, regDate) ? ErrorCode.FORBIDDEN
@@ -458,9 +479,10 @@ public class ListingService {
 		List<Listing> found = listings.findAllById(ids);
 		Map<String, Product> productsById = products.getAll(found.stream().map(Listing::getProdId).collect(Collectors.toSet()));
 		Map<String, String> paths = categories.namePaths(productsById.values());
+		Map<String, String> uids = publicIds.publicIdsOf(found.stream().map(Listing::getUserId).collect(Collectors.toSet()));
 		return found.stream().collect(Collectors.toMap(Listing::getId, l -> {
 			Product product = productsById.get(l.getProdId());
-			return toSearchItem(l, product, paths.get(product.getProdId()));
+			return toSearchItem(l, product, paths.get(product.getProdId()), uids.get(l.getUserId()));
 		}));
 	}
 
@@ -522,7 +544,12 @@ public class ListingService {
 		return listings.releaseStock(id.getUserId(), id.getRegDate(), id.getProdId(), quantity) > 0;
 	}
 
-	public ListingResponse get(String userId, String regDate) {
+	public ListingResponse get(String publicUserId, String regDate) {
+		return getByOwner(ownerOf(publicUserId), regDate);
+	}
+
+	/** 로그인 아이디로 읽는다 — 서버 안(내가 등록한 매물의 멱등 응답 등). 주소·요청의 uid 는 get 이 바꿔 준다 */
+	public ListingResponse getByOwner(String userId, String regDate) {
 		Listing listing = listings.findByUserIdAndRegDate(userId, regDate)
 			.orElseThrow(() -> new ApiException(ErrorCode.LISTING_NOT_FOUND));
 		return toResponse(listing, products.get(listing.getProdId()));
@@ -558,8 +585,9 @@ public class ListingService {
 		List<Object[]> page = hasMore ? rows.subList(0, PAGE_SIZE) : rows;
 
 		Map<String, String> paths = categories.namePaths(page.stream().map(r -> (Product) r[1]).toList());
+		Map<String, String> uids = uidsOfRows(page);
 		List<ListingSearchItemResponse> items = page.stream()
-			.map(r -> toSearchItem((Listing) r[0], (Product) r[1], paths.get(((Product) r[1]).getProdId()))).toList();
+			.map(r -> toSearchItem((Listing) r[0], (Product) r[1], paths.get(((Product) r[1]).getProdId()), uids.get(((Listing) r[0]).getUserId()))).toList();
 		String nextCursor = hasMore ? encodeCursor((Listing) page.get(page.size() - 1)[0]) : null;
 		if (pageKeys != null) {
 			return new ListingPageResponse(items, nextCursor, pageKeys.total(), pageKeys.page(), pageKeys.totalPages());
@@ -584,8 +612,9 @@ public class ListingService {
 		List<Object[]> page = slice.stream().map(k -> byKey.get(k[0] + "|" + k[1])).filter(Objects::nonNull).toList();
 
 		Map<String, String> paths = categories.namePaths(page.stream().map(r -> (Product) r[1]).toList());
+		Map<String, String> uids = uidsOfRows(page);
 		List<ListingSearchItemResponse> items = page.stream()
-			.map(r -> toSearchItem((Listing) r[0], (Product) r[1], paths.get(((Product) r[1]).getProdId()))).toList();
+			.map(r -> toSearchItem((Listing) r[0], (Product) r[1], paths.get(((Product) r[1]).getProdId()), uids.get(((Listing) r[0]).getUserId()))).toList();
 		return new ListingPageResponse(items, null, pageKeys.total(), pageKeys.page(), pageKeys.totalPages());
 	}
 
@@ -598,22 +627,24 @@ public class ListingService {
 		List<Object[]> rows = searchRepository.findMinePage(userId, after, PAGE_SIZE + 1);
 		boolean hasMore = rows.size() > PAGE_SIZE;
 		List<Object[]> page = hasMore ? rows.subList(0, PAGE_SIZE) : rows;
+		Map<String, String> uids = uidsOfRows(page);
 		List<ListingMineItemResponse> items = page.stream().map(r -> {
 			Listing l = (Listing) r[0];
 			Product p = (Product) r[1];
-			return new ListingMineItemResponse(l.getUserId(), l.getRegDate(), p.getProdNo(), p.getProdName(), p.getProdBrand(),
+			return new ListingMineItemResponse(uids.get(l.getUserId()), l.getRegDate(), p.getProdNo(), p.getProdName(), p.getProdBrand(),
 					l.extraFilledCount());
 		}).toList();
 		return new ListingMinePageResponse(items, hasMore ? ((Listing) page.get(page.size() - 1)[0]).getRegDate() : null);
 	}
 
 	/** 커서는 "regDate_userId". reg_date 만으로는 같은 초의 다른 사용자를 페이지 경계에서 건너뛸 수 있어 튜플로 묶는다 */
-	private static String encodeCursor(Listing listing) {
-		return listing.getRegDate() + "_" + listing.getUserId();
+	private String encodeCursor(Listing listing) {
+		// 커서도 응답에 나가므로 로그인 아이디가 아니라 공개용 uid 로 (2026-12-02)
+		return listing.getRegDate() + "_" + publicIds.publicIdOf(listing.getUserId());
 	}
 
 	/** 형식이 깨진 커서는 예외 없이 "첫 페이지"로 취급한다 — 500 대신 안전한 기본 동작 */
-	private static Optional<Cursor> decodeCursor(String cursor) {
+	private Optional<Cursor> decodeCursor(String cursor) {
 		if (cursor == null) {
 			return Optional.empty();
 		}
@@ -622,7 +653,8 @@ public class ListingService {
 			return Optional.empty();
 		}
 		try {
-			return Optional.of(new Cursor(cursor.substring(0, sep), cursor.substring(sep + 1)));
+			// 커서의 사용자 값은 uid — 서버 안 쿼리는 로그인 아이디로 쓴다. 풀리지 않으면 깨진 커서와 같게 첫 페이지
+			return publicIds.loginIdOf(cursor.substring(sep + 1)).map(owner -> new Cursor(cursor.substring(0, sep), owner));
 		}
 		catch (IllegalArgumentException e) {
 			return Optional.empty();
@@ -632,12 +664,12 @@ public class ListingService {
 	private record Cursor(String regDate, String userId) {
 	}
 
-	private static ListingSearchItemResponse toSearchItem(Listing listing, Product product, String categoryPath) {
+	private static ListingSearchItemResponse toSearchItem(Listing listing, Product product, String categoryPath, String publicUserId) {
 		// 상세 화면과 같게 매물 값만 본다. 상품마스터 파일은 처음 등록한 다른 판매자의 것 (decisions.md 2026-10-02 매물 상세)
 		String mainPhoto = firstPhoto(listing);
 		boolean hasPhoto = mainPhoto != null;
 		boolean hasDataSheet = listing.getProdDataSheet() != null;
-		return new ListingSearchItemResponse(listing.getUserId(), listing.getRegDate(), product.getProdNo(),
+		return new ListingSearchItemResponse(publicUserId, listing.getRegDate(), product.getProdNo(),
 				product.getProdName(), product.getProdBrand(), product.getCategoryCode(),
 				listing.getProdDescription(), hasDataSheet, hasPhoto, mainPhoto,
 				listing.warrantyUntil(), listing.getWarrantyCoverage(),
@@ -711,12 +743,17 @@ public class ListingService {
 		return index < photos.size() ? photos.get(index) : null;
 	}
 
+	/** 목록 한 페이지의 판매자 로그인 아이디 → 공개용 uid 를 한 번에 (행 = [Listing, Product, …]) */
+	private Map<String, String> uidsOfRows(List<Object[]> rows) {
+		return publicIds.publicIdsOf(rows.stream().map(r -> ((Listing) r[0]).getUserId()).collect(Collectors.toSet()));
+	}
+
 	private ListingResponse toResponse(Listing listing, Product product) {
 		List<String> photos = Stream
 			.of(listing.getProdPhoto1(), listing.getProdPhoto2(), listing.getProdPhoto3(), listing.getProdImage4())
 			.filter(Objects::nonNull)
 			.toList();
-		return new ListingResponse(listing.getUserId(), listing.getRegDate(), listing.getProdId(), product.getProdName(),
+		return new ListingResponse(publicIds.publicIdOf(listing.getUserId()), listing.getRegDate(), listing.getProdId(), product.getProdName(),
 				product.getProdBrand(), product.getProdNo(), product.getProdSpecInfo(), product.getProdClassNo(), product.getProdUsefulLife(),
 				product.getWarrantyMethod(), product.getAlterProdName(), listing.getTradeType(), listing.getProdState(), listing.getMakeDate(), listing.getUsePeriod(),
 				listing.getSalesUnitPrice(), listing.getSalesQuantity(), listing.getMinOrderQuantity(), listing.getOrderUnit(),

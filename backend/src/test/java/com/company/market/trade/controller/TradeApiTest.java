@@ -151,7 +151,7 @@ class TradeApiTest {
 	private String body(int quantity, String reqDeliDate) {
 		return """
 				{"sellerId":"%s","regDate":"%s","orderQuantity":%d%s,"remarks":"빠른 납품 부탁"}
-				""".formatted(sellerId, REG_DATE, quantity, ",\"reqDeliDate\":\"" + (reqDeliDate == null ? "2099-12-31" : reqDeliDate) + "\"");
+				""".formatted(uid(sellerId), REG_DATE, quantity, ",\"reqDeliDate\":\"" + (reqDeliDate == null ? "2099-12-31" : reqDeliDate) + "\"");
 	}
 
 	private Integer stock() {
@@ -263,7 +263,7 @@ class TradeApiTest {
 			.andExpect(jsonPath("$.fields.reqDeliDate").value("납품희망일을 입력해 주세요."));
 		request(buyer, """
 				{"sellerId":"%s","regDate":"%s","orderQuantity":1}
-				""".formatted(sellerId, REG_DATE)).andExpect(status().isBadRequest())
+				""".formatted(uid(sellerId), REG_DATE)).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.reqDeliDate").value("납품희망일을 입력해 주세요."));
 	}
 
@@ -289,7 +289,7 @@ class TradeApiTest {
 			results.add(pool.submit(() -> {
 				start.await();
 				try {
-					tradeService.request(who, new TradeCreateRequest(sellerId, REG_DATE, 3, future(), null));
+					tradeService.request(who, new TradeCreateRequest(uid(sellerId), REG_DATE, 3, future(), null));
 					return true;
 				}
 				catch (ApiException e) {
@@ -322,9 +322,9 @@ class TradeApiTest {
 				listing(1000, 10, 1, 1, null);
 				CountDownLatch start = new CountDownLatch(1);
 				Future<String> delete = pool.submit(() -> outcome(start,
-						() -> listingService.delete(sellerId, REG_DATE, sellerId)));
+						() -> listingService.delete(uid(sellerId), REG_DATE, sellerId)));
 				Future<String> request = pool.submit(() -> outcome(start,
-						() -> tradeService.request(buyerId, new TradeCreateRequest(sellerId, REG_DATE, 1, future(), null))));
+						() -> tradeService.request(buyerId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null))));
 				start.countDown();
 				String deleted = delete.get();
 				String requested = request.get();
@@ -389,7 +389,7 @@ class TradeApiTest {
 		CountDownLatch release = new CountDownLatch(1);
 		// 판매자 수정: 단가 2000 으로 바꾸고 커밋 전에 멈춘다 (행 잠금을 쥔 채)
 		CompletableFuture<Void> edit = CompletableFuture.runAsync(() -> tx.executeWithoutResult(s -> {
-			listingService.update(sellerId, REG_DATE, sellerId, new ListingUpdateRequest(null, null, 2000, null, null, null,
+			listingService.update(uid(sellerId), REG_DATE, sellerId, new ListingUpdateRequest(null, null, 2000, null, null, null,
 					null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 			edited.countDown();
 			try {
@@ -413,7 +413,7 @@ class TradeApiTest {
 	// ---- 거래완료·취소 ----
 
 	private String requested(int quantity) {
-		return tradeService.request(buyerId, new TradeCreateRequest(sellerId, REG_DATE, quantity, future(), null)).tradeId();
+		return tradeService.request(buyerId, new TradeCreateRequest(uid(sellerId), REG_DATE, quantity, future(), null)).tradeId();
 	}
 
 	private ResultActions action(Cookie who, String tradeId, String what) throws Exception {
@@ -485,6 +485,27 @@ class TradeApiTest {
 	}
 
 	@Test
+	@DisplayName("거래 응답의 판매자 키는 공개용 uid 이고 로그인 아이디가 아니다 (2026-12-02)")
+	void responseCarriesPublicSellerId() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		String sellerUid = jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, sellerId);
+		requested(1);
+
+		mvc.perform(get("/api/v1/trades?role=buyer&active=true").cookie(buyer)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.items[0].sellerId").value(sellerUid));
+	}
+
+	@Test
+	@DisplayName("구매요청의 판매자 키가 로그인 아이디면 매물이 없는 것과 같은 404 — 로그인 아이디로 존재를 확인할 수 없다 (2026-12-02)")
+	void sellerLoginIdIsNotAccepted() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		request(buyer, body(1, null).replace(uid(sellerId), sellerId)).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value("LISTING_NOT_FOUND"));
+		request(buyer, body(1, null).replace(uid(sellerId), "UP000000000")).andExpect(status().isNotFound());
+		assertThat(stock()).isEqualTo(10);
+	}
+
+	@Test
 	@DisplayName("판매자는 거래완료를 못 한다 — 403, 상태 그대로")
 	void sellerCannotComplete() throws Exception {
 		listing(1000, 10, 1, 1, null);
@@ -528,7 +549,7 @@ class TradeApiTest {
 		assertThat(stock()).isEqualTo(4);
 		assertThat(jdbc.queryForObject("select dt_expire from trd_prod_reg where user_id = ?", String.class, sellerId)).isNull();
 		assertThat(trail(tradeId)).containsExactly("구매요청", "취소");
-		mvc.perform(patch("/api/v1/listings/" + sellerId + "/" + REG_DATE).cookie(seller)
+		mvc.perform(patch("/api/v1/listings/" + uid(sellerId) + "/" + REG_DATE).cookie(seller)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"salesUnitPrice\":1200}"))
 			.andExpect(status().isOk());
 	}
@@ -561,7 +582,7 @@ class TradeApiTest {
 			String otherId = newUser("tradeconc" + round, "0101234" + (7100 + round));
 			Cookie other = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(otherId));
 			String first = requested(1);
-			String second = tradeService.request(otherId, new TradeCreateRequest(sellerId, REG_DATE, 1, future(), null)).tradeId();
+			String second = tradeService.request(otherId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null)).tradeId();
 			CountDownLatch start = new CountDownLatch(1);
 			ExecutorService pool = Executors.newFixedThreadPool(2);
 			var a = pool.submit(() -> {
@@ -588,7 +609,7 @@ class TradeApiTest {
 		String otherId = newUser("tradeother", "01012340007");
 		Cookie other = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(otherId));
 		String first = requested(1);
-		String second = tradeService.request(otherId, new TradeCreateRequest(sellerId, REG_DATE, 1, future(), null)).tradeId();
+		String second = tradeService.request(otherId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null)).tradeId();
 		assertThat(stock()).isZero();
 
 		action(buyer, first, "complete").andExpect(status().isOk());
@@ -599,7 +620,7 @@ class TradeApiTest {
 		assertThat(stock()).isEqualTo(1);
 		assertThat(expireOf()).isNull();
 
-		String third = tradeService.request(otherId, new TradeCreateRequest(sellerId, REG_DATE, 1, future(), null)).tradeId();
+		String third = tradeService.request(otherId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null)).tradeId();
 		action(other, third, "complete").andExpect(status().isOk());
 		assertThat(stock()).isZero();
 		assertThat(expireOf()).isNotNull();
@@ -685,7 +706,7 @@ class TradeApiTest {
 	}
 
 	private String requestAs(String who, String regDate, int quantity, String remarks) {
-		return tradeService.request(who, new TradeCreateRequest(sellerId, regDate, quantity, future(), remarks)).tradeId();
+		return tradeService.request(who, new TradeCreateRequest(uid(sellerId), regDate, quantity, future(), remarks)).tradeId();
 	}
 
 	@Test
@@ -762,7 +783,7 @@ class TradeApiTest {
 	void tradeFollowsListingProductChange() throws Exception {
 		listing(1000, 10, 1, 1, null);
 		String tradeId = requested(1);
-		mvc.perform(patch("/api/v1/listings/" + sellerId + "/" + REG_DATE).cookie(seller)
+		mvc.perform(patch("/api/v1/listings/" + uid(sellerId) + "/" + REG_DATE).cookie(seller)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"prodName\":\"새 이름 서버\"}"))
 			.andExpect(status().isOk());
 
@@ -799,4 +820,9 @@ class TradeApiTest {
 			.andExpect(jsonPath("$.data").isEmpty());
 	}
 
+
+	/** 요청·주소의 판매자 키는 공개용 uid (2026-12-02) — DB 칸·소유자 비교는 로그인 아이디 그대로 */
+	private String uid(String loginId) {
+		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
+	}
 }

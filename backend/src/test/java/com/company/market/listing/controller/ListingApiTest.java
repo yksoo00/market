@@ -301,11 +301,34 @@ class ListingApiTest {
 			.andExpect(status().isCreated()).andReturn();
 		String regDate = created.getResponse().getContentAsString().replaceAll(".*\"regDate\":\"([^\"]+)\".*", "$1");
 
-		mvc.perform(get("/api/v1/listings/" + userId + "/" + regDate))
+		mvc.perform(get("/api/v1/listings/" + uid(userId) + "/" + regDate))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.prodName").value("노트북 G"))
 			.andExpect(jsonPath("$.data.category").value("P01-Q01-R001"))
 			.andExpect(jsonPath("$.data.categoryPath").value("PC주요부품 > CPU/프로세서 > 인텔 CPU"));
+	}
+
+	@Test
+	@DisplayName("상세·목록의 판매자 키는 공개용 uid — 로그인 아이디를 주소에 넣으면 404 이고 비로그인 응답에 로그인 아이디가 없다 (2026-12-02)")
+	void publicDetailUsesUidOnly() throws Exception {
+		MvcResult created = mvc.perform(post("/api/v1/listings").cookie(authCookie).with(mainPhoto(authCookie))
+				.contentType(MediaType.APPLICATION_JSON).content("""
+					{"categoryCode":"P01-Q01-R001","prodName":"노트북 U","prodBrand":"삼성",
+					 "tradeType":"등록","deliveryDate":"20991231","prodState":"미개봉","salesUnitPrice":1000,"salesQuantity":1}
+					"""))
+			.andExpect(status().isCreated()).andReturn();
+		String regDate = created.getResponse().getContentAsString().replaceAll(".*\"regDate\":\"([^\"]+)\".*", "$1");
+
+		// 비로그인 상세: uid 로 열리고 응답에 로그인 아이디가 없다
+		String body = mvc.perform(get("/api/v1/listings/" + uid(userId) + "/" + regDate))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.data.userId").value(uid(userId)))
+			.andReturn().getResponse().getContentAsString();
+		assertThat(body).doesNotContain(userId);
+		// 로그인 아이디로는 열리지 않는다 — 없는 uid 와 같은 404
+		mvc.perform(get("/api/v1/listings/" + userId + "/" + regDate)).andExpect(status().isNotFound());
+		mvc.perform(patch("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"salesUnitPrice\":1200}")).andExpect(status().isNotFound());
+		mvc.perform(delete("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie)).andExpect(status().isNotFound());
 	}
 
 	@Test
@@ -789,7 +812,7 @@ class ListingApiTest {
 	}
 
 	private ResultActions patchListing(String regDate, String json) throws Exception {
-		return mvc.perform(patch("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie)
+		return mvc.perform(patch("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(authCookie)
 			.contentType(MediaType.APPLICATION_JSON).content(json));
 	}
 
@@ -827,7 +850,7 @@ class ListingApiTest {
 	void detailIncludesDerivedFields() throws Exception {
 		saveListing("ELEC00010101", "20261001091500", 30);
 
-		mvc.perform(get("/api/v1/listings/" + userId + "/20261001091500"))
+		mvc.perform(get("/api/v1/listings/" + uid(userId) + "/20261001091500"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.category").value("P01-Q01-R001"))
 			.andExpect(jsonPath("$.data.mufcDate").doesNotExist())
@@ -844,7 +867,7 @@ class ListingApiTest {
 		saveListing("ELEC00010102", "20261001091500", null);
 		jdbc.update("update trd_prod_reg set dt_expire = '20261002100000' where user_id = ? and reg_date = '20261001091500'", userId);
 
-		mvc.perform(get("/api/v1/listings/" + userId + "/20261001091500"))
+		mvc.perform(get("/api/v1/listings/" + uid(userId) + "/20261001091500"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.tradeStatus").value("completed"));
 	}
@@ -855,9 +878,9 @@ class ListingApiTest {
 		saveListing("ELEC00010106", "20261001091504", null);
 		saveListing("ELEC00010107", "20261001091505", 0);
 
-		mvc.perform(get("/api/v1/listings/" + userId + "/20261001091504"))
+		mvc.perform(get("/api/v1/listings/" + uid(userId) + "/20261001091504"))
 			.andExpect(jsonPath("$.data.warrantyUntil").value(nullValue()));
-		mvc.perform(get("/api/v1/listings/" + userId + "/20261001091505"))
+		mvc.perform(get("/api/v1/listings/" + uid(userId) + "/20261001091505"))
 			.andExpect(jsonPath("$.data.warrantyUntil").value(nullValue()));
 	}
 
@@ -944,7 +967,7 @@ class ListingApiTest {
 	void ownerCanUpdate() throws Exception {
 		String regDate = createListing(authCookie);
 
-		mvc.perform(patch("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie)
+		mvc.perform(patch("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(authCookie)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"salesUnitPrice\":600000}"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.salesUnitPrice").value(600000));
@@ -955,11 +978,11 @@ class ListingApiTest {
 	void othersCannotUpdate() throws Exception {
 		String regDate = createListing(authCookie);
 
-		mvc.perform(patch("/api/v1/listings/" + userId + "/" + regDate).cookie(otherUserCookie())
+		mvc.perform(patch("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(otherUserCookie())
 				.contentType(MediaType.APPLICATION_JSON).content("{\"salesUnitPrice\":1}"))
 			.andExpect(status().isForbidden());
 
-		mvc.perform(get("/api/v1/listings/" + userId + "/" + regDate))
+		mvc.perform(get("/api/v1/listings/" + uid(userId) + "/" + regDate))
 			.andExpect(jsonPath("$.data.salesUnitPrice").value(500000));
 	}
 
@@ -980,7 +1003,7 @@ class ListingApiTest {
 	void updateWithUnknownCategoryIsBadRequest() throws Exception {
 		String regDate = createListing(authCookie);
 
-		mvc.perform(patch("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie)
+		mvc.perform(patch("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(authCookie)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"categoryCode\":\"NOPE-CODE\"}"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.categoryCode").value("없는 카테고리 코드입니다."));
@@ -1019,12 +1042,12 @@ class ListingApiTest {
 	void updateValidationFailureDoesNotChangeData() throws Exception {
 		String regDate = createListing(authCookie);
 
-		mvc.perform(patch("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie)
+		mvc.perform(patch("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(authCookie)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"salesUnitPrice\":2000000000}"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.salesUnitPrice").isString());
 
-		mvc.perform(get("/api/v1/listings/" + userId + "/" + regDate))
+		mvc.perform(get("/api/v1/listings/" + uid(userId) + "/" + regDate))
 			.andExpect(jsonPath("$.data.salesUnitPrice").value(500000));
 	}
 
@@ -1033,7 +1056,7 @@ class ListingApiTest {
 	void updateRejectsBlankTradeType() throws Exception {
 		String regDate = createListing(authCookie);
 
-		mvc.perform(patch("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie)
+		mvc.perform(patch("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(authCookie)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"tradeType\":\"   \"}"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.tradeType").isString());
@@ -1044,9 +1067,9 @@ class ListingApiTest {
 	void ownerCanDelete() throws Exception {
 		String regDate = createListing(authCookie);
 
-		mvc.perform(delete("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie))
+		mvc.perform(delete("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(authCookie))
 			.andExpect(status().isNoContent());
-		mvc.perform(get("/api/v1/listings/" + userId + "/" + regDate)).andExpect(status().isNotFound());
+		mvc.perform(get("/api/v1/listings/" + uid(userId) + "/" + regDate)).andExpect(status().isNotFound());
 	}
 
 	@Test
@@ -1054,9 +1077,9 @@ class ListingApiTest {
 	void othersCannotDelete() throws Exception {
 		String regDate = createListing(authCookie);
 
-		mvc.perform(delete("/api/v1/listings/" + userId + "/" + regDate).cookie(otherUserCookie()))
+		mvc.perform(delete("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(otherUserCookie()))
 			.andExpect(status().isForbidden());
-		mvc.perform(get("/api/v1/listings/" + userId + "/" + regDate)).andExpect(status().isOk());
+		mvc.perform(get("/api/v1/listings/" + uid(userId) + "/" + regDate)).andExpect(status().isOk());
 	}
 
 	@Test
@@ -1066,7 +1089,7 @@ class ListingApiTest {
 		jdbc.update("update trd_prod_reg set stock_quantity = 0, dt_expire = '20261015120000' where user_id = ? and reg_date = ?",
 				userId, regDate);
 
-		mvc.perform(patch("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie)
+		mvc.perform(patch("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(authCookie)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"salesUnitPrice\":600000}"))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("LISTING_COMPLETED"));
@@ -1083,7 +1106,7 @@ class ListingApiTest {
 				values (?, '26101510001', '견적조정', ?, ?, ?, 500000, 1, '2099-12-31', '2099-12-31', '견적거절')
 				""", buyer, userId, regDate, prodIdOf(regDate));
 
-		mvc.perform(delete("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie))
+		mvc.perform(delete("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(authCookie))
 			.andExpect(status().isNoContent());
 		assertThat(jdbc.queryForObject("select count(*) from trd_trade_info", Integer.class)).isZero();
 	}
@@ -1104,10 +1127,10 @@ class ListingApiTest {
 				values (?, '26101510002', '견적조정', ?, ?, ?, 500000, 1, '2099-12-31', '2099-12-31', '견적요청')
 				""", buyer, userId, regDate, prodIdOf(regDate));
 
-		mvc.perform(delete("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie))
+		mvc.perform(delete("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(authCookie))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("LISTING_HAS_TRADES"));
-		mvc.perform(get("/api/v1/listings/" + userId + "/" + regDate)).andExpect(status().isOk());
+		mvc.perform(get("/api/v1/listings/" + uid(userId) + "/" + regDate)).andExpect(status().isOk());
 		assertThat(jdbc.queryForObject("select count(*) from trd_trade_info", Integer.class)).isEqualTo(2);
 	}
 
@@ -1122,7 +1145,7 @@ class ListingApiTest {
 				values (?, '26101510003', '견적조정', ?, ?, ?, 500000, 1, '2099-12-31', '2099-12-31', '구매요청')
 				""", buyer, userId, regDate, prodIdOf(regDate));
 
-		mvc.perform(delete("/api/v1/listings/" + userId + "/" + regDate).cookie(authCookie))
+		mvc.perform(delete("/api/v1/listings/" + uid(userId) + "/" + regDate).cookie(authCookie))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("LISTING_HAS_TRADES"));
 		assertThat(jdbc.queryForObject("select count(*) from trd_trade_info", Integer.class)).isEqualTo(1);
@@ -1279,7 +1302,7 @@ class ListingApiTest {
 			.andExpect(status().isCreated()).andReturn();
 		String regDate = created.getResponse().getContentAsString().replaceAll(".*\"regDate\":\"([^\"]+)\".*", "$1");
 
-		mvc.perform(get("/api/v1/listings/" + userId + "/" + regDate))
+		mvc.perform(get("/api/v1/listings/" + uid(userId) + "/" + regDate))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.prodClassNo").value("43211503"))
 			.andExpect(jsonPath("$.data.prodUsefulLife").value(24))
@@ -1347,7 +1370,7 @@ class ListingApiTest {
 	void cannotEditOthersProductFields() throws Exception {
 		String mine = createProduct(authCookie, "노트북 U", "삼성", null);
 
-		mvc.perform(patch("/api/v1/listings/" + userId + "/" + mine).cookie(otherUserCookie())
+		mvc.perform(patch("/api/v1/listings/" + uid(userId) + "/" + mine).cookie(otherUserCookie())
 				.contentType(MediaType.APPLICATION_JSON).content("{\"prodName\":\"해킹\"}"))
 			.andExpect(status().isForbidden());
 	}
@@ -1490,4 +1513,9 @@ class ListingApiTest {
 			.isEqualTo(sheet);
 	}
 
+
+	/** 요청·주소의 판매자 키는 공개용 uid (2026-12-02) — DB 칸·소유자 비교는 로그인 아이디 그대로 */
+	private String uid(String loginId) {
+		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
+	}
 }

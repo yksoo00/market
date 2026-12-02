@@ -137,7 +137,7 @@ class QuoteApiTest {
 	@Test
 	@DisplayName("여러 매물에 견적 요청: 매물마다 견적조정/견적요청 1행, 재고 그대로, 납품희망일은 보낸 값")
 	void requestQuotesForSeveralListings() throws Exception {
-		quotes(buyer, item(sellerId, REG_A, 900, 2), item(sellerId, REG_B, 450, 10))
+		quotes(buyer, item(uid(sellerId), REG_A, 900, 2), item(uid(sellerId), REG_B, 450, 10))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data", hasSize(2)))
 			.andExpect(jsonPath("$.data[0].tradeType").value("quote"))
@@ -160,7 +160,7 @@ class QuoteApiTest {
 	@Test
 	@DisplayName("하나라도 틀리면 아무것도 저장 안 됨 — 희망단가 > 등록단가는 400 fields[items[1].orderUnitPrice]")
 	void oneInvalidItemRejectsAll() throws Exception {
-		quotes(buyer, item(sellerId, REG_A, 900, 1), item(sellerId, REG_B, 501, 1))
+		quotes(buyer, item(uid(sellerId), REG_A, 900, 1), item(uid(sellerId), REG_B, 501, 1))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields['items[1].orderUnitPrice']").exists());
 		assertThat(tradeCount()).isZero();
@@ -169,12 +169,12 @@ class QuoteApiTest {
 	@Test
 	@DisplayName("수량 규칙(재고 초과)·희망단가 0·21개는 400")
 	void invalidInputs() throws Exception {
-		quotes(buyer, item(sellerId, REG_A, 900, 11)).andExpect(status().isBadRequest())
+		quotes(buyer, item(uid(sellerId), REG_A, 900, 11)).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields['items[0].orderQuantity']").exists());
-		quotes(buyer, item(sellerId, REG_A, 0, 1)).andExpect(status().isBadRequest())
+		quotes(buyer, item(uid(sellerId), REG_A, 0, 1)).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields['items[0].orderUnitPrice']").exists());
 		String[] many = new String[21];
-		java.util.Arrays.fill(many, item(sellerId, REG_A, 900, 1));
+		java.util.Arrays.fill(many, item(uid(sellerId), REG_A, 900, 1));
 		quotes(buyer, many).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.items").exists());
 		quotes(buyer).andExpect(status().isBadRequest());
 		assertThat(tradeCount()).isZero();
@@ -183,35 +183,35 @@ class QuoteApiTest {
 	@Test
 	@DisplayName("내 매물 403, 거래완료 409, 한 요청에 같은 매물이 두 번이면 409 QUOTE_ALREADY_REQUESTED, 비로그인 401")
 	void blockedCases() throws Exception {
-		quotes(seller, item(sellerId, REG_A, 900, 1)).andExpect(status().isForbidden())
+		quotes(seller, item(uid(sellerId), REG_A, 900, 1)).andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.code").value("TRADE_OWN_LISTING"));
 
 		jdbc.update("update trd_prod_reg set stock_quantity = 0, dt_expire = '20261020100000' where reg_date = ?", REG_B);
-		quotes(buyer, item(sellerId, REG_B, 400, 1)).andExpect(status().isConflict())
+		quotes(buyer, item(uid(sellerId), REG_B, 400, 1)).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("LISTING_COMPLETED"));
 
-		quotes(buyer, item(sellerId, REG_A, 900, 1), item(sellerId, REG_A, 800, 1)).andExpect(status().isConflict())
+		quotes(buyer, item(uid(sellerId), REG_A, 900, 1), item(uid(sellerId), REG_A, 800, 1)).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("QUOTE_ALREADY_REQUESTED"));
 		assertThat(tradeCount()).isZero();
 
 		mvc.perform(post("/api/v1/trades/quotes").contentType(MediaType.APPLICATION_JSON)
-				.content("{\"items\":[" + item(sellerId, REG_A, 900, 1) + "]}"))
+				.content("{\"items\":[" + item(uid(sellerId), REG_A, 900, 1) + "]}"))
 			.andExpect(status().isUnauthorized());
 	}
 
 	@Test
 	@DisplayName("앞 칸이 틀려도 한 요청의 같은 매물 중복은 먼저 409")
 	void duplicateIsReportedEvenIfEarlierItemIsInvalid() throws Exception {
-		quotes(buyer, item(sellerId, REG_A, 9999, 1), item(sellerId, REG_A, 800, 1)).andExpect(status().isConflict())
+		quotes(buyer, item(uid(sellerId), REG_A, 9999, 1), item(uid(sellerId), REG_A, 800, 1)).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("QUOTE_ALREADY_REQUESTED"));
 	}
 
 	@Test
 	@DisplayName("견적 항목에 납품희망일이 없거나 오늘 전이면 400 fields[items[i].reqDeliDate], 아무것도 저장 안 함 (2026-10-27)")
 	void quoteReqDeliDateRequired() throws Exception {
-		quotes(buyer, item(sellerId, REG_A, 900, 1, null)).andExpect(status().isBadRequest())
+		quotes(buyer, item(uid(sellerId), REG_A, 900, 1, null)).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields['items[0].reqDeliDate']").value("납품희망일을 입력해 주세요."));
-		quotes(buyer, item(sellerId, REG_A, 900, 1), item(sellerId, REG_B, 450, 10, "20000101"))
+		quotes(buyer, item(uid(sellerId), REG_A, 900, 1), item(uid(sellerId), REG_B, 450, 10, "20000101"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields['items[1].reqDeliDate']").value("납품희망일은 오늘 이후 날짜로 입력하세요."));
 		assertThat(tradeCount()).isZero();
@@ -221,7 +221,7 @@ class QuoteApiTest {
 	@DisplayName("협상 중(견적요청)인 견적은 다시 요청할 수 없다 — 409, 행 그대로")
 	void requoteWhilePendingIsRejected() throws Exception {
 		String tradeId = quoted(REG_A, 900);
-		quotes(buyer, item(sellerId, REG_A, 800, 3, "20991001")).andExpect(status().isConflict())
+		quotes(buyer, item(uid(sellerId), REG_A, 800, 3, "20991001")).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("QUOTE_IN_PROGRESS"));
 		var row = jdbc.queryForMap("select * from trd_trade_info where trade_id = ?", tradeId);
 		assertThat(row.get("order_unit_price")).isEqualTo(900);
@@ -234,7 +234,7 @@ class QuoteApiTest {
 	@DisplayName("수락된 견적도 다시 요청할 수 없다 — 409, 상태·예약 재고 그대로")
 	void requoteWhileAcceptedIsRejected() throws Exception {
 		String tradeId = acceptedQuote(REG_A, 900);
-		quotes(buyer, item(sellerId, REG_A, 800, 1)).andExpect(status().isConflict())
+		quotes(buyer, item(uid(sellerId), REG_A, 800, 1)).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("QUOTE_ALREADY_ACCEPTED"));
 		assertThat(statsOf(tradeId)).isEqualTo("견적수락");
 		assertThat(stockOf(REG_A)).isEqualTo(9);
@@ -245,7 +245,7 @@ class QuoteApiTest {
 	void requoteAfterRejectStartsOver() throws Exception {
 		String tradeId = quoted(REG_A, 900);
 		jdbc.update("update trd_trade_info set trade_stats = '견적거절', adjust_count = 3 where trade_id = ?", tradeId);
-		quotes(buyer, item(sellerId, REG_A, 800, 3, "20991001")).andExpect(status().isCreated())
+		quotes(buyer, item(uid(sellerId), REG_A, 800, 3, "20991001")).andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data[0].tradeId").value(tradeId))
 			.andExpect(jsonPath("$.data[0].adjustCount").value(0));
 		var row = jdbc.queryForMap("select * from trd_trade_info where trade_id = ?", tradeId);
@@ -262,7 +262,7 @@ class QuoteApiTest {
 	@DisplayName("여러 매물 중 하나라도 협상 중이면 전체를 저장하지 않는다")
 	void oneBlockedItemSavesNothing() throws Exception {
 		quoted(REG_A, 900);
-		quotes(buyer, item(sellerId, REG_B, 450, 1), item(sellerId, REG_A, 800, 1)).andExpect(status().isConflict())
+		quotes(buyer, item(uid(sellerId), REG_B, 450, 1), item(uid(sellerId), REG_A, 800, 1)).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("QUOTE_IN_PROGRESS"));
 		assertThat(tradeCount()).isEqualTo(1);
 	}
@@ -275,8 +275,8 @@ class QuoteApiTest {
 					order_unit_price, order_quantity, prov_date, req_deli_date, trade_stats)
 				values (?, '26102010999', '거래', ?, ?, 'QUOTEAPI01', 1000, 1, '2099-12-31', '2099-12-31', '구매요청')
 				""", buyerId, sellerId, REG_A);
-		quotes(buyer, item(sellerId, REG_A, 900, 1)).andExpect(status().isCreated());
-		quotes(buyer, item(sellerId, REG_A, 800, 1)).andExpect(status().isConflict());
+		quotes(buyer, item(uid(sellerId), REG_A, 900, 1)).andExpect(status().isCreated());
+		quotes(buyer, item(uid(sellerId), REG_A, 800, 1)).andExpect(status().isConflict());
 		assertThat(tradeCount()).isEqualTo(2);
 		assertThat(jdbc.queryForObject("select order_unit_price from trd_trade_info where trade_id = '26102010999'", Integer.class))
 			.isEqualTo(1000);
@@ -301,7 +301,7 @@ class QuoteApiTest {
 	// ---- 회신·취소 ----
 
 	private String quoted(String regDate, int price) throws Exception {
-		quotes(buyer, item(sellerId, regDate, price, 1)).andExpect(status().isCreated());
+		quotes(buyer, item(uid(sellerId), regDate, price, 1)).andExpect(status().isCreated());
 		return jdbc.queryForObject("select trade_id from trd_trade_info where prod_reg_date = ? and trade_stats = '견적요청'",
 				String.class, regDate);
 	}
@@ -350,7 +350,7 @@ class QuoteApiTest {
 	@Test
 	@DisplayName("수락하면 그 수량이 묶인다 — 재고가 모자라면 수락 409 TRADE_OUT_OF_STOCK, 견적은 그대로 (견적을 보내는 동안엔 안 묶인다)")
 	void acceptHoldsStock() throws Exception {
-		quotes(buyer, item(sellerId, REG_A, 900, 6)).andExpect(status().isCreated());
+		quotes(buyer, item(uid(sellerId), REG_A, 900, 6)).andExpect(status().isCreated());
 		String tradeId = jdbc.queryForObject("select trade_id from trd_trade_info where trade_stats = '견적요청'", String.class);
 		assertThat(stockOf(REG_A)).isEqualTo(10);
 		// 그 사이 다른 구매자가 사 가서 재고가 3개가 됐다
@@ -420,14 +420,14 @@ class QuoteApiTest {
 	@DisplayName("수락된 견적이 있는 매물은 삭제할 수 없다 409 LISTING_HAS_TRADES(구매자 몫으로 수량이 묶여 있다). 요청·거절 견적만 있으면 지워진다")
 	void listingWithAcceptedQuoteCannotBeDeleted() throws Exception {
 		String accepted = acceptedQuote(REG_A, 900);
-		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/listings/" + sellerId + "/" + REG_A).cookie(seller))
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/listings/" + uid(sellerId) + "/" + REG_A).cookie(seller))
 			.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LISTING_HAS_TRADES"));
 		assertThat(statsOf(accepted)).isEqualTo("견적수락");
 		assertThat(stockOf(REG_A)).isEqualTo(9);
 
 		action(buyer, accepted, "cancel").andExpect(status().isNoContent());
 		quoted(REG_A, 900);
-		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/listings/" + sellerId + "/" + REG_A).cookie(seller))
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/listings/" + uid(sellerId) + "/" + REG_A).cookie(seller))
 			.andExpect(status().isNoContent());
 		assertThat(tradeCount()).isZero();
 	}
@@ -452,7 +452,7 @@ class QuoteApiTest {
 	@Test
 	@DisplayName("수락된 견적에서 [구매]: 새 행 없이 같은 행이 구매요청이 된다 — TYPE 견적조정 그대로, 수락 단가·수락 수량 그대로, 재고는 수락 때 이미 묶여 더 안 깎인다")
 	void purchaseContinuesTheSameRow() throws Exception {
-		quotes(buyer, item(sellerId, REG_A, 900, 2)).andExpect(status().isCreated());
+		quotes(buyer, item(uid(sellerId), REG_A, 900, 2)).andExpect(status().isCreated());
 		String tradeId = jdbc.queryForObject("select trade_id from trd_trade_info where trade_stats = '견적요청'", String.class);
 		action(seller, tradeId, "accept").andExpect(status().isOk());
 		assertThat(stockOf(REG_A)).isEqualTo(8);
@@ -478,7 +478,7 @@ class QuoteApiTest {
 		buyFromQuote(buyer, pending, 1).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TRADE_NOT_PENDING"));
 		action(seller, pending, "reject").andExpect(status().isOk());
 		buyFromQuote(buyer, pending, 1).andExpect(status().isConflict());
-		quotes(buyer, item(sellerId, REG_A, 800, 1)).andExpect(status().isCreated());
+		quotes(buyer, item(uid(sellerId), REG_A, 800, 1)).andExpect(status().isCreated());
 		action(seller, pending, "accept").andExpect(status().isOk());
 
 		Cookie stranger = cookieOf(newUser("quotestranger2", "01022220008"));
@@ -512,7 +512,7 @@ class QuoteApiTest {
 		assertThat(jdbc.queryForObject("select trade_date from trd_trade_info where trade_id = ?", String.class, tradeId))
 			.isEqualTo(jdbc.queryForObject("select max(trade_date) from trd_trade_history where trade_id = ?", String.class, tradeId));
 
-		quotes(buyer, item(sellerId, REG_A, 800, 1)).andExpect(status().isCreated());
+		quotes(buyer, item(uid(sellerId), REG_A, 800, 1)).andExpect(status().isCreated());
 		assertThat(tradeCount()).isEqualTo(2);
 		assertThat(statsOf(tradeId)).isEqualTo("구매확정");
 	}
@@ -522,7 +522,7 @@ class QuoteApiTest {
 	void rejectRequoteCancelTrail() throws Exception {
 		String tradeId = quoted(REG_A, 900);
 		action(seller, tradeId, "reject").andExpect(status().isOk());
-		quotes(buyer, item(sellerId, REG_A, 800, 1)).andExpect(status().isCreated());
+		quotes(buyer, item(uid(sellerId), REG_A, 800, 1)).andExpect(status().isCreated());
 		assertThat(statsOf(tradeId)).isEqualTo("견적요청");
 		action(buyer, tradeId, "cancel").andExpect(status().isNoContent());
 
@@ -543,7 +543,7 @@ class QuoteApiTest {
 	@DisplayName("매물을 삭제하면 지워지는 견적요청·견적거절 행도 이력에 취소가 남는다")
 	void listingDeleteLeavesCancelLines() throws Exception {
 		String requested = quoted(REG_A, 900);
-		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/listings/" + sellerId + "/" + REG_A).cookie(seller))
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/listings/" + uid(sellerId) + "/" + REG_A).cookie(seller))
 			.andExpect(status().isNoContent());
 
 		assertThat(tradeCount()).isZero();
@@ -555,7 +555,7 @@ class QuoteApiTest {
 	void purchaseStageRowIsNotOverwrittenAndCanBeCanceled() throws Exception {
 		String tradeId = acceptedQuote(REG_A, 900);
 		buyFromQuote(buyer, tradeId, 1).andExpect(status().isOk());
-		quotes(buyer, item(sellerId, REG_A, 700, 1)).andExpect(status().isCreated());
+		quotes(buyer, item(uid(sellerId), REG_A, 700, 1)).andExpect(status().isCreated());
 		assertThat(tradeCount()).isEqualTo(2);
 		assertThat(statsOf(tradeId)).isEqualTo("구매요청");
 		assertThat(jdbc.queryForObject("select order_unit_price from trd_trade_info where trade_id = ?", Integer.class, tradeId))
@@ -626,7 +626,7 @@ class QuoteApiTest {
 	@Test
 	@DisplayName("같은 Idempotency-Key 로 다시 보내면 처음 결과를 돌려주고 행은 그대로")
 	void idempotentQuotes() throws Exception {
-		String body = "{\"items\":[" + item(sellerId, REG_A, 900, 1) + "," + item(sellerId, REG_B, 450, 1) + "]}";
+		String body = "{\"items\":[" + item(uid(sellerId), REG_A, 900, 1) + "," + item(uid(sellerId), REG_B, 450, 1) + "]}";
 		String key = UUID.randomUUID().toString();
 		String first = mvc.perform(post("/api/v1/trades/quotes").cookie(buyer).header("Idempotency-Key", key)
 				.contentType(MediaType.APPLICATION_JSON).content(body))
@@ -638,4 +638,9 @@ class QuoteApiTest {
 		assertThat(tradeCount()).isEqualTo(2);
 	}
 
+
+	/** 요청·주소의 판매자 키는 공개용 uid (2026-12-02) — DB 칸·소유자 비교는 로그인 아이디 그대로 */
+	private String uid(String loginId) {
+		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
+	}
 }

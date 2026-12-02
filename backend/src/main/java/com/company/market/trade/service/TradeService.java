@@ -1,5 +1,6 @@
 package com.company.market.trade.service;
 
+import com.company.market.user.service.UserPublicIds;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -91,9 +92,12 @@ public class TradeService {
 	/** 메일 이벤트 — 커밋 뒤 TradeMailListener 가 보낸다 */
 	private final ApplicationEventPublisher events;
 
+	/** 응답의 판매자 키는 공개용 uid (2026-12-02) */
+	private final UserPublicIds publicIds;
+
 	@Transactional
 	public TradeResponse request(String buyerId, TradeCreateRequest req) {
-		ListingTradeSnapshot listing = listings.lockForTrade(req.sellerId(), req.regDate());
+		ListingTradeSnapshot listing = listings.lockForTradeByPublicId(req.sellerId(), req.regDate());
 		if (buyerId.equals(listing.sellerId())) {
 			throw new ApiException(ErrorCode.TRADE_OWN_LISTING);
 		}
@@ -173,7 +177,7 @@ public class TradeService {
 		}
 		for (int i = 0; i < req.items().size(); i++) {
 			QuoteCreateRequest.Item item = req.items().get(i);
-			ListingTradeSnapshot listing = listings.snapshotForTrade(item.sellerId(), item.regDate());
+			ListingTradeSnapshot listing = listings.snapshotForTradeByPublicId(item.sellerId(), item.regDate());
 			if (buyerId.equals(listing.sellerId())) {
 				throw new ApiException(ErrorCode.TRADE_OWN_LISTING);
 			}
@@ -640,12 +644,15 @@ public class TradeService {
 		List<String> quoteIds = pageRows.stream().filter(t -> t.getTradeType() == TradeType.QUOTE).map(TradeInfo::getTradeId).toList();
 		Map<String, List<TradeHistory>> quoteLines = quoteIds.isEmpty() ? Map.of()
 				: historyRepository.findQuoteLines(quoteIds).stream().collect(Collectors.groupingBy(TradeHistory::getTradeId));
+		// 판매자 키는 공개용 uid — 페이지의 판매자를 한 번에 바꾼다
+		Map<String, String> sellerUids = publicIds.publicIdsOf(pageRows.stream().map(TradeInfo::getSellerId).collect(Collectors.toSet()));
 		List<TradeResponse> items = pageRows.stream()
 			.map(t -> {
 				ListingTradeSnapshot listing = listingsById.get(t.listingId());
 				return toResponse(t, t.getTradeStats(), listing.prodName(), listing.photo(),
 						nicknames.get(asBuyer ? t.getSellerId() : t.getUserId()),
-						quoteContext(t, t.getTradeStats(), quoteLines.getOrDefault(t.getTradeId(), List.of())));
+						quoteContext(t, t.getTradeStats(), quoteLines.getOrDefault(t.getTradeId(), List.of())),
+						sellerUids.get(t.getSellerId()));
 			})
 			.toList();
 		// 커서는 최신순 전용 — 다른 정렬의 다음 장은 page 로만 간다
@@ -776,15 +783,20 @@ public class TradeService {
 		return new QuoteContext(previous == null ? null : previous.getTradeUnitPrice(), previous == null ? null : previous.getReqDeliDate(), low, high);
 	}
 
-	static TradeResponse toResponse(TradeInfo trade, TradeStats status, String prodName, String photo,
+	private TradeResponse toResponse(TradeInfo trade, TradeStats status, String prodName, String photo,
 			String counterpartNickname) {
 		return toResponse(trade, status, prodName, photo, counterpartNickname, QuoteContext.NONE);
 	}
 
-	static TradeResponse toResponse(TradeInfo trade, TradeStats status, String prodName, String photo,
+	private TradeResponse toResponse(TradeInfo trade, TradeStats status, String prodName, String photo,
 			String counterpartNickname, QuoteContext quote) {
+		return toResponse(trade, status, prodName, photo, counterpartNickname, quote, publicIds.publicIdOf(trade.getSellerId()));
+	}
+
+	static TradeResponse toResponse(TradeInfo trade, TradeStats status, String prodName, String photo,
+			String counterpartNickname, QuoteContext quote, String sellerPublicId) {
 		return new TradeResponse(trade.getTradeId(), trade.getTradeType().code(), status.code(),
-				trade.getSellerId(), trade.getProdRegDate(), prodName, trade.getOrderQuantity(),
+				sellerPublicId, trade.getProdRegDate(), prodName, trade.getOrderQuantity(),
 				trade.getSalesUnitPrice(), trade.getOrderUnitPrice(), (long) trade.getOrderUnitPrice() * trade.getOrderQuantity(),
 				trade.getReqDeliDate(), trade.getRemarks(), counterpartNickname, photo, trade.adjustCount(),
 				quote.previousUnitPrice(), quote.previousReqDeliDate(), quote.adjustLow(), quote.adjustHigh());

@@ -83,7 +83,8 @@ class CartBulkApiTest {
 
 	String buyerId;
 
-	final String sellerId = TestUids.random();
+	/** 판매자는 실제 사용자다 — 응답·요청의 판매자 키가 uid 라 사용자 행이 있어야 변환된다 (2026-12-02) */
+	final String sellerId = "cartbulkseller";
 
 	Product product;
 
@@ -93,6 +94,9 @@ class CartBulkApiTest {
 		buyerId = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("cartbulkapi")
 			.passwordHash("$2a$12$hash").nickname("cartbulkapi").email("cartbulkapi@example.com")
 			.name("홍길동").phone("01077770126").phoneHash(hasher.hash("01077770126")).build()).getLoginId();
+		users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId(sellerId)
+			.passwordHash("$2a$12$hash").nickname(sellerId).email("cartbulkseller@example.com")
+			.name("홍길동").phone("01077770127").phoneHash(hasher.hash("01077770127")).build());
 		authCookie = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(buyerId));
 		product = products.findOrCreate(new ProductDraft(CategoryFragments.parse("P01-Q01-R001"), "구매API 상품", null, "Acme", null, null, null,
 				null, null, null, null));
@@ -106,7 +110,7 @@ class CartBulkApiTest {
 		jdbc.update("delete from trd_trade_info where user_id = 'cartbulkapi'");
 		jdbc.update("delete from trd_prod_reg where user_id = ?", sellerId);
 		jdbc.update("delete from trd_prod_master where prod_name like '구매API %'");
-		jdbc.update("delete from trd_user_info where user_id = 'cartbulkapi'");
+		jdbc.update("delete from trd_user_info where user_id in ('cartbulkapi', 'cartbulkseller')");
 	}
 
 	/** 양식 헤더 + 줄. 줄 칸 순서는 CartBulkParser.HEADER_LABELS */
@@ -167,6 +171,8 @@ class CartBulkApiTest {
 			.andExpect(jsonPath("$.data.rows.length()").value(2))
 			.andExpect(jsonPath("$.data.results[0].status").value("AVAILABLE"))
 			.andExpect(jsonPath("$.data.results[0].chosen.unitPrice").value(1000))
+			// 판매자 키는 공개용 uid (로그인 아이디가 아니다, 2026-12-02)
+			.andExpect(jsonPath("$.data.results[0].chosen.sellerId").value(org.hamcrest.Matchers.startsWith("UP")))
 			.andExpect(jsonPath("$.data.results[1].status").value("FAILED"))
 			.andExpect(jsonPath("$.data.cartMax").value(100))
 			.andExpect(content().string(not(containsString("cartbulkapi@example.com"))));
@@ -211,7 +217,7 @@ class CartBulkApiTest {
 	@DisplayName("조건과 다른 매물을 사용자가 직접 고르면 담기고, 하드 막힘이면 안 담긴다")
 	void commitsMismatchedChoice() throws Exception {
 		String picked = "{\"rowNo\":2,\"prodName\":\"구매API 상품\",\"prodBrand\":\"Acme\",\"orderQuantity\":\"3\",\"reqDeliDate\":\"2099-12-31\","
-				+ "\"maxPrice\":\"500\",\"sellerId\":\"" + sellerId + "\",\"regDate\":\"20261105100000\"}";
+				+ "\"maxPrice\":\"500\",\"sellerId\":\"" + uid(sellerId) + "\",\"regDate\":\"20261105100000\"}";
 
 		mvc.perform(post("/api/v1/cart/bulk/commit").cookie(authCookie).contentType(MediaType.APPLICATION_JSON).content(rowsJson(picked)))
 			.andExpect(status().isOk())
@@ -278,4 +284,9 @@ class CartBulkApiTest {
 			.andExpect(status().isBadRequest());
 	}
 
+
+	/** 요청·주소의 판매자 키는 공개용 uid (2026-12-02) — DB 칸·소유자 비교는 로그인 아이디 그대로 */
+	private String uid(String loginId) {
+		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
+	}
 }

@@ -132,13 +132,13 @@ class TradeActivityApiTest {
 	}
 
 	private String buy(String who, String regDate, int quantity) {
-		return tradeService.request(who, new TradeCreateRequest(sellerId, regDate, quantity, future(), null)).tradeId();
+		return tradeService.request(who, new TradeCreateRequest(uid(sellerId), regDate, quantity, future(), null)).tradeId();
 	}
 
 	private void addToCart(Cookie who, String regDate) throws Exception {
 		mvc.perform(post("/api/v1/cart").cookie(who).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"items\":[{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":1,\"reqDeliDate\":\"%s\"}]}"
-				.formatted(sellerId, regDate, future())))
+				.formatted(uid(sellerId), regDate, future())))
 			.andExpect(status().isOk());
 	}
 
@@ -714,4 +714,9 @@ class TradeActivityApiTest {
 		mvc.perform(get("/api/v1/trades/listings").cookie(buyer)).andExpect(jsonPath("$.data.total").value(2));
 	}
 
+
+	/** 요청·주소의 판매자 키는 공개용 uid (2026-12-02) — DB 칸·소유자 비교는 로그인 아이디 그대로 */
+	private String uid(String loginId) {
+		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
+	}
 }

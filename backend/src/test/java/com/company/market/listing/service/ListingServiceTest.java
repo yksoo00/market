@@ -1,5 +1,6 @@
 package com.company.market.listing.service;
 
+import com.company.market.user.service.UserPublicIds;
 import com.company.market.TestUids;
 import java.time.Clock;
 import java.time.Instant;
@@ -52,7 +53,7 @@ class ListingServiceTest {
 	@DisplayName("같은 사용자의 같은 초 매물이 이미 있으면 저장하지 않고 409 LISTING_DUPLICATE_REG_TIME")
 	void rejectsSameSecondBeforeSaving() {
 		Clock clock = Clock.fixed(Instant.parse("2026-09-29T12:00:00Z"), ZoneOffset.UTC);
-		ListingService service = new ListingService(listings, searchRepository, products, categories, uploads, clock, mock(ApplicationEventPublisher.class));
+		ListingService service = new ListingService(listings, searchRepository, products, categories, uploads, clock, mock(ApplicationEventPublisher.class), mock(UserPublicIds.class));
 		String userId = TestUids.random();
 		when(categories.resolveMinor("P01-Q01-R001")).thenReturn(new CategoryFragments("P01", "Q01", "R001"));
 		when(products.findOrCreate(any())).thenReturn(Product.builder().prodId("ELEC00010001").regDate("20260929120000")
@@ -72,7 +73,7 @@ class ListingServiceTest {
 	@DisplayName("한국 날짜 기준: UTC 23:30(한국 다음 날 08:30)에 한국 오늘을 제공가능일로 넣으면 통과")
 	void datesUseSeoulToday() {
 		Clock clock = Clock.fixed(Instant.parse("2026-10-01T23:30:00Z"), ZoneOffset.UTC);
-		ListingService service = new ListingService(listings, searchRepository, products, categories, uploads, clock, mock(ApplicationEventPublisher.class));
+		ListingService service = new ListingService(listings, searchRepository, products, categories, uploads, clock, mock(ApplicationEventPublisher.class), mock(UserPublicIds.class));
 		when(categories.resolveMinor("P01-Q01-R001")).thenReturn(new CategoryFragments("P01", "Q01", "R001"));
 		when(products.findOrCreate(any())).thenReturn(Product.builder().prodId("ELEC00010001").regDate("20261001233000")
 			.majorCategory("P01").middleCategory("Q01").minorCategory("R001").prodName("노트북").prodBrand("삼성").build());

@@ -85,7 +85,7 @@ public class CartService {
 		Map<String, ListingTradeSnapshot> locked = new HashMap<>();
 		for (int i : lockOrder) {
 			CartAddRequest.Item item = req.items().get(i);
-			snapshots[i] = locked.computeIfAbsent(item.sellerId() + "/" + item.regDate(), k -> listings.lockForTrade(item.sellerId(), item.regDate()));
+			snapshots[i] = locked.computeIfAbsent(item.sellerId() + "/" + item.regDate(), k -> listings.lockForTradeByPublicId(item.sellerId(), item.regDate()));
 		}
 		List<ListingTradeSnapshot> targets = new ArrayList<>();
 		for (int i = 0; i < req.items().size(); i++) {

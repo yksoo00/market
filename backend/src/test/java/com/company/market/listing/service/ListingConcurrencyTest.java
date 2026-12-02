@@ -96,7 +96,7 @@ class ListingConcurrencyTest {
 		}));
 		assertThat(reserved.await(10, TimeUnit.SECONDS)).isTrue();
 		// 판매자 수정: 단가만. 잠금이 없으면 커밋 전 값(재고 10)을 읽어 두었다가 그대로 다시 쓴다
-		CompletableFuture<Void> patch = CompletableFuture.runAsync(() -> service.update(sellerId, REG_DATE, sellerId,
+		CompletableFuture<Void> patch = CompletableFuture.runAsync(() -> service.update(uid(sellerId), REG_DATE, sellerId,
 				new ListingUpdateRequest(null, null, 1200, null, null, null, null, null, null, null, null, null, null,
 						null, null, null, null, null, null, null, null, null, null)));
 		Thread.sleep(300);
@@ -124,7 +124,7 @@ class ListingConcurrencyTest {
 		String stranger = TestUids.random();
 		CompletableFuture<Throwable> attempt = CompletableFuture.supplyAsync(() -> {
 			try {
-				service.update(sellerId, REG_DATE, stranger, new ListingUpdateRequest(null, null, 1, null, null, null, null,
+				service.update(uid(sellerId), REG_DATE, stranger, new ListingUpdateRequest(null, null, 1, null, null, null, null,
 						null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 				return null;
 			}
@@ -153,4 +153,9 @@ class ListingConcurrencyTest {
 		}
 	}
 
+
+	/** 주소·요청의 판매자 키는 공개용 uid (2026-12-02) */
+	private String uid(String loginId) {
+		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
+	}
 }
