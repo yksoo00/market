@@ -215,6 +215,27 @@ class ListingSearchApiTest {
 	}
 
 	@Test
+	@DisplayName("사용자 행이 없는 판매자의 매물도 커서로 끝까지 이어진다 — uid 가 없다고 첫 페이지로 되돌아가지 않는다 (2026-12-02)")
+	void cursorWorksForSellerWithoutUserRow() throws Exception {
+		for (int i = 0; i < 21; i++) {
+			String prodId = "ORPH0001%04d".formatted(i);
+			productRepository.saveAndFlush(Product.builder().prodId(prodId).majorCategory("P01").middleCategory("Q01").minorCategory("R001")
+				.prodName("고아" + i).prodBrand("삼성").regDate("202610050900%02d".formatted(i)).build());
+			listingRepository.saveAndFlush(Listing.builder().userId("orphanseller").regDate("202610050900%02d".formatted(i)).prodId(prodId)
+				.tradeType("등록").prodState("양호").salesUnitPrice(1000).salesQuantity(1).minOrderQuantity(1).orderUnit(1)
+				.stockQuantity(1).deliveryDate("2099-12-31").build());
+		}
+
+		String first = mvc.perform(get("/api/v1/listings")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat((List<String>) JsonPath.read(first, "$.data.items")).hasSize(20);
+		String cursor = JsonPath.read(first, "$.data.nextCursor");
+
+		String second = mvc.perform(get("/api/v1/listings").param("cursor", cursor)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat((List<String>) JsonPath.read(second, "$.data.items")).hasSize(1);
+		assertThat(JsonPath.<Object>read(second, "$.data.nextCursor")).isNull();
+	}
+
+	@Test
 	@DisplayName("mine=true 커서 다음 페이지도 내 글만, total 도 내 글 수")
 	void mineTrueCursorStaysMine() throws Exception {
 		for (int i = 0; i < 21; i++) {

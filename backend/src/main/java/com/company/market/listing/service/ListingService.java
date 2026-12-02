@@ -361,11 +361,6 @@ public class ListingService {
 		listings.delete(listing);
 	}
 
-	/**
-	 * 수정·삭제 대상: 소유자 확인을 먼저 하고 그다음 행을 잠그고 읽는다. 잠금 먼저면 남이 수정·삭제 요청을 반복해
-	 * 매물 행을 잠가 구매요청을 막을 수 있다. 확인용 조회는 엔티티를 올리지 않는다(exists) — 먼저 올려 두면
-	 * 잠금 조회가 그 옛 상태를 그대로 돌려준다. 없는 매물은 남이 보내도 404 (기존 응답 그대로)
-	 */
 	/** 주소·요청의 판매자 uid → 로그인 아이디. 형식이 틀리거나 없으면(로그인 아이디를 넣은 경우 포함) 매물이 없는 것과 같은 404 */
 	private String ownerOf(String publicUserId) {
 		return publicIds.loginIdOf(publicUserId).orElseThrow(() -> new ApiException(ErrorCode.LISTING_NOT_FOUND));
@@ -382,6 +377,11 @@ public class ListingService {
 		return snapshotForTrade(ownerOf(sellerPublicId), regDate);
 	}
 
+	/**
+	 * 수정·삭제 대상: 소유자 확인을 먼저 하고 그다음 행을 잠그고 읽는다. 잠금 먼저면 남이 수정·삭제 요청을 반복해
+	 * 매물 행을 잠가 구매요청을 막을 수 있다. 확인용 조회는 엔티티를 올리지 않는다(exists) — 먼저 올려 두면
+	 * 잠금 조회가 그 옛 상태를 그대로 돌려준다. 없는 매물은 남이 보내도 404 (기존 응답 그대로)
+	 */
 	private Listing lockOwned(String pathUserId, String regDate, String requesterId) {
 		if (!requesterId.equals(pathUserId)) {
 			throw new ApiException(listings.existsByUserIdAndRegDate(pathUserId, regDate) ? ErrorCode.FORBIDDEN
@@ -640,7 +640,9 @@ public class ListingService {
 	/** 커서는 "regDate_userId". reg_date 만으로는 같은 초의 다른 사용자를 페이지 경계에서 건너뛸 수 있어 튜플로 묶는다 */
 	private String encodeCursor(Listing listing) {
 		// 커서도 응답에 나가므로 로그인 아이디가 아니라 공개용 uid 로 (2026-12-02)
-		return listing.getRegDate() + "_" + publicIds.publicIdOf(listing.getUserId());
+		// 사용자 행이 없는(계정이 아닌) 판매자는 uid 가 없다 — 그 값은 응답에 나가도 노출될 계정이 없으니 그대로 써서 커서가 끊기지 않게 한다
+		String who = publicIds.publicIdOf(listing.getUserId());
+		return listing.getRegDate() + "_" + (who != null ? who : listing.getUserId());
 	}
 
 	/** 형식이 깨진 커서는 예외 없이 "첫 페이지"로 취급한다 — 500 대신 안전한 기본 동작 */
@@ -653,8 +655,9 @@ public class ListingService {
 			return Optional.empty();
 		}
 		try {
-			// 커서의 사용자 값은 uid — 서버 안 쿼리는 로그인 아이디로 쓴다. 풀리지 않으면 깨진 커서와 같게 첫 페이지
-			return publicIds.loginIdOf(cursor.substring(sep + 1)).map(owner -> new Cursor(cursor.substring(0, sep), owner));
+			// 커서의 사용자 값은 uid — 서버 안 쿼리는 로그인 아이디로 쓴다. uid 로 풀리지 않으면(사용자 행이 없는 판매자·옛 커서) 값을 그대로 써서 이어 간다
+			String part = cursor.substring(sep + 1);
+			return Optional.of(new Cursor(cursor.substring(0, sep), publicIds.loginIdOf(part).orElse(part)));
 		}
 		catch (IllegalArgumentException e) {
 			return Optional.empty();
