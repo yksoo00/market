@@ -177,6 +177,11 @@ function PurchaseBody({ sellerId, regDate, quoteTradeId, defaultQuantity, quoteU
         setNotice(t.stockRefreshed);
         setAttempt((n) => n + 1);
       }}
+      onPriceChanged={() => {
+        // 판매자가 단가를 바꿨다 — 새 단가로 폼을 다시 만들어 다시 확인하게 한다 (재고 부족 때와 같은 방식)
+        setNotice(t.priceRefreshed);
+        setAttempt((n) => n + 1);
+      }}
       onClose={onClose}
       onPurchased={onPurchased}
     />
@@ -193,11 +198,12 @@ interface FormProps {
   cartTradeId?: string;
   notice: string | null;
   onStockChanged: () => void;
+  onPriceChanged: () => void;
   onClose: () => void;
   onPurchased: (created: Trade) => void;
 }
 
-function PurchaseForm({ detail, quoteTradeId, defaultQuantity, quoteUnitPrice, defaultReqDeliDate, defaultRemarks, cartTradeId, notice, onStockChanged, onClose, onPurchased }: FormProps) {
+function PurchaseForm({ detail, quoteTradeId, defaultQuantity, quoteUnitPrice, defaultReqDeliDate, defaultRemarks, cartTradeId, notice, onStockChanged, onPriceChanged, onClose, onPurchased }: FormProps) {
   // 날짜 기준·중복 방지 키는 폼을 연 동안 고정
   const [today] = useState(() => todayInSeoul());
   const [idempotencyKey] = useState(() => randomUUID());
@@ -246,7 +252,8 @@ function PurchaseForm({ detail, quoteTradeId, defaultQuantity, quoteUnitPrice, d
     };
     const result = quoteTradeId
       ? await tradesApi.purchaseQuote(quoteTradeId, fields)
-      : await tradesApi.create({ sellerId: detail.userId, regDate: detail.regDate, ...fields, ...(cartTradeId ? { cartTradeId } : {}) }, idempotencyKey);
+      // seenUnitPrice = 이 모달에 보이는 매물 단가. 그사이 판매자가 바꿨으면 서버가 409 로 거절한다
+      : await tradesApi.create({ sellerId: detail.userId, regDate: detail.regDate, ...fields, seenUnitPrice: detail.salesUnitPrice, ...(cartTradeId ? { cartTradeId } : {}) }, idempotencyKey);
     if (result.ok) {
       onClose();
       onPurchased(result.data);
@@ -254,6 +261,10 @@ function PurchaseForm({ detail, quoteTradeId, defaultQuantity, quoteUnitPrice, d
     }
     if (result.code === "TRADE_OUT_OF_STOCK") {
       onStockChanged();
+      return;
+    }
+    if (result.code === "TRADE_PRICE_CHANGED") {
+      onPriceChanged();
       return;
     }
     setUnreachable(result.code === UNREACHABLE);

@@ -19,6 +19,8 @@ export interface TradeCreateRequest {
   remarks?: string;
   /** 장바구니에서 누른 구매면 그 줄의 거래ID — 있으면 그 줄이 구매요청이 된다 */
   cartTradeId?: string;
+  /** 구매 화면에서 본 매물 단가 — 서버의 지금 단가와 다르면 409 TRADE_PRICE_CHANGED (2026-12-02) */
+  seenUnitPrice: number;
 }
 
 /** POST /api/v1/trades/quotes 한 줄. 납품희망일 필수 (2026-10-27) */
