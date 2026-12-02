@@ -54,6 +54,17 @@ public class UserDirectory {
 		return users.findById(id).map(u -> loginId.equals(u.getLoginId())).orElse(false);
 	}
 
+	/**
+	 * 이 사용자의 로그인 아이디가 목록 안에 있나 — 사용자를 한 번만 읽고 값은 밖으로 내보내지 않는다. 관리자 판정에 쓴다
+	 * (목록 항목마다 hasLoginId 로 읽지 않게, 2026-12-02)
+	 */
+	public boolean hasAnyLoginId(String id, Collection<String> loginIds) {
+		if (id == null || loginIds == null || loginIds.isEmpty()) {
+			return false;
+		}
+		return users.findById(id).map(u -> loginIds.contains(u.getLoginId())).orElse(false);
+	}
+
 	private static String publicName(User user) {
 		if (user.getKind() == UserKind.BUSINESS) {
 			return user.getCompanyName() == null || user.getCompanyName().isBlank() ? null : user.getCompanyName();

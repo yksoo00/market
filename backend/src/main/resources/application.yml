@@ -88,6 +88,7 @@ app:
     password: ${MAIL_PASSWORD:}
     from: ${MAIL_FROM:}
   allowed-origins: ${ALLOWED_ORIGINS:}        # 쉼표 목록. APP_URL 말고 더 허용할 출처 (개발 서버를 다른 주소로도 쓸 때만). 비우면 APP_URL 하나
+  admin-login-ids: ${ADMIN_LOGIN_IDS:}        # 쉼표 목록. 관리자 계정의 로그인 ID (정의서에 역할 컬럼이 생기기 전의 임시 방식, decisions.md 2026-12-02). 비면 관리자 없음
   cookie-secure: ${COOKIE_SECURE:true}        # false 는 APP_ENV=local 에서만 (http 로 쓰는 로컬 개발). 운영에서 false 면 기동 실패
   identity-verification:
     provider: ${IDENTITY_VERIFICATION_PROVIDER:pass}   # 기본값은 안전한 쪽(stub 거부). 로컬 .env 에서만 stub

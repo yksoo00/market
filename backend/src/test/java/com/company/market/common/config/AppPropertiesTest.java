@@ -11,7 +11,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AppPropertiesTest {
 
 	private static AppProperties props(String env, Boolean cookieSecure, String appUrl, List<String> extra) {
-		return new AppProperties(env, null, null, null, appUrl, null, cookieSecure, extra);
+		return new AppProperties(env, null, null, null, appUrl, null, cookieSecure, extra, null);
+	}
+
+	private static AppProperties withAdmins(List<String> adminLoginIds) {
+		return new AppProperties("local", null, null, null, "http://localhost:3000", null, true, null, adminLoginIds);
 	}
 
 	@Test
@@ -32,6 +36,19 @@ class AppPropertiesTest {
 			.containsExactly("http://localhost:3000", "http://dev-vm.example:4321");
 	}
 
+
+	@Test
+	@DisplayName("관리자 로그인 ID 목록은 공백을 자르고 소문자로, 빈 항목·중복은 버린다 (2026-12-02)")
+	void adminLoginIdsAreNormalized() {
+		assertThat(withAdmins(List.of(" Admin1 ", "", "  ", "ADMIN2", "admin1")).adminLoginIds()).containsExactly("admin1", "admin2");
+	}
+
+	@Test
+	@DisplayName("관리자 목록이 비어 있거나 없으면(바인딩 결과 null) 빈 목록 — 아무도 관리자가 아니다")
+	void blankAdminLoginIdsMeansNoAdmin() {
+		assertThat(withAdmins(null).adminLoginIds()).isEmpty();
+		assertThat(withAdmins(List.of("", " ")).adminLoginIds()).isEmpty();
+	}
 
 	@Test
 	@DisplayName("COOKIE_SECURE 가 비어 있으면(바인딩 결과 null) 안전한 쪽인 true")
