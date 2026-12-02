@@ -85,7 +85,7 @@ class DevTableCascadeTest {
 			.salesUnitPrice(1000).salesQuantity(10).stockQuantity(10).minOrderQuantity(1).orderUnit(1).deliveryDate("2099-12-31").build());
 		// 구매 → 확정(거래이력 1줄) → 같은 매물을 비교에 담기(비교용 거래 1건 + 장바구니 정보 1줄)
 		mvc.perform(post("/api/v1/trades").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
-			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\"}".formatted(uid(sellerId), REG)))
+			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(uid(sellerId), REG)))
 			.andExpect(status().isCreated());
 		String tradeId = jdbc.queryForObject("select trade_id from trd_trade_info where trade_type = '거래'", String.class);
 		mvc.perform(post("/api/v1/trades/" + tradeId + "/complete").cookie(buyer)).andExpect(status().isOk());

@@ -162,6 +162,8 @@ export interface ListingUpdateRequest {
   orderUnit?: number;
   deliveryDate?: string;
   stockQuantity?: number;
+  /** 재고를 바꿀 때 수정 화면이 읽은 재고 — 서버의 지금 재고와 다르면 409 LISTING_STOCK_CHANGED (2026-12-02) */
+  seenStockQuantity?: number;
   description?: string;
   listingDataSheet?: string;
   photos?: string[];

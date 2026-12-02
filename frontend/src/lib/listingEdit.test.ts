@@ -97,6 +97,16 @@ describe("diffToUpdateRequest", () => {
     });
   });
 
+  it("재고를 바꾸면 수정 화면이 읽은 재고를 seenStockQuantity 로 같이 보낸다 — 안 바꾸면 보내지 않는다", () => {
+    const withStock = { ...initial, stockQuantity: "10" };
+    expect(diffToUpdateRequest(withStock, { ...withStock, stockQuantity: "8" })).toEqual({ stockQuantity: 8, seenStockQuantity: 10 });
+    expect("seenStockQuantity" in diffToUpdateRequest(withStock, { ...withStock, salesUnitPrice: "900" })).toBe(false);
+  });
+
+  it("처음 재고가 비어 있던(옛) 매물은 본 재고를 보내지 않는다", () => {
+    expect("seenStockQuantity" in diffToUpdateRequest({ ...initial, stockQuantity: "" }, { ...initial, stockQuantity: "5" })).toBe(false);
+  });
+
   it("상태를 안 건드리면 옛 값(양호)을 서버에 다시 보내지 않는다", () => {
     expect("prodState" in diffToUpdateRequest(initial, { ...initial })).toBe(false);
     expect(diffToUpdateRequest(initial, { ...initial, prodState: "미개봉" })).toEqual({ prodState: "미개봉" });

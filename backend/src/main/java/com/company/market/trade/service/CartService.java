@@ -38,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 장바구니 (설계 2026-10-27 PR 3, 묶기 2026-11-02). 한 건 = trd_trade_info 의 구매검토/장바구니 행 + trd_cart_info 행(같은 거래ID).
- * 같은 매물도 담을 때마다 새 줄(새 거래)이고, 담으면 그 수량만큼 재고를 묶는다(stock_quantity 에서 뺌). 빼기·1시간 만료로 줄이 없어지면
+ * 같은 매물도 담을 때마다 새 줄(새 거래)이고, 담으면 그 수량만큼 재고를 묶는다(stock_quantity 에서 뺌). 빼기·30분 만료로 줄이 없어지면
  * 되돌린다. 목록·개수는 trd_cart_info 에서 읽는다. 구매·견적으로 넘어가면 TradeService 가 그 줄(cartTradeId)을 바꿔 쓴다. 메일 없음.
  */
 @Service
@@ -48,7 +48,7 @@ public class CartService {
 	public static final int MAX_ITEMS = 100;
 
 	/** 담은 지 이 시간이 지나면 자동으로 빠지고 묶인 수량이 풀린다 (사용자 결정 2026-11-02) */
-	public static final Duration EXPIRE_AFTER = Duration.ofHours(1);
+	public static final Duration EXPIRE_AFTER = Duration.ofMinutes(30);
 
 	private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
@@ -181,7 +181,7 @@ public class CartService {
 
 	/**
 	 * 담은 수량 바꾸기 (+/-). 담기와 같은 규칙(최소주문량·주문단위·금액 상한)을 보고, 늘린 만큼만 재고를 더 묶고 줄인 만큼만 푼다.
-	 * 담은 시각은 그대로 — 수량을 만져 1시간 자동 삭제를 늦출 수 없다(사용자 결정 2026-11-02). 줄을 먼저 잠그고 매물을 잠근다
+	 * 담은 시각은 그대로 — 수량을 만져 30분 자동 삭제를 늦출 수 없다(사용자 결정 2026-11-02). 줄을 먼저 잠그고 매물을 잠근다
 	 * (자동 삭제·구매·견적 전환과 같은 순서). 내 장바구니 줄이 아니면 404
 	 */
 	@Transactional
@@ -189,7 +189,7 @@ public class CartService {
 		TradeInfo row = trades.findForUpdateByTradeId(tradeId)
 			.filter(t -> buyerId.equals(t.getUserId()) && t.getTradeType() == TradeType.REVIEW && t.getTradeStats() == TradeStats.CART)
 			.orElseThrow(() -> new ApiException(ErrorCode.TRADE_NOT_FOUND));
-		// 담은 지 1시간이 지났으면 곧 자동 삭제될 줄이다 — 그 사이에 새 재고를 묶지 않는다
+		// 담은 지 30분이 지났으면 곧 자동 삭제될 줄이다 — 그 사이에 새 재고를 묶지 않는다
 		if (row.getRegDate() == null || row.getRegDate().compareTo(LocalDateTime.now(clock).minus(EXPIRE_AFTER).format(TIMESTAMP_FORMAT)) < 0) {
 			throw new ApiException(ErrorCode.TRADE_NOT_FOUND);
 		}

@@ -5,6 +5,7 @@ export const trade = {
     TRADE_NOT_FOUND: "거래를 찾을 수 없어요. 목록을 새로 불러와 주세요.",
     TRADE_OWN_LISTING: "내 매물은 구매할 수 없어요.",
     TRADE_OUT_OF_STOCK: "재고가 부족해요. 남은 재고를 확인하고 주문량을 줄여 주세요.",
+    TRADE_PRICE_CHANGED: "매물 단가가 바뀌었어요. 새 단가를 확인하고 다시 구매해 주세요.",
     TRADE_NOT_PENDING: "이미 처리된 요청이에요. 목록을 새로 불러왔어요.",
     QUOTE_ALREADY_REQUESTED: "같은 매물의 견적 요청이 겹쳤어요. 다시 한 번 보내 주세요.",
     QUOTE_IN_PROGRESS: "이미 협상 중인 견적이 있습니다. 구매내역에서 조정하거나 취소한 뒤 다시 요청해 주세요.",
@@ -62,6 +63,7 @@ export const trade = {
     loginRequired: "로그인해야 구매요청을 보낼 수 있어요.",
     toLogin: "로그인하기",
     stockRefreshed: "재고가 바뀌어 다시 불러왔어요. 주문량을 확인해 주세요.",
+    priceRefreshed: "매물 단가가 바뀌어 다시 불러왔어요. 새 단가를 확인해 주세요.",
     doneTitle: "구매요청을 보냈어요",
     doneMessage: "물건을 받으면 내 구매목록에서 [거래완료]를 눌러 주세요.\n확정 전에는 구매자·판매자 누구나 취소할 수 있어요.",
     toPurchases: "내 구매목록",
@@ -247,5 +249,10 @@ export const trade = {
     column: "요청",
     count: (n: number) => `${n.toLocaleString("ko-KR")}건`,
     aria: (name: string, n: number) => `${name} 받은 요청 ${n}건 보기`,
+  },
+  // 내 판매글 표의 재고 옆 — 장바구니·수락된 견적·구매요청이 잡아 둔 수량 (재고는 이미 이 수량을 뺀 값이다)
+  held: {
+    label: (n: number) => `묶임 ${n.toLocaleString("ko-KR")}`,
+    title: (n: number) => `재고에서 이미 뺀 수량 — 장바구니·수락된 견적·구매요청이 ${n.toLocaleString("ko-KR")}개를 잡아 두고 있어요`,
   },
 };

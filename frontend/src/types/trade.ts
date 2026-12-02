@@ -19,6 +19,8 @@ export interface TradeCreateRequest {
   remarks?: string;
   /** 장바구니에서 누른 구매면 그 줄의 거래ID — 있으면 그 줄이 구매요청이 된다 */
   cartTradeId?: string;
+  /** 구매 화면에서 본 매물 단가 — 서버의 지금 단가와 다르면 409 TRADE_PRICE_CHANGED (2026-12-02) */
+  seenUnitPrice: number;
 }
 
 /** POST /api/v1/trades/quotes 한 줄. 납품희망일 필수 (2026-10-27) */
@@ -104,6 +106,9 @@ export interface TradePage {
 
 /** GET /api/v1/trades/pending-counts — { 매물 regDate: 판매자가 처리할 견적요청 + 구매요청 건수 } */
 export type PendingCounts = Record<string, number>;
+
+/** 내 매물별 묶인 수량 { regDate: n } — 장바구니·수락된 견적·구매요청이 잡아 둔 합계 (GET /api/v1/trades/held-quantities) */
+export type HeldQuantities = Record<string, number>;
 
 /** 백엔드 TradeHistoryItemResponse — 내 거래이력 한 줄. side = 내가 구매자(buy)냐 판매자(sell)냐, 확정일시 tradeDate 는 yyyyMMddHHmmss */
 export interface TradeHistoryItem {

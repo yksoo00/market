@@ -131,8 +131,13 @@ class TradeActivityApiTest {
 		return LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(7).toString();
 	}
 
+	/** 지금 그 매물의 단가 — 구매 화면에서 본 단가로 보낸다 */
+	private int priceOf(String regDate) {
+		return jdbc.queryForObject("select sales_unit_price from trd_prod_reg where reg_date = ?", Integer.class, regDate);
+	}
+
 	private String buy(String who, String regDate, int quantity) {
-		return tradeService.request(who, new TradeCreateRequest(uid(sellerId), regDate, quantity, future(), null)).tradeId();
+		return tradeService.request(who, new TradeCreateRequest(uid(sellerId), regDate, quantity, future(), null, priceOf(regDate))).tradeId();
 	}
 
 	private void addToCart(Cookie who, String regDate) throws Exception {

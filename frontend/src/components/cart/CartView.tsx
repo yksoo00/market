@@ -38,7 +38,7 @@ export function CartView() {
 
   useEffect(() => onCartChanged(() => setAttempt((n) => n + 1)), []);
 
-  // 담은 지 1시간이 지난 줄은 서버가 자동으로 지운다 — 1분마다 다시 읽어 빠진 줄과 "남은 시간"을 맞춘다 (2026-11-02)
+  // 담은 지 30분이 지난 줄은 서버가 자동으로 지운다 — 1분마다 다시 읽어 빠진 줄과 "남은 시간"을 맞춘다 (2026-11-02)
   useEffect(() => {
     const timer = setInterval(() => setAttempt((n) => n + 1), 60_000);
     return () => clearInterval(timer);

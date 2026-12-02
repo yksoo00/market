@@ -104,6 +104,10 @@ public class TradeService {
 		if (listing.completed()) {
 			throw new ApiException(ErrorCode.LISTING_COMPLETED);
 		}
+		// 매물을 잠근 채로 비교한다 — 화면을 연 뒤 판매자가 단가를 바꿨으면(오르든 내리든) 새 단가를 보고 다시 정하게 한다 (2026-12-02)
+		if (!Objects.equals(req.seenUnitPrice(), listing.salesUnitPrice())) {
+			throw new ApiException(ErrorCode.TRADE_PRICE_CHANGED);
+		}
 		String reqDeliDate = req.reqDeliDate();
 		rules.validate(listing, req.orderQuantity(), reqDeliDate);
 		// 장바구니에서 누른 구매면 그 줄(cartTradeId)이 구매요청이 된다 — 같은 매물이 여러 줄이라 줄을 가리켜야 한다. 직접 구매는 새 거래.
@@ -700,6 +704,15 @@ public class TradeService {
 	public Map<String, Long> pendingCounts(String sellerId) {
 		return trades.countBySellerGroupByListing(sellerId, List.of(TradeStats.QUOTE_REQUESTED, TradeStats.REQUESTED)).stream()
 			.collect(Collectors.toMap(r -> (String) r[0], r -> (Long) r[1]));
+	}
+
+	/**
+	 * 내 매물별로 수량을 묶고 있는 거래(장바구니·수락된 견적·구매요청)의 수량 합계. 키 = 매물 regDate, 묶인 게 없는 매물은 키가 없다.
+	 * 판매자는 남은 재고만 보므로 "재고가 왜 줄었나"를 알게 하려고 내 판매글 표의 재고 옆에 보인다 (2026-12-02)
+	 */
+	public Map<String, Long> heldQuantities(String sellerId) {
+		return trades.sumHeldBySellerGroupByListing(sellerId, HOLDING_STATS).stream()
+			.collect(Collectors.toMap(r -> (String) r[0], r -> ((Number) r[1]).longValue()));
 	}
 
 	/**

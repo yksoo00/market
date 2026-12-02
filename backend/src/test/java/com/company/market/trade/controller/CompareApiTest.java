@@ -245,14 +245,14 @@ class CompareApiTest {
 		assertThat(compareProdDates()).containsExactly(REGS[0], REGS[1], REGS[2]);
 		// 구매요청이 만들어지면 그 매물만 빠진다
 		mvc.perform(post("/api/v1/trades").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
-			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\"}".formatted(uid(sellerId), REGS[0])))
+			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(uid(sellerId), REGS[0])))
 			.andExpect(status().isCreated());
 		assertThat(compareProdDates()).containsExactly(REGS[1], REGS[2]);
 		assertThat(compareTradeRows()).isEqualTo(2);
 		mvc.perform(get("/api/v1/cart/compare").cookie(buyer)).andExpect(jsonPath("$.data.items", hasSize(2)));
 		// 비교에 없던 매물을 사도 오류 없이 — 남은 비교는 그대로
 		mvc.perform(post("/api/v1/trades").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
-			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":3,\"reqDeliDate\":\"2099-12-31\"}".formatted(uid(sellerId), REGS[3])))
+			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":3,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}".formatted(uid(sellerId), REGS[3])))
 			.andExpect(status().isCreated());
 		assertThat(compareProdDates()).containsExactly(REGS[1], REGS[2]);
 	}

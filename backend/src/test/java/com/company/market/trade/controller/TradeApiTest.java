@@ -149,9 +149,20 @@ class TradeApiTest {
 	}
 
 	private String body(int quantity, String reqDeliDate) {
+		return body(quantity, reqDeliDate, 1000);
+	}
+
+	/** seenUnitPrice = 구매 화면에서 본 단가 (null 이면 보내지 않는다) */
+	private String body(int quantity, String reqDeliDate, Integer seenUnitPrice) {
 		return """
-				{"sellerId":"%s","regDate":"%s","orderQuantity":%d%s,"remarks":"빠른 납품 부탁"}
-				""".formatted(uid(sellerId), REG_DATE, quantity, ",\"reqDeliDate\":\"" + (reqDeliDate == null ? "2099-12-31" : reqDeliDate) + "\"");
+				{"sellerId":"%s","regDate":"%s","orderQuantity":%d%s%s,"remarks":"빠른 납품 부탁"}
+				""".formatted(uid(sellerId), REG_DATE, quantity, ",\"reqDeliDate\":\"" + (reqDeliDate == null ? "2099-12-31" : reqDeliDate) + "\"",
+				seenUnitPrice == null ? "" : ",\"seenUnitPrice\":" + seenUnitPrice);
+	}
+
+	/** 지금 그 매물의 단가 — 서비스를 직접 부르는 테스트가 "화면에서 본 단가"로 쓴다 */
+	private int priceOf(String regDate) {
+		return jdbc.queryForObject("select sales_unit_price from trd_prod_reg where reg_date = ?", Integer.class, regDate);
 	}
 
 	private Integer stock() {
@@ -241,8 +252,37 @@ class TradeApiTest {
 	@DisplayName("단가 × 수량이 int 범위를 넘으면 400 fields.orderQuantity")
 	void amountOverflow() throws Exception {
 		listing(1_000_000_000, 100, 1, 1, null);
-		request(buyer, body(3, future())).andExpect(status().isBadRequest())
+		request(buyer, body(3, future(), 1_000_000_000)).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.orderQuantity").value("한 번에 주문할 수 있는 금액을 넘었습니다."));
+	}
+
+	@Test
+	@DisplayName("화면에서 본 단가가 지금 매물 단가와 다르면 409 — 거래 행도 재고도 안 바뀐다")
+	void staleUnitPriceRejected() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		jdbc.update("update trd_prod_reg set sales_unit_price = 1500 where reg_date = ?", REG_DATE);
+		request(buyer, body(2, future(), 1000)).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("TRADE_PRICE_CHANGED"));
+		assertThat(jdbc.queryForObject("select count(*) from trd_trade_info", Integer.class)).isZero();
+		assertThat(stock()).isEqualTo(10);
+	}
+
+	@Test
+	@DisplayName("단가가 내려가도 본 단가와 다르면 같게 409")
+	void loweredUnitPriceRejectedToo() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		jdbc.update("update trd_prod_reg set sales_unit_price = 800 where reg_date = ?", REG_DATE);
+		request(buyer, body(2, future(), 1000)).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("TRADE_PRICE_CHANGED"));
+		assertThat(jdbc.queryForObject("select count(*) from trd_trade_info", Integer.class)).isZero();
+	}
+
+	@Test
+	@DisplayName("본 단가 없이 구매하면 400 fields.seenUnitPrice")
+	void seenUnitPriceRequired() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		request(buyer, body(1, future(), null)).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.fields.seenUnitPrice").exists());
 	}
 
 	@Test
@@ -289,7 +329,7 @@ class TradeApiTest {
 			results.add(pool.submit(() -> {
 				start.await();
 				try {
-					tradeService.request(who, new TradeCreateRequest(uid(sellerId), REG_DATE, 3, future(), null));
+					tradeService.request(who, new TradeCreateRequest(uid(sellerId), REG_DATE, 3, future(), null, priceOf(REG_DATE)));
 					return true;
 				}
 				catch (ApiException e) {
@@ -324,7 +364,7 @@ class TradeApiTest {
 				Future<String> delete = pool.submit(() -> outcome(start,
 						() -> listingService.delete(uid(sellerId), REG_DATE, sellerId)));
 				Future<String> request = pool.submit(() -> outcome(start,
-						() -> tradeService.request(buyerId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null))));
+						() -> tradeService.request(buyerId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null, priceOf(REG_DATE)))));
 				start.countDown();
 				String deleted = delete.get();
 				String requested = request.get();
@@ -382,7 +422,7 @@ class TradeApiTest {
 	}
 
 	@Test
-	@DisplayName("판매자가 단가를 고치는 중에 온 구매요청은 고친 뒤의 단가로 저장된다 (옛 스냅샷으로 저장되지 않는다)")
+	@DisplayName("판매자가 단가를 고치는 중에 온 구매요청이 옛 단가를 보고 보낸 것이면 거절되고, 새 단가를 보고 다시 보내면 고친 뒤의 단가로 저장된다")
 	void requestWaitsForConcurrentListingEdit() throws Exception {
 		listing(1000, 10, 1, 1, null);
 		CountDownLatch edited = new CountDownLatch(1);
@@ -390,7 +430,7 @@ class TradeApiTest {
 		// 판매자 수정: 단가 2000 으로 바꾸고 커밋 전에 멈춘다 (행 잠금을 쥔 채)
 		CompletableFuture<Void> edit = CompletableFuture.runAsync(() -> tx.executeWithoutResult(s -> {
 			listingService.update(uid(sellerId), REG_DATE, sellerId, new ListingUpdateRequest(null, null, 2000, null, null, null,
-					null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+					null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
 			edited.countDown();
 			try {
 				release.await(10, TimeUnit.SECONDS);
@@ -404,16 +444,62 @@ class TradeApiTest {
 		Thread.sleep(300);
 		release.countDown();
 		edit.get(10, TimeUnit.SECONDS);
-		String tradeId = purchase.get(10, TimeUnit.SECONDS);
+		// 요청은 수정이 커밋되기 전의 단가(1000)를 보고 보냈다 — 잠금이 풀린 뒤 2000 과 달라 거절되고, 옛 단가로 저장되지 않는다
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> purchase.get(10, TimeUnit.SECONDS))
+			.hasRootCauseInstanceOf(com.company.market.common.exception.ApiException.class);
+		assertThat(jdbc.queryForObject("select count(*) from trd_trade_info", Integer.class)).isZero();
+		assertThat(stock()).isEqualTo(10);
 
+		String tradeId = tradeService.request(buyerId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null, 2000)).tradeId();
 		assertThat(jdbc.queryForObject("select order_unit_price from trd_trade_info where trade_id = ?", Integer.class, tradeId))
 			.isEqualTo(2000);
+	}
+
+	// ---- 판매자에게 보이는 묶인 수량 (2026-12-02) ----
+
+	private void insertHeldRow(String userId, String tradeId, String tradeType, String stats, int quantity, String seller) {
+		jdbc.update("""
+				insert into trd_trade_info (user_id, trade_id, trade_type, seller_id, prod_reg_date, prod_id, order_unit_price,
+					order_quantity, prov_date, req_deli_date, trade_stats)
+				values (?, ?, ?, ?, ?, 'TRADEAPI01', 1000, ?, '2099-12-31', '2099-12-31', ?)
+				""", userId, tradeId, tradeType, seller, REG_DATE, quantity, stats);
+	}
+
+	@Test
+	@DisplayName("held-quantities: 내 매물별로 장바구니·수락된 견적·구매요청이 묶은 수량의 합계 — 견적요청·구매확정·남의 매물은 뺀다")
+	void heldQuantitiesCountOnlyHoldingRows() throws Exception {
+		listing(1000, 100, 1, 1, null);
+		String other = newUser("tradeheld2", "01012340099");
+		insertHeldRow(buyerId, "26120210101", "거래", "구매요청", 2, sellerId);
+		insertHeldRow(buyerId, "26120210102", "구매검토", "장바구니", 4, sellerId);
+		insertHeldRow(other, "26120210103", "견적조정", "견적수락", 3, sellerId);
+		// 묶지 않는 상태: 견적요청(다른 구매자 — 구매자·매물당 견적은 하나), 구매확정
+		insertHeldRow(buyerId, "26120210104", "견적조정", "견적요청", 50, sellerId);
+		insertHeldRow(other, "26120210105", "거래", "구매확정", 60, sellerId);
+		// 남의 매물(판매자가 구매자인 행)은 내 판매자 합계에 안 들어간다
+		insertHeldRow(sellerId, "26120210106", "거래", "구매요청", 70, buyerId);
+
+		mvc.perform(get("/api/v1/trades/held-quantities").cookie(seller)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data['" + REG_DATE + "']").value(9));
+		// 구매자는 자기가 판매자인 매물(위 70개 행)만 본다 — 판매자의 9 와 섞이지 않는다
+		mvc.perform(get("/api/v1/trades/held-quantities").cookie(buyer)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data['" + REG_DATE + "']").value(70));
+		// 묶인 게 없는 사람은 빈 객체
+		Cookie nobody = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(other));
+		mvc.perform(get("/api/v1/trades/held-quantities").cookie(nobody)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data['" + REG_DATE + "']").doesNotExist());
+	}
+
+	@Test
+	@DisplayName("held-quantities: 로그인 없이는 401")
+	void heldQuantitiesRequireLogin() throws Exception {
+		mvc.perform(get("/api/v1/trades/held-quantities")).andExpect(status().isUnauthorized());
 	}
 
 	// ---- 거래완료·취소 ----
 
 	private String requested(int quantity) {
-		return tradeService.request(buyerId, new TradeCreateRequest(uid(sellerId), REG_DATE, quantity, future(), null)).tradeId();
+		return tradeService.request(buyerId, new TradeCreateRequest(uid(sellerId), REG_DATE, quantity, future(), null, priceOf(REG_DATE))).tradeId();
 	}
 
 	private ResultActions action(Cookie who, String tradeId, String what) throws Exception {
@@ -582,7 +668,7 @@ class TradeApiTest {
 			String otherId = newUser("tradeconc" + round, "0101234" + (7100 + round));
 			Cookie other = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(otherId));
 			String first = requested(1);
-			String second = tradeService.request(otherId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null)).tradeId();
+			String second = tradeService.request(otherId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null, priceOf(REG_DATE))).tradeId();
 			CountDownLatch start = new CountDownLatch(1);
 			ExecutorService pool = Executors.newFixedThreadPool(2);
 			var a = pool.submit(() -> {
@@ -609,7 +695,7 @@ class TradeApiTest {
 		String otherId = newUser("tradeother", "01012340007");
 		Cookie other = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(otherId));
 		String first = requested(1);
-		String second = tradeService.request(otherId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null)).tradeId();
+		String second = tradeService.request(otherId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null, priceOf(REG_DATE))).tradeId();
 		assertThat(stock()).isZero();
 
 		action(buyer, first, "complete").andExpect(status().isOk());
@@ -620,7 +706,7 @@ class TradeApiTest {
 		assertThat(stock()).isEqualTo(1);
 		assertThat(expireOf()).isNull();
 
-		String third = tradeService.request(otherId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null)).tradeId();
+		String third = tradeService.request(otherId, new TradeCreateRequest(uid(sellerId), REG_DATE, 1, future(), null, priceOf(REG_DATE))).tradeId();
 		action(other, third, "complete").andExpect(status().isOk());
 		assertThat(stock()).isZero();
 		assertThat(expireOf()).isNotNull();
@@ -706,7 +792,7 @@ class TradeApiTest {
 	}
 
 	private String requestAs(String who, String regDate, int quantity, String remarks) {
-		return tradeService.request(who, new TradeCreateRequest(uid(sellerId), regDate, quantity, future(), remarks)).tradeId();
+		return tradeService.request(who, new TradeCreateRequest(uid(sellerId), regDate, quantity, future(), remarks, priceOf(regDate))).tradeId();
 	}
 
 	@Test
@@ -779,17 +865,35 @@ class TradeApiTest {
 	}
 
 	@Test
-	@DisplayName("판매자가 매물 상품을 바꾸면 진행 중 거래도 새 상품을 가리킨다 — 거래는 매물 PK 세 값으로 찾는다 (2026-10-27)")
-	void tradeFollowsListingProductChange() throws Exception {
+	@DisplayName("구매요청이 있는 매물은 상품을 바꿀 수 없다 — 409, 거래는 산 상품 그대로 (2026-12-02, 전엔 거래가 새 상품을 따라갔다)")
+	void purchaseBlocksListingProductChange() throws Exception {
 		listing(1000, 10, 1, 1, null);
 		String tradeId = requested(1);
 		mvc.perform(patch("/api/v1/listings/" + uid(sellerId) + "/" + REG_DATE).cookie(seller)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"prodName\":\"새 이름 서버\"}"))
-			.andExpect(status().isOk());
+			.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LISTING_PRODUCT_LOCKED"));
 
 		mvc.perform(get("/api/v1/trades?role=buyer").cookie(buyer))
-			.andExpect(jsonPath("$.data.items[0].prodName").value("새 이름 서버"));
-		action(buyer, tradeId, "complete").andExpect(jsonPath("$.data.prodName").value("새 이름 서버"));
+			.andExpect(jsonPath("$.data.items[0].prodName").value("서버 R740"));
+		action(buyer, tradeId, "complete").andExpect(jsonPath("$.data.prodName").value("서버 R740"));
+	}
+
+	@Test
+	@DisplayName("구매요청이 없고 대기 견적만 있으면 상품을 바꿀 수 있고 그 거래도 새 상품을 가리킨다 — 거래는 매물 PK 세 값으로 찾는다 (2026-10-27)")
+	void pendingQuoteFollowsListingProductChange() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		jdbc.update("""
+				insert into trd_trade_info (user_id, trade_id, trade_type, seller_id, prod_reg_date, prod_id, order_unit_price,
+					order_quantity, prov_date, req_deli_date, trade_stats)
+				values (?, '26120210201', '견적조정', ?, ?, 'TRADEAPI01', 900, 1, '2099-12-31', '2099-12-31', '견적요청')
+				""", buyerId, sellerId, REG_DATE);
+		mvc.perform(patch("/api/v1/listings/" + uid(sellerId) + "/" + REG_DATE).cookie(seller)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"prodName\":\"새 이름 서버\"}"))
+			.andExpect(status().isOk());
+
+		assertThat(jdbc.queryForObject("select prod_id from trd_trade_info where trade_id = '26120210201'", String.class))
+			.isEqualTo(jdbc.queryForObject("select prod_id from trd_prod_reg where user_id = ? and reg_date = ?", String.class, sellerId, REG_DATE))
+			.isNotEqualTo("TRADEAPI01");
 	}
 
 	@Test

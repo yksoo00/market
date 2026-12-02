@@ -39,7 +39,9 @@ public record ListingUpdateRequest(
 		@Size(max = 100) String prodSpecInfo,
 		// null = 그대로. makeDate "" = 비우기. 중고가 아닌 상태로 바꾸면 사용기간은 서버가 비운다
 		@Size(max = 8) String makeDate,
-		@Min(value = 0, message = ListingCreateRequest.USE_PERIOD_RANGE) @Max(value = 600, message = ListingCreateRequest.USE_PERIOD_RANGE) Integer usePeriod) {
+		@Min(value = 0, message = ListingCreateRequest.USE_PERIOD_RANGE) @Max(value = 600, message = ListingCreateRequest.USE_PERIOD_RANGE) Integer usePeriod,
+		// 재고(stockQuantity)를 바꿀 때 수정 화면이 읽은 재고 — 지금 재고와 다르거나 없으면 거절한다 (2026-12-02). 재고를 안 바꾸면 안 본다
+		@Min(0) @Max(100_000) Integer seenStockQuantity) {
 
 	public ListingUpdateRequest {
 		deliveryDate = com.company.market.common.time.KoreanDates.normalizeDateOrKeep(deliveryDate);

@@ -82,10 +82,10 @@ describe("remainingMinutes", () => {
   const addedAt = "20261103100000";
   const at = (hh: number, mm: number) => Date.UTC(2026, 10, 3, hh, mm, 0);
 
-  it("담은 지 1시간까지 남은 분 — 시각을 모르면 null", () => {
-    expect(remainingMinutes(addedAt, at(10, 0))).toBe(60);
-    expect(remainingMinutes(addedAt, at(10, 25))).toBe(35);
-    expect(remainingMinutes(addedAt, at(11, 0))).toBe(0);
+  it("담은 지 30분까지 남은 분 — 시각을 모르면 null", () => {
+    expect(remainingMinutes(addedAt, at(10, 0))).toBe(30);
+    expect(remainingMinutes(addedAt, at(10, 25))).toBe(5);
+    expect(remainingMinutes(addedAt, at(10, 30))).toBe(0);
     expect(remainingMinutes(undefined)).toBeNull();
     expect(remainingMinutes("잘못")).toBeNull();
   });
