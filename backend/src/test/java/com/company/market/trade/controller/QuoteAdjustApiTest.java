@@ -36,6 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -281,6 +282,44 @@ class QuoteAdjustApiTest {
 		adjust(buyer, id, 900, "20991130", 1).andExpect(status().isBadRequest());
 		adjust(buyer, id, 950, "20991130", 1).andExpect(status().isBadRequest());
 		adjust(buyer, id, 500, "20991130", 1).andExpect(status().isOk()).andExpect(jsonPath("$.data.orderUnitPrice").value(500));
+	}
+
+	@Test
+	@DisplayName("응답에 직전 제안(단가·납품희망일)과 다음에 조정할 사람의 허용 범위(양 끝 제외)가 담긴다 (2026-12-02)")
+	void responseCarriesPreviousOfferAndRange() throws Exception {
+		String id = quoted(1);
+		// 판매자 첫 차례(조정회수 0): 비교할 직전 값은 없고, 범위 = 내 직전 제안(등록단가 1000)과 구매자 요청 800 사이
+		mvc.perform(get("/api/v1/trades?role=seller&active=true").cookie(seller)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.items[0].previousUnitPrice").isEmpty())
+			.andExpect(jsonPath("$.data.items[0].previousReqDeliDate").isEmpty())
+			.andExpect(jsonPath("$.data.items[0].adjustLow").value(800))
+			.andExpect(jsonPath("$.data.items[0].adjustHigh").value(1000));
+
+		// 판매자가 900 으로 조정 → 구매자 차례: 직전 제안은 구매자 요청 800, 범위는 (800, 900)
+		adjust(seller, id, 900, "20991201", 0).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.previousUnitPrice").value(800))
+			.andExpect(jsonPath("$.data.previousReqDeliDate").value("20991130"))
+			.andExpect(jsonPath("$.data.adjustLow").value(800))
+			.andExpect(jsonPath("$.data.adjustHigh").value(900));
+		mvc.perform(get("/api/v1/trades?role=buyer&active=true").cookie(buyer)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.items[0].previousUnitPrice").value(800))
+			.andExpect(jsonPath("$.data.items[0].adjustLow").value(800))
+			.andExpect(jsonPath("$.data.items[0].adjustHigh").value(900));
+
+		// 구매자 850 → 판매자 차례(조정회수 2): 내 직전 제안은 판매자 900, 상대는 850
+		adjust(buyer, id, 850, "20991201", 1).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.previousUnitPrice").value(900))
+			.andExpect(jsonPath("$.data.adjustLow").value(850))
+			.andExpect(jsonPath("$.data.adjustHigh").value(900));
+
+		// 3번째 조정 뒤에는 수락·거절만 남아 범위가 없다
+		adjust(seller, id, 870, "20991201", 2).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.previousUnitPrice").value(850))
+			.andExpect(jsonPath("$.data.adjustLow").isEmpty())
+			.andExpect(jsonPath("$.data.adjustHigh").isEmpty());
+		reply(buyer, id, "accept", 3).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.previousUnitPrice").value(850))
+			.andExpect(jsonPath("$.data.adjustLow").isEmpty());
 	}
 
 	@Test
