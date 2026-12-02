@@ -112,6 +112,11 @@ export function ResultList({ items, query, total, scope = "search", pendingCount
   const openTile = useTileOpen();
   const router = useRouter();
   const mine = scope === "mine";
+  // 모바일 카드의 재고 옆 " (묶임 N)" — 없으면 빈 글자
+  const heldText = (item: ListingSearchItem) => {
+    const held = heldLabel(heldQuantities, item.regDate);
+    return held ? ` (${held})` : "";
+  };
   // 내 판매글은 재고 칸에 "묶임 N"을 붙인다 — 재고는 묶인 수량을 이미 뺀 값이라, 판매자가 줄어든 이유를 알게 (2026-12-02)
   const columns: Column[] = mine
     ? listColumns.map((col) =>
@@ -507,7 +512,7 @@ export function ResultList({ items, query, total, scope = "search", pendingCount
                   {done ? <CompletedBadge /> : <span className="text-ink-2">{stateText(item)}</span>}
                   <span className="tabular-nums text-ink-2">
                     {item.stockQuantity === null ? DASH : `${qty.format(item.stockQuantity)}${r.qtyUnit}`}
-                    {mine && heldLabel(heldQuantities, item.regDate) && ` (${heldLabel(heldQuantities, item.regDate)})`}
+                    {mine && heldText(item)}
                   </span>
                   <span className="num font-semibold">{formatPrice(item.salesUnitPrice)}</span>
                   <span className="ml-auto flex gap-1.5">
