@@ -23,7 +23,7 @@ public class UserService {
 	public MeResponse me(String id) {
 		User user = users.findById(id)
 			.orElseThrow(() -> new ApiException(ErrorCode.SESSION_EXPIRED));
-		return MeResponse.from(user, adminChecker.isAdmin(user.getId()));
+		return MeResponse.from(user, adminChecker.isAdminLoginId(user.getLoginId()));
 	}
 
 }

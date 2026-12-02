@@ -22,4 +22,9 @@ public class AdminChecker {
 		return userDirectory.hasAnyLoginId(userId, props.adminLoginIds());
 	}
 
+	/** 사용자를 이미 읽은 쪽(me)이 한 번 더 읽지 않고 판정한다. 정리된 목록과 정확히 같을 때만 참 — 대소문자를 합치지 않는다 */
+	public boolean isAdminLoginId(String loginId) {
+		return loginId != null && props.adminLoginIds().contains(loginId);
+	}
+
 }

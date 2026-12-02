@@ -73,6 +73,16 @@ class AdminCheckerTest {
 	}
 
 	@Test
+	@DisplayName("이미 읽은 로그인 ID 로도 판정한다 (me 가 사용자를 두 번 읽지 않게) — 정리된 목록과 정확히 같을 때만")
+	void matchesAlreadyLoadedLoginId() {
+		AdminChecker checker = checker(List.of(" ADMINCHK1 "));
+		assertThat(checker.isAdminLoginId("adminchk1")).isTrue();
+		assertThat(checker.isAdminLoginId("AdminChk1")).isFalse();
+		assertThat(checker.isAdminLoginId("other")).isFalse();
+		assertThat(checker.isAdminLoginId(null)).isFalse();
+	}
+
+	@Test
 	@DisplayName("사용자ID 가 null 이거나 없는 사용자면 관리자가 아니다")
 	void unknownUserIsNotAdmin() {
 		AdminChecker checker = checker(List.of("adminchk1"));

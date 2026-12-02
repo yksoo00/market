@@ -48,7 +48,7 @@ market/
 ├── CLAUDE.md, README.md, docker-compose.yml, .env.example
 ├── .claude/rules/       ← 경로별 세부 규칙 (backend, frontend, db)
 ├── docs/                ← 위 문서. docs/superpowers/ 는 기능별 설계·계획 기록
-├── backend/             ← Spring Boot. 도메인별 패키지 user, listing, trade, common (organization 은 테이블 없이 남은 코드)
+├── backend/             ← Spring Boot. 도메인별 패키지 user, listing, trade, admin, common (organization 은 테이블 없이 남은 코드)
 ├── frontend/            ← Next.js. 홈·로그인·가입·매물 등록/검색/상세·마이페이지·구매 화면
 ├── bruno/               ← API 요청 모음 (Bruno). 새 API 추가 시 같은 PR에서 요청 파일도
 ├── infra/               ← 보류된 Caddyfile
