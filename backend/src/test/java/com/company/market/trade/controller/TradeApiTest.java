@@ -428,6 +428,11 @@ class TradeApiTest {
 		return jdbc.queryForObject("select trade_stats from trd_trade_info where trade_id = ?", String.class, tradeId);
 	}
 
+	/** 그 거래가 이력에 지나온 단계 (쌓인 순서) — 2026-12-02 부터 상태가 바뀔 때마다 쌓는다 */
+	private List<String> trail(String tradeId) {
+		return jdbc.queryForList("select trade_stats from trd_trade_history where trade_id = ? order by trade_date", String.class, tradeId);
+	}
+
 	@Test
 	@DisplayName("구매자가 거래완료하면 구매확정, 거래이력 1줄(구매확정·단가·수량·금액)")
 	void buyerCompletes() throws Exception {
@@ -440,7 +445,8 @@ class TradeApiTest {
 		assertThat(statsOf(tradeId)).isEqualTo("구매확정");
 		assertThat(jdbc.queryForObject("select trade_type from trd_trade_info where trade_id = ?", String.class, tradeId))
 			.isEqualTo("거래");
-		var row = jdbc.queryForMap("select * from trd_trade_history where trade_id = ?", tradeId);
+		assertThat(trail(tradeId)).containsExactly("구매요청", "구매확정");
+		var row = jdbc.queryForMap("select * from trd_trade_history where trade_id = ? and trade_stats = '구매확정'", tradeId);
 		assertThat(row.get("trade_type")).isEqualTo("거래");
 		assertThat(row.get("prod_id")).isEqualTo("TRADEAPI01");
 		assertThat(row.get("seller_id")).isEqualTo(sellerId);
@@ -453,6 +459,24 @@ class TradeApiTest {
 	}
 
 	@Test
+	@DisplayName("직접 구매 → 취소: 구매요청·취소가 쌓이고, 거래정보 거래일시는 마지막으로 바뀐 때(구매요청) 그대로. 거래ID 는 다시 쓰이지 않는다")
+	void purchaseTrailAndTradeDate() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		String first = requested(2);
+		assertThat(jdbc.queryForObject("select trade_date from trd_trade_info where trade_id = ?", String.class, first))
+			.isEqualTo(jdbc.queryForObject("select trade_date from trd_trade_history where trade_id = ?", String.class, first))
+			.hasSize(14);
+		var line = jdbc.queryForMap("select * from trd_trade_history where trade_id = ?", first);
+		assertThat(line).containsEntry("trade_stats", "구매요청").containsEntry("trade_type", "거래").containsEntry("adjust_count", 0)
+			.containsEntry("trade_quantity", 2).containsEntry("req_deli_date", future().replace("-", ""));
+
+		action(buyer, first, "cancel").andExpect(status().isNoContent());
+		String second = requested(1);
+
+		assertThat(second).isNotEqualTo(first);
+	}
+
+	@Test
 	@DisplayName("판매자는 거래완료를 못 한다 — 403, 상태 그대로")
 	void sellerCannotComplete() throws Exception {
 		listing(1000, 10, 1, 1, null);
@@ -460,7 +484,7 @@ class TradeApiTest {
 
 		action(seller, tradeId, "complete").andExpect(status().isForbidden());
 		assertThat(statsOf(tradeId)).isEqualTo("구매요청");
-		assertThat(historyCount()).isZero();
+		assertThat(trail(tradeId)).containsExactly("구매요청");
 	}
 
 	@Test
@@ -495,7 +519,7 @@ class TradeApiTest {
 		assertThat(jdbc.queryForObject("select count(*) from trd_trade_info where trade_id = ?", Integer.class, tradeId)).isZero();
 		assertThat(stock()).isEqualTo(4);
 		assertThat(jdbc.queryForObject("select dt_expire from trd_prod_reg where user_id = ?", String.class, sellerId)).isNull();
-		assertThat(historyCount()).isZero();
+		assertThat(trail(tradeId)).containsExactly("구매요청", "취소");
 		mvc.perform(patch("/api/v1/listings/" + sellerId + "/" + REG_DATE).cookie(seller)
 				.contentType(MediaType.APPLICATION_JSON).content("{\"salesUnitPrice\":1200}"))
 			.andExpect(status().isOk());
@@ -584,7 +608,7 @@ class TradeApiTest {
 	}
 
 	@Test
-	@DisplayName("확정 뒤 취소·두 번 확정은 409 TRADE_NOT_PENDING, 취소한(지워진) 거래는 404, 이력은 1줄")
+	@DisplayName("확정 뒤 취소·두 번 확정은 409 TRADE_NOT_PENDING, 취소한(지워진) 거래는 404, 이력은 구매요청·구매확정 / 구매요청·취소")
 	void onlyPendingTradesChange() throws Exception {
 		listing(1000, 10, 1, 1, null);
 		String confirmed = requested(1);
@@ -598,7 +622,8 @@ class TradeApiTest {
 		action(buyer, canceled, "complete").andExpect(status().isNotFound());
 		action(buyer, canceled, "cancel").andExpect(status().isNotFound());
 
-		assertThat(historyCount()).isEqualTo(1);
+		assertThat(trail(confirmed)).containsExactly("구매요청", "구매확정");
+		assertThat(trail(canceled)).containsExactly("구매요청", "취소");
 		assertThat(stock()).isEqualTo(9);
 	}
 
@@ -623,7 +648,7 @@ class TradeApiTest {
 		pool.shutdown();
 
 		assertThat(completed ^ canceled).isTrue();
-		assertThat(historyCount()).isEqualTo(completed ? 1 : 0);
+		assertThat(trail(tradeId)).containsExactly("구매요청", completed ? "구매확정" : "취소");
 		assertThat(stock()).isEqualTo(completed ? 7 : 10);
 	}
 

@@ -46,6 +46,9 @@ public class QuoteBulkService {
 
 	private final TradeInfoRepository trades;
 
+	/** 단건 수락·거절과 같게 상태를 바꾸면 거래이력에 쌓는다 (2026-12-02) */
+	private final TradeHistoryRecorder historyRecorder;
+
 	private final ListingService listings;
 
 	private final UserDirectory userDirectory;
@@ -173,6 +176,7 @@ public class QuoteBulkService {
 			if (accept && !listings.tryReserveStock(listingId, t.getOrderQuantity())) {
 				throw new ApiException(ErrorCode.TRADE_OUT_OF_STOCK);
 			}
+			historyRecorder.record(t, result);
 			events.publishEvent(new TradeMailEvent(accept ? Kind.QUOTE_ACCEPTED : Kind.QUOTE_REJECTED, t.getTradeId(), t.getUserId(), t.getSellerId(),
 					sellerId, listing.prodName(), t.getSalesUnitPrice(), t.getOrderUnitPrice(), t.getOrderQuantity()));
 			out.put(t.getTradeId(), new QuoteReplyResponse.Result(t.getTradeId(), true, result.code(), null, null));

@@ -25,7 +25,6 @@ import com.company.market.common.time.KoreanDates;
 import com.company.market.listing.domain.ListingId;
 import com.company.market.listing.dto.ListingTradeSnapshot;
 import com.company.market.listing.service.ListingService;
-import com.company.market.trade.domain.TradeHistory;
 import com.company.market.trade.domain.TradeInfo;
 import com.company.market.trade.domain.TradeInfoId;
 import com.company.market.trade.domain.TradeStats;
@@ -38,7 +37,6 @@ import com.company.market.trade.dto.TradeFilter;
 import com.company.market.trade.dto.TradePageResponse;
 import com.company.market.trade.dto.TradeResponse;
 import com.company.market.trade.repository.CartInfoRepository;
-import com.company.market.trade.repository.TradeHistoryRepository;
 import com.company.market.trade.repository.TradeInfoRepository;
 import com.company.market.user.service.UserDirectory;
 import lombok.RequiredArgsConstructor;
@@ -67,7 +65,8 @@ public class TradeService {
 
 	private final TradeInfoRepository trades;
 
-	private final TradeHistoryRepository histories;
+	/** 상태가 바뀔 때마다 거래이력에 쌓는 곳 (2026-12-02) */
+	private final TradeHistoryRecorder historyRecorder;
 
 	private final TradeIdGenerator tradeIds;
 
@@ -141,6 +140,7 @@ public class TradeService {
 		}
 		listings.reserveStock(listing.id(), req.orderQuantity());
 		dropCompareRow(buyerId, listing.sellerId(), listing.regDate(), listing.prodId());
+		historyRecorder.record(trade, TradeStats.REQUESTED);
 		mail(Kind.PURCHASE_REQUESTED, trade, buyerId, listing.prodName());
 		return toResponse(trade, TradeStats.REQUESTED, listing.prodName(), listing.photo(), nicknameOf(listing.sellerId()));
 	}
@@ -251,6 +251,7 @@ public class TradeService {
 				}
 			}
 			snapshots.add(listing);
+			historyRecorder.record(saved.getLast(), TradeStats.QUOTE_REQUESTED);
 			// 커밋 뒤에만 나가므로 뒤에서 실패(400·409)해 롤백되면 이 메일도 안 간다
 			mail(Kind.QUOTE_REQUESTED, saved.getLast(), buyerId, listing.prodName());
 		}
@@ -278,18 +279,7 @@ public class TradeService {
 		if (trades.updateStatus(tradeId, TradeStats.REQUESTED, TradeStats.CONFIRMED) == 0) {
 			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
 		}
-		histories.save(TradeHistory.builder()
-			.tradeId(tradeId)
-			.tradeDate(LocalDateTime.now(clock).format(TIMESTAMP_FORMAT))
-			.prodId(trade.getProdId())
-			.tradeType(TradeType.PURCHASE)
-			.sellerId(trade.getSellerId())
-			.userId(trade.getUserId())
-			.tradeUnitPrice(trade.getOrderUnitPrice())
-			.tradeQuantity(trade.getOrderQuantity())
-			// 요청 때 int 범위를 넘는 금액은 거절했으므로 넘치지 않는다
-			.tradeAmount(trade.getOrderUnitPrice() * trade.getOrderQuantity())
-			.build());
+		historyRecorder.record(trade, TradeStats.CONFIRMED);
 		// 판매완료는 재고가 0 이 된 때가 아니라 구매 확정 때 정한다 — 더 묶인 건(구매요청·수락된 견적)이 없고 재고가 0 일 때만 (2026-11-02)
 		// 같이 확정하는 다른 구매자와 서로의 확정이 안 보여 둘 다 "아직 묶인 건이 있다"고 판단하지 않게, 매물 행을 잠가 차례로 본다
 		// (뒤에 온 쪽은 앞 쪽의 커밋을 보고 판정한다)
@@ -305,7 +295,7 @@ public class TradeService {
 
 	/**
 	 * 확정 전이면 구매자·판매자 누구나 취소. 취소는 값 없이 행을 지우고(사용자 결정 2026-10-20) 재고를 돌려준다.
-	 * 이력에도 쌓지 않는다
+	 * 거래이력에는 `취소` 한 줄을 남긴다 (2026-12-02 — 전엔 안 쌓았다)
 	 */
 	@Transactional
 	public void cancel(String me, String tradeId) {
@@ -320,6 +310,7 @@ public class TradeService {
 			if (trades.deleteIfStatus(tradeId, stats) == 0) {
 				throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
 			}
+			historyRecorder.recordCanceled(trade);
 			// 거절 뒤 취소는 판매자가 이미 답한 건이라 메일을 보내지 않는다
 			if (stats == TradeStats.QUOTE_REQUESTED) {
 				mail(Kind.QUOTE_CANCELED, trade, me, productNameOf(trade));
@@ -334,6 +325,7 @@ public class TradeService {
 			if (trades.deleteIfStatus(tradeId, TradeStats.QUOTE_ACCEPTED) == 0) {
 				throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
 			}
+			historyRecorder.recordCanceled(trade);
 			listings.releaseStock(trade.listingId(), trade.getOrderQuantity());
 			mail(Kind.QUOTE_CANCELED, trade, me, productNameOf(trade));
 			return;
@@ -348,6 +340,7 @@ public class TradeService {
 		if (trades.deleteIfStatus(tradeId, TradeStats.REQUESTED) == 0) {
 			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
 		}
+		historyRecorder.recordCanceled(trade);
 		listings.releaseStock(trade.listingId(), trade.getOrderQuantity());
 		mail(Kind.PURCHASE_CANCELED, trade, me, productNameOf(trade));
 	}
@@ -389,6 +382,7 @@ public class TradeService {
 				req.remarks() == null || req.remarks().isBlank() ? null : req.remarks().trim());
 		trades.saveAndFlush(continued);
 		dropCompareRow(buyerId, listing.sellerId(), listing.regDate(), listing.prodId());
+		historyRecorder.record(continued, TradeStats.REQUESTED);
 		mail(Kind.PURCHASE_REQUESTED, continued, buyerId, listing.prodName());
 		return toResponse(continued, TradeStats.REQUESTED, listing.prodName(), listing.photo(), nicknameOf(listing.sellerId()));
 	}
@@ -423,6 +417,7 @@ public class TradeService {
 		if (trades.updateStatus(tradeId, TradeStats.QUOTE_REQUESTED, result) == 0) {
 			throw new ApiException(ErrorCode.TRADE_NOT_PENDING);
 		}
+		historyRecorder.record(trade, result);
 		TradeResponse replied = respond(me, trade, result);
 		mail(accepted ? Kind.QUOTE_ACCEPTED : Kind.QUOTE_REJECTED, trade, me, replied.prodName());
 		return replied;

@@ -28,11 +28,16 @@ class TradeListingCleanup {
 
 	private final CartInfoRepository cartInfos;
 
+	private final TradeHistoryRecorder historyRecorder;
+
 	@EventListener
 	void onListingDeleting(ListingDeletingEvent event) {
 		// 수락된 견적은 구매자 몫으로 수량이 묶여 있다 — 조용히 지우지 않고 남겨 아래 검사가 삭제를 막는다 (2026-11-02)
-		trades.deleteByListingAndTypeAndStats(event.sellerId(), event.regDate(), event.prodId(), TradeType.QUOTE,
-				List.of(TradeStats.QUOTE_REQUESTED, TradeStats.QUOTE_REJECTED));
+		// 지워지는 견적도 구매자가 취소한 것과 같게 이력에 취소를 남긴다 (계획 2026-12-02). 장바구니·비교는 이력에 안 쌓는 행이다
+		List<TradeStats> removedQuoteStats = List.of(TradeStats.QUOTE_REQUESTED, TradeStats.QUOTE_REJECTED);
+		trades.findByListingAndTypeAndStats(event.sellerId(), event.regDate(), event.prodId(), TradeType.QUOTE, removedQuoteStats)
+			.forEach(historyRecorder::recordCanceled);
+		trades.deleteByListingAndTypeAndStats(event.sellerId(), event.regDate(), event.prodId(), TradeType.QUOTE, removedQuoteStats);
 		trades.deleteByListingAndTypeAndStats(event.sellerId(), event.regDate(), event.prodId(), TradeType.REVIEW,
 				List.of(TradeStats.CART, TradeStats.COMPARE));
 		cartInfos.deleteByListing(event.sellerId(), event.regDate(), event.prodId());
