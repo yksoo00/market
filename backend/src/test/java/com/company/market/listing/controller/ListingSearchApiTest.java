@@ -215,8 +215,8 @@ class ListingSearchApiTest {
 	}
 
 	@Test
-	@DisplayName("사용자 행이 없는 판매자의 매물도 커서로 끝까지 이어진다 — uid 가 없다고 첫 페이지로 되돌아가지 않는다 (2026-12-02)")
-	void cursorWorksForSellerWithoutUserRow() throws Exception {
+	@DisplayName("사용자 행이 없는 판매자의 매물은 uid 가 없어 커서를 주지 않고 거기서 끝난다 — 원본 문자열을 커서에 싣지 않는다 (2026-12-02)")
+	void sellerWithoutUserRowEndsPaging() throws Exception {
 		for (int i = 0; i < 21; i++) {
 			String prodId = "ORPH0001%04d".formatted(i);
 			productRepository.saveAndFlush(Product.builder().prodId(prodId).majorCategory("P01").middleCategory("Q01").minorCategory("R001")
@@ -228,11 +228,27 @@ class ListingSearchApiTest {
 
 		String first = mvc.perform(get("/api/v1/listings")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 		assertThat((List<String>) JsonPath.read(first, "$.data.items")).hasSize(20);
-		String cursor = JsonPath.read(first, "$.data.nextCursor");
+		assertThat(JsonPath.<Object>read(first, "$.data.nextCursor")).isNull();
+		assertThat(first).doesNotContain("orphanseller");
+	}
 
-		String second = mvc.perform(get("/api/v1/listings").param("cursor", cursor)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-		assertThat((List<String>) JsonPath.read(second, "$.data.items")).hasSize(1);
-		assertThat(JsonPath.<Object>read(second, "$.data.nextCursor")).isNull();
+	@Test
+	@DisplayName("커서의 사용자 값이 uid 로 풀리지 않으면(로그인 아이디·임의 글자·옛 커서) 첫 페이지와 같다 — 비교 결과로 판매자 로그인 아이디를 알아낼 수 없다 (2026-12-02)")
+	void cursorWithoutResolvableUidActsAsFirstPage() throws Exception {
+		for (int i = 0; i < 3; i++) {
+			save("ELEC0005%04d".formatted(i), "202610060900%02d".formatted(i), "오라클" + i, null, "삼성", 1000, 1, null);
+		}
+		String first = mvc.perform(get("/api/v1/listings")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		List<String> expected = JsonPath.read(first, "$.data.items[*].regDate");
+		assertThat(expected).hasSize(3);
+
+		// 가운데 매물의 regDate 에 로그인 아이디·접두사·임의 글자를 붙여 보내도 키셋 비교에 쓰이지 않는다
+		String middle = expected.get(1);
+		for (String guess : new String[] { userId, userId.substring(0, 3), "zzzz", "0", "UP000000000" }) {
+			String body = mvc.perform(get("/api/v1/listings").param("cursor", middle + "_" + guess)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+			assertThat((List<String>) JsonPath.read(body, "$.data.items[*].regDate")).as("cursor 사용자 값 " + guess).isEqualTo(expected);
+		}
 	}
 
 	@Test

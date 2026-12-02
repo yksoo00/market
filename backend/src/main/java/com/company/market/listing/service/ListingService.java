@@ -640,9 +640,10 @@ public class ListingService {
 	/** 커서는 "regDate_userId". reg_date 만으로는 같은 초의 다른 사용자를 페이지 경계에서 건너뛸 수 있어 튜플로 묶는다 */
 	private String encodeCursor(Listing listing) {
 		// 커서도 응답에 나가므로 로그인 아이디가 아니라 공개용 uid 로 (2026-12-02)
-		// 사용자 행이 없는(계정이 아닌) 판매자는 uid 가 없다 — 그 값은 응답에 나가도 노출될 계정이 없으니 그대로 써서 커서가 끊기지 않게 한다
+		// 사용자 행이 없는 판매자는 uid 가 없다 — 로그인 아이디(원본 문자열)를 커서에 싣지 않고 커서를 주지 않는다(거기서 페이징이 끝난다).
+		// 정상 데이터에는 없다(계정 삭제 기능이 없다). 로그인 아이디를 싣거나 받으면 키셋 비교 결과로 판매자 로그인 아이디를 알아낼 수 있다
 		String who = publicIds.publicIdOf(listing.getUserId());
-		return listing.getRegDate() + "_" + (who != null ? who : listing.getUserId());
+		return who == null ? null : listing.getRegDate() + "_" + who;
 	}
 
 	/** 형식이 깨진 커서는 예외 없이 "첫 페이지"로 취급한다 — 500 대신 안전한 기본 동작 */
@@ -655,9 +656,10 @@ public class ListingService {
 			return Optional.empty();
 		}
 		try {
-			// 커서의 사용자 값은 uid — 서버 안 쿼리는 로그인 아이디로 쓴다. uid 로 풀리지 않으면(사용자 행이 없는 판매자·옛 커서) 값을 그대로 써서 이어 간다
+			// 커서의 사용자 값은 uid 로 풀리는 것만 받는다 — 서버 안 쿼리는 로그인 아이디로 쓴다. 풀리지 않는 값(로그인 아이디·임의 글자·옛 커서)을
+			// 그대로 키셋 비교에 쓰면 매물이 보이는지로 판매자 로그인 아이디를 한 글자씩 알아낼 수 있다 — 깨진 커서와 같게 첫 페이지
 			String part = cursor.substring(sep + 1);
-			return Optional.of(new Cursor(cursor.substring(0, sep), publicIds.loginIdOf(part).orElse(part)));
+			return publicIds.loginIdOf(part).map(owner -> new Cursor(cursor.substring(0, sep), owner));
 		}
 		catch (IllegalArgumentException e) {
 			return Optional.empty();
