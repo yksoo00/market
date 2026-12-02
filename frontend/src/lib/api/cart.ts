@@ -6,7 +6,7 @@ export const cartApi = {
   add: (items: CartAddItem[]) => api<CartAddResult>("/api/v1/cart", { method: "POST", body: JSON.stringify({ items }) }),
   list: () => api<{ items: CartItem[] }>("/api/v1/cart", { cache: "no-store" }),
   count: () => api<CartCount>("/api/v1/cart/count", { cache: "no-store" }),
-  /** +/- — 담은 수량을 이 값으로 바꾼다. 늘린 만큼만 재고를 더 묶고 줄인 만큼만 푼다. 담은 시각(1시간)은 그대로 */
+  /** +/- — 담은 수량을 이 값으로 바꾼다. 늘린 만큼만 재고를 더 묶고 줄인 만큼만 푼다. 담은 시각(30분)은 그대로 */
   changeQuantity: (tradeId: string, orderQuantity: number) =>
     api<CartQuantityResult>(`/api/v1/cart/${encodeURIComponent(tradeId)}`, { method: "PATCH", body: JSON.stringify({ orderQuantity }) }),
   /** 빼기 = 행 삭제 → 204 */
