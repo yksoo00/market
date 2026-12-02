@@ -56,16 +56,16 @@ final class DevTableAliases {
 					"prod_id", "상품고유ID", "prod_state", "상품상태", "sales_unit_price", "등록단가", "stock_quantity", "재고수량",
 					"min_order_quantity", "최소주문량", "order_unit", "주문단위", "prov_date", "제공가능일", "order_unit_price", "주문단가",
 					"order_quantity", "주문량", "req_deli_date", "납품희망일", "remarks", "요청사항", "trade_stats", "거래상태",
-					"reg_date", "등록일시", "spare_col", "예비컬럼", "adjust_count", "조정회수"),
+					"reg_date", "등록일시", "spare_col", "예비컬럼", "adjust_count", "조정회수", "trade_date", "거래일시"),
 			"trd_cart_info", cols(
 					"user_id", "사용자ID", "trade_id", "거래ID", "ser_no", "일렬번호", "cart_type", "바구니 구분", "seller_id", "판매자ID",
 					"prod_date", "상품등록일시", "prod_name", "상품명", "prod_no", "상품번호", "manufacturer", "제조사",
 					"prod_spec_info", "사양정보", "prod_state", "상품상태", "prov_date", "제공가능일", "order_unit_price", "주문단가",
 					"order_quantity", "주문량", "req_deli_date", "납품희망일", "remarks", "요청사항", "reg_date", "등록일시"),
 			"trd_trade_history", cols(
-					"user_id", "사용자ID", "trade_id", "거래ID", "trade_date", "확정일시", "prod_id", "상품ID", "trade_type", "거래종류",
+					"user_id", "사용자ID", "trade_id", "거래ID", "trade_date", "거래일시", "prod_id", "상품ID", "trade_type", "거래종류",
 					"seller_id", "판매자ID", "trade_unit_price", "거래단가", "trade_quantity", "거래량", "trade_amount", "거래금액",
-					"spare_col", "예비컬럼"));
+					"trade_stats", "거래상태", "adjust_count", "조정회수", "req_deli_date", "납품희망일", "spare_col", "예비컬럼"));
 
 	private DevTableAliases() {
 	}

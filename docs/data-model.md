@@ -179,6 +179,7 @@
 | remarks | varchar(100) | | 요청사항 (견적은 비고) |
 | trade_stats | varchar(10) | not null | 거래상태: 위 표 |
 | adjust_count | integer ? | default 0 | 조정회수 (정의서 ADJUST_COUNT, 2026-12-01). 컬럼만 있고 올리는 코드는 아직 없다 |
+| trade_date | varchar(14) | | 거래일시 yyyyMMddHHmmss (UTC) — 상태가 마지막으로 바뀐 시각 (정의서 TRADE_DATE, 2026-12-02). 컬럼만 있고 채우는 코드는 아직 없다. 기존 행은 reg_date 로 채움 |
 | spare_col | varchar(100) | | |
 
 인덱스: `ix_trd_trade_info_listing (seller_id, prod_reg_date, prod_id)` (판매자 목록·매물별 요청 건수). `ix_trd_trade_info_trade_id (trade_id)` — 거래ID 로만 찾는 조회용 일반 인덱스(중복 금지 아님, 정의서 밖, 2026-10-27 사용자 승인). 부분 unique `ux_trd_trade_info_one_quote`(견적)·`ux_trd_trade_info_one_compare`(비교용) 도 `(user_id, seller_id, prod_reg_date, prod_id)`. 외래키 없음 — 매물 삭제 때 남은 거래 행이 있으면 서버가 409 `LISTING_HAS_TRADES`. 구매자 목록은 PK 앞부분 `user_id`.
@@ -219,14 +220,17 @@
 |---|---|---|---|
 | user_id | uuid | PK(복합) | 구매자 (정의서 USER_ID, 2026-10-27 전엔 buyer_id) |
 | trade_id | varchar(20) | PK(복합) | |
-| trade_date | varchar(14) | PK(복합) | 확정일시 yyyyMMddHHmmss |
+| trade_date | varchar(14) | PK(복합) | 거래일시 yyyyMMddHHmmss — 그 줄이 쌓인 시각 (2026-12-02 전엔 확정일시) |
 | prod_id | varchar(50) | not null | 구매 때 상품ID (정의서 50) |
 | trade_type | varchar(10) | not null | `거래` (2026-10-20 전엔 `구매확정`) |
 | seller_id | uuid | not null | 정의서 물리명이 논리명과 뒤바뀜(판매자=BUYER_ID) → 바로잡음 |
 | trade_unit_price | integer | | |
 | trade_quantity | integer | | |
 | trade_amount | integer | | 단가 × 수량 (int 범위를 넘는 주문은 요청 때 거절) |
-| spare_col | varchar(100) | | |
+| trade_stats | varchar(10) | | 거래상태 (2026-12-02). 기존 줄은 `구매확정` |
+| adjust_count | integer | | 조정회수 (2026-12-02). DB 기본값 없음 — 백엔드가 0 을 넣는다. 기존 줄은 0 |
+| req_deli_date | varchar(10) | | 납품희망일 yyyyMMdd (2026-12-02) |
+| spare_col | varchar(103) | | 정의서 길이 (전엔 100) |
 
 인덱스: `ix_trd_trade_history_seller` (판매 이력). 구매 이력은 PK 앞자리 `user_id`. 외래키 없음 (2026-10-27). 지금 흐름은 거래 1건 = 이력 1줄이지만 PK 는 정의서대로 둔다(나중 견적·분할 확정).
 

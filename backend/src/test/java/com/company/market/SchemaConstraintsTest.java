@@ -58,6 +58,19 @@ class SchemaConstraintsTest {
 	}
 
 	@Test
+	@DisplayName("거래이력 거래상태·조정회수·납품희망일, 거래정보 거래일시 칸 (nullable, DB 기본값 없음, 2026-12-02)")
+	void tradeHistoryColumns() {
+		assertThat(column("trd_trade_info", "trade_date")).isEqualTo("character varying(14) YES");
+		assertThat(column("trd_trade_history", "trade_stats")).isEqualTo("character varying(10) YES");
+		assertThat(column("trd_trade_history", "adjust_count")).isEqualTo("integer YES");
+		assertThat(column("trd_trade_history", "req_deli_date")).isEqualTo("character varying(10) YES");
+		assertThat(column("trd_trade_history", "spare_col")).isEqualTo("character varying(103) YES");
+		assertThat(jdbc.queryForList("select column_name from information_schema.columns where table_schema = current_schema() "
+				+ "and ((table_name = 'trd_trade_info' and column_name = 'trade_date') or (table_name = 'trd_trade_history' "
+				+ "and column_name in ('trade_stats', 'adjust_count', 'req_deli_date'))) and column_default is not null", String.class)).isEmpty();
+	}
+
+	@Test
 	@DisplayName("사용자 ID 는 중복될 수 없고 이메일은 중복돼도 된다 (2026-11-20)")
 	void activeIdsAreUniqueButEmailsMayRepeat() {
 		insertUser("user004", "Same@Example.com", "personal", null);
