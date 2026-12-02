@@ -184,7 +184,27 @@ export const trade = {
     hint: "단가나 납품희망일 중 하나는 바꿔야 보낼 수 있어요.",
     pastDate: "납품희망일이 지났어요. 새 날짜를 골라 주세요.",
     cancel: "닫기",
-    validation: { unchanged: "단가나 납품희망일을 바꿔 주세요." },
+    validation: {
+      unchanged: "단가나 납품희망일을 바꿔 주세요.",
+      // 서버(TradeService.adjust)와 같은 문구 — 내 직전 제안과 상대 직전 제안 사이, 양 끝 제외 (2026-12-02)
+      range: (low: number | null, high: number | null) =>
+        low !== null && high !== null
+          ? `단가는 ${low}원 초과 ${high}원 미만으로 입력해 주세요.`
+          : low !== null
+            ? `단가는 ${low}원 초과로 입력해 주세요.`
+            : `단가는 ${high}원 미만으로 입력해 주세요.`,
+      rangeEmpty: "이 구간에는 입력할 수 있는 단가가 없어요. 납품희망일만 바꿔 주세요.",
+    },
+    // 조정창의 단가 안내 (양 끝은 제외라 사람이 읽는 범위는 한 칸 안쪽)
+    rangeHint: (low: number | null, high: number | null) =>
+      low !== null && high !== null
+        ? `단가는 ${(low + 1).toLocaleString("ko-KR")}원 ~ ${(high - 1).toLocaleString("ko-KR")}원 사이로 입력할 수 있어요.`
+        : low !== null
+          ? `단가는 ${(low + 1).toLocaleString("ko-KR")}원 이상으로 입력할 수 있어요.`
+          : `단가는 ${((high ?? 0) - 1).toLocaleString("ko-KR")}원 이하로 입력할 수 있어요.`,
+    rangeEmptyHint: "이 구간에는 입력할 수 있는 단가가 없어요. 납품희망일만 바꿔 주세요.",
+    // 목록에서 직전 제안과 달라진 값 옆에 (2026-12-02)
+    previous: (value: string) => `이전 ${value}`,
   },
   // 받은 견적요청 한꺼번에 처리 모달 (2026-11-03)
   bulk: {

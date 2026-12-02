@@ -56,6 +56,12 @@ export interface Trade {
   photo: string | null;
   /** 견적 조정 횟수(0~3). 짝수면 판매자, 홀수면 구매자 차례 */
   adjustCount: number;
+  /** 견적의 직전 제안(바뀐 값 표시용). 조정 전이거나 이력이 없으면 null (2026-12-02) */
+  previousUnitPrice: number | null;
+  previousReqDeliDate: string | null;
+  /** 다음 조정에서 단가가 들어갈 범위의 제외 경계(양 끝 제외). 협상 중이 아니면 null, 한쪽만 null 이면 그쪽은 제한 없음 */
+  adjustLow: number | null;
+  adjustHigh: number | null;
 }
 
 /** 받은 견적요청 한 줄 (백엔드 QuoteRequestListResponse.Item) — 한꺼번에 처리 모달용. stockQuantity = 그 매물의 지금 재고 */
