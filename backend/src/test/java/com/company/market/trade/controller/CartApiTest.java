@@ -778,6 +778,26 @@ class CartApiTest {
 	}
 
 	@Test
+	@DisplayName("30분이 안 된 줄은 남고 30분이 지난 줄만 정리된다 — 정리된 줄의 묶인 수량만 풀린다")
+	void expireOnlyAfterThirtyMinutes() throws Exception {
+		addItems(buyer, item(REG_A, 3, "20991231", null), item(REG_A, 2, "20991231", null)).andExpect(status().isOk());
+		String young = jdbc.queryForObject("select trade_id from trd_trade_info where order_quantity = 3", String.class);
+		String old = jdbc.queryForObject("select trade_id from trd_trade_info where order_quantity = 2", String.class);
+		var format = java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+		var now = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC);
+		jdbc.update("update trd_trade_info set reg_date = ? where trade_id = ?", now.minusMinutes(20).format(format), young);
+		jdbc.update("update trd_cart_info set reg_date = ? where trade_id = ?", now.minusMinutes(20).format(format), young);
+		jdbc.update("update trd_trade_info set reg_date = ? where trade_id = ?", now.minusMinutes(40).format(format), old);
+		jdbc.update("update trd_cart_info set reg_date = ? where trade_id = ?", now.minusMinutes(40).format(format), old);
+
+		assertThat(carts.staleTradeIds()).containsExactly(old);
+		assertThat(carts.expire(young)).isFalse();
+		assertThat(carts.expire(old)).isTrue();
+		assertThat(stockOf(REG_A)).isEqualTo(7);
+		assertThat(cartRows()).isEqualTo(1);
+	}
+
+	@Test
 	@DisplayName("가리키는 매물이 없어진 오래된 줄도 자동 삭제가 줄을 지운다 — 풀 재고가 없어 롤백으로 영영 안 지워지는 일이 없다")
 	void expireRemovesRowOfMissingListing() throws Exception {
 		add(buyer, REG_B).andExpect(status().isOk());
