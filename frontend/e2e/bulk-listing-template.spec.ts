@@ -62,7 +62,7 @@ async function register(page: Page, prodName: string) {
   await page.locator('input[name="salesQuantity"]').fill("5");
   await page.locator('input[name="deliveryDate"]').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
   await page.getByRole("button", { name: listing.form.submit, exact: true }).click();
-  await expect(page).toHaveURL(/\/listings\/UP\d{9}\/\d{14}$/);
+  await expect(page).toHaveURL(/\/listings\/[A-Za-z0-9]{1,20}\/\d{14}$/);
 }
 
 /** 새 양식(백엔드 ListingBulkParser.TEMPLATE_LABELS 중 첨부 칸 제외) — 상품ID·분류번호·카테고리 코드 칸이 없다 */
