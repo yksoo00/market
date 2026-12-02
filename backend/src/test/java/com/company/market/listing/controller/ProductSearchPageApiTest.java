@@ -65,7 +65,7 @@ class ProductSearchPageApiTest {
 		cleanUp();
 		String userId = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("prodpageapi")
 			.passwordHash("$2a$12$hash").nickname("prodpageapi").email("prodpageapi@example.com")
-			.name("홍길동").phone("01077770127").phoneHash(hasher.hash("01077770127")).build()).getId();
+			.name("홍길동").phone("01077770127").phoneHash(hasher.hash("01077770127")).build()).getLoginId();
 		authCookie = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(userId));
 		IntStream.rangeClosed(1, 25).forEach(i -> products.findOrCreate(new ProductDraft(CategoryFragments.parse("P01-Q01-R001"),
 				"검색API %02d".formatted(i), null, "SrchApiBrand", null, null, null, null, null, null, null)));

@@ -47,10 +47,10 @@ class DevTableAutoKeysTest {
 	@BeforeEach
 	@AfterEach
 	void cleanUp() {
-		jdbc.update("delete from trd_trade_history where user_id in (select uid from trd_user_info where user_id like 'adk%')");
-		jdbc.update("delete from trd_cart_info where user_id in (select uid from trd_user_info where user_id like 'adk%')");
-		jdbc.update("delete from trd_trade_info where user_id in (select uid from trd_user_info where user_id like 'adk%')");
-		jdbc.update("delete from trd_prod_reg where user_id in (select uid from trd_user_info where user_id like 'adk%')");
+		jdbc.update("delete from trd_trade_history where user_id like 'adk%' or seller_id like 'adk%'");
+		jdbc.update("delete from trd_cart_info where user_id like 'adk%' or seller_id like 'adk%'");
+		jdbc.update("delete from trd_trade_info where user_id like 'adk%' or seller_id like 'adk%'");
+		jdbc.update("delete from trd_prod_reg where user_id like 'adk%'");
 		jdbc.update("delete from trd_prod_master where prod_name like 'adk%'");
 		jdbc.update("delete from trd_user_info where user_id like 'adk%'");
 	}
@@ -118,23 +118,23 @@ class DevTableAutoKeysTest {
 	void importAllRewritesReferences() throws Exception {
 		MockMultipartFile file = workbook(
 				sheet("trd_trade_history", new Object[] { "trade_id", "trade_date", "prod_id", "trade_type", "seller_id", "user_id" },
-						new Object[] { "T-OLD", "20261101000000", "PM-OLD", "거래", "S-OLD", "B-OLD" }),
+						new Object[] { "T-OLD", "20261101000000", "PM-OLD", "거래", "adkseller", "adkbuyer" }),
 				sheet("trd_cart_info", new Object[] { "user_id", "trade_id", "seller_id", "prod_date", "prod_no", "prod_name", "prod_spec_info", "prod_state",
 						"prov_date", "order_unit_price", "order_quantity", "req_deli_date" },
-						new Object[] { "B-OLD", "T-OLD", "S-OLD", "20260101120000", "PM-OLD", "상품", "사양", "미개봉", "20991231", 1000, 1, "20991231" }),
+						new Object[] { "adkbuyer", "T-OLD", "adkseller", "20260101120000", "PM-OLD", "상품", "사양", "미개봉", "20991231", 1000, 1, "20991231" }),
 				sheet("trd_trade_info", new Object[] { "user_id", "trade_id", "trade_type", "seller_id", "prod_reg_date", "prod_id", "prov_date",
 						"order_unit_price", "order_quantity", "req_deli_date", "trade_stats" },
-						new Object[] { "B-OLD", "T-OLD", "거래", "S-OLD", "20260101120000", "PM-OLD", "20991231", 1000, 1, "20991231", "구매요청" }),
+						new Object[] { "adkbuyer", "T-OLD", "거래", "adkseller", "20260101120000", "PM-OLD", "20991231", 1000, 1, "20991231", "구매요청" }),
 				sheet("trd_prod_reg", new Object[] { "user_id", "reg_date", "prod_id", "trade_type", "prod_state", "sales_unit_price", "sales_quantity", "prov_date" },
-						new Object[] { "S-OLD", "20260101120000", "PM-OLD", "등록", "미개봉", 1000, 10, "20991231" }),
+						new Object[] { "adkseller", "20260101120000", "PM-OLD", "등록", "미개봉", 1000, 10, "20991231" }),
 				sheet("trd_prod_master", new Object[] { "prod_id", "prod_name" }, new Object[] { "PM-OLD", "adk상품" }),
 				sheet("trd_user_info", new Object[] { "uid", "user_id", "password", "user_class", "user_name" },
 						new Object[] { "S-OLD", "adkseller", "x", "personal", "판매자" }, new Object[] { "B-OLD", "adkbuyer", "x", "personal", "구매자" }));
 
 		mvc.perform(multipart("/api/v1/dev/import").file(file)).andExpect(status().isOk());
 
-		String seller = uid("adkseller");
-		String buyer = uid("adkbuyer");
+		String seller = "adkseller";
+		String buyer = "adkbuyer";
 		String prodId = jdbc.queryForObject("select prod_id from trd_prod_master where prod_name = 'adk상품'", String.class);
 		String reg = jdbc.queryForObject("select reg_date from trd_prod_reg where user_id = ?", String.class, seller);
 		Map<String, Object> trade = jdbc.queryForMap("select * from trd_trade_info where user_id = ?", buyer);
@@ -155,7 +155,7 @@ class DevTableAutoKeysTest {
 				new Object[] { "S-OLD", "adkseller", "x", "personal", "판매자" }));
 
 		mvc.perform(multipart("/api/v1/dev/import").file(file)).andExpect(status().isOk())
-			.andExpect(jsonPath("$.data.results[0].keys[0]").value(containsString("사용자 S-OLD → UP")));
+			.andExpect(jsonPath("$.data.results[0].keys[0]").value(containsString("사용자 uid S-OLD → UP")));
 	}
 
 	@Test
@@ -165,7 +165,7 @@ class DevTableAutoKeysTest {
 				sheet("trd_user_info", new Object[] { "uid", "user_id", "password", "user_class", "user_name" },
 						new Object[] { "S-OLD", "adkseller", "x", "personal", "판매자" }),
 				sheet("trd_prod_reg", new Object[] { "user_id", "reg_date", "prod_id", "trade_type", "prod_state", "sales_unit_price", "sales_quantity", "prov_date" },
-						new Object[] { "S-OLD", "20260101120000", "PM-없음", "등록", "미개봉", 1000, 10, "20991231" }));
+						new Object[] { "adkseller", "20260101120000", "PM-없음", "등록", "미개봉", 1000, 10, "20991231" }));
 
 		mvc.perform(multipart("/api/v1/dev/import").file(file)).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.message").value(containsString("시트 trd_prod_reg, 2행: prod_id 'PM-없음' 에 해당하는 상품마스터이(가) 같은 파일에도 DB에도 없습니다.")));
@@ -180,12 +180,12 @@ class DevTableAutoKeysTest {
 						new Object[] { "S-OLD", "adkseller", "x", "personal", "판매자" }),
 				sheet("trd_prod_master", new Object[] { "prod_id", "prod_name" }, new Object[] { "PM-OLD", "adk상품" }),
 				sheet("trd_prod_reg", new Object[] { "user_id", "reg_date", "prod_id", "trade_type", "prod_state", "sales_unit_price", "sales_quantity", "prov_date" },
-						new Object[] { "S-OLD", "20260101120001", "PM-OLD", "등록", "미개봉", 1000, 10, "20991231" },
-						new Object[] { "S-OLD", "20260101120002", "PM-OLD", "등록", "미개봉", 1000, 10, "20991231" }));
+						new Object[] { "adkseller", "20260101120001", "PM-OLD", "등록", "미개봉", 1000, 10, "20991231" },
+						new Object[] { "adkseller", "20260101120002", "PM-OLD", "등록", "미개봉", 1000, 10, "20991231" }));
 
 		mvc.perform(multipart("/api/v1/dev/import").file(file)).andExpect(status().isOk());
 
-		List<String> regs = jdbc.queryForList("select reg_date from trd_prod_reg where user_id = ? order by reg_date", String.class, uid("adkseller"));
+		List<String> regs = jdbc.queryForList("select reg_date from trd_prod_reg where user_id = ? order by reg_date", String.class, "adkseller");
 		assertThat(regs).hasSize(2).doesNotHaveDuplicates();
 	}
 
@@ -197,12 +197,12 @@ class DevTableAutoKeysTest {
 						new Object[] { "S-OLD", "adkseller", "x", "personal", "판매자" }),
 				sheet("trd_prod_master", new Object[] { "prod_id", "prod_name" }, new Object[] { "PM-A", "adk상품A" }, new Object[] { "PM-B", "adk상품B" }),
 				sheet("trd_prod_reg", new Object[] { "user_id", "reg_date", "prod_id", "trade_type", "prod_state", "sales_unit_price", "sales_quantity", "prov_date" },
-						new Object[] { "S-OLD", "20260101120001", "PM-A", "등록", "미개봉", 1000, 10, "20991231" },
-						new Object[] { "S-OLD", "20260101120002", "PM-B", "등록", "미개봉", 1000, 10, "20991231" }));
+						new Object[] { "adkseller", "20260101120001", "PM-A", "등록", "미개봉", 1000, 10, "20991231" },
+						new Object[] { "adkseller", "20260101120002", "PM-B", "등록", "미개봉", 1000, 10, "20991231" }));
 
 		mvc.perform(multipart("/api/v1/dev/import").file(file)).andExpect(status().isOk());
 
-		List<String> regs = jdbc.queryForList("select reg_date from trd_prod_reg where user_id = ? order by reg_date", String.class, uid("adkseller"));
+		List<String> regs = jdbc.queryForList("select reg_date from trd_prod_reg where user_id = ? order by reg_date", String.class, "adkseller");
 		assertThat(regs).hasSize(2).doesNotHaveDuplicates();
 	}
 
@@ -216,9 +216,6 @@ class DevTableAutoKeysTest {
 		return "{\"user_id\":\"%s\",\"password\":\"x\",\"user_class\":\"personal\",\"user_name\":\"홍\"}".formatted(loginId);
 	}
 
-	private String uid(String loginId) {
-		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, loginId);
-	}
 
 	/** 시트 이름 + 행들 (1행 = 헤더) */
 	private static Object[] sheet(String name, Object[]... rows) {

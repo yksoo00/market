@@ -78,7 +78,7 @@ public class OAuthLoginService {
 			User user = linked.get().getUser();
 			user.recordLogin();
 			users.save(user);
-			log.info("소셜 로그인 userId={} provider={}", user.getId(), profile.provider());
+			log.info("소셜 로그인 userId={} provider={}", user.getLoginId(), profile.provider());
 			return new LoggedIn(issue(user));
 		}
 		if (profile.email() == null) {
@@ -121,7 +121,7 @@ public class OAuthLoginService {
 			throw e;
 		}
 		signupStore.delete(token);
-		log.info("소셜 가입 userId={} provider={} ip={}", user.getId(), profile.provider(), ip);
+		log.info("소셜 가입 userId={} provider={} ip={}", user.getLoginId(), profile.provider(), ip);
 		return issue(user);
 	}
 
@@ -157,8 +157,8 @@ public class OAuthLoginService {
 
 	/** 소셜은 "로그인 유지"를 물을 화면이 없다. 앱 관례대로 유지(영구 쿠키) */
 	private LoginResult issue(User user) {
-		RefreshSessionStore.Issued session = sessions.issue(user.getId(), true);
-		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId(), session.deviceId()), session.token(), true);
+		RefreshSessionStore.Issued session = sessions.issue(user.getLoginId(), true);
+		return new LoginResult(user.getLoginId(), jwt.createAccessToken(user.getLoginId(), session.deviceId()), session.token(), true);
 	}
 
 	private static InetAddress parseIp(String ip) {

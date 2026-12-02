@@ -81,7 +81,7 @@ class ListingSameSecondTest {
 				events);
 		sellerId = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("samesecond")
 			.passwordHash("$2a$12$hash").nickname("samesecond").email("samesecond@example.com")
-			.name("홍길동").phone("01012345678").phoneHash(hasher.hash("01012345678")).build()).getId();
+			.name("홍길동").phone("01012345678").phoneHash(hasher.hash("01012345678")).build()).getLoginId();
 	}
 
 	@AfterEach

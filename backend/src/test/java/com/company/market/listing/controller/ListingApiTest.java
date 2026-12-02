@@ -100,7 +100,7 @@ class ListingApiTest {
 		User user = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("listingapitester")
 			.passwordHash("$2a$12$hash").nickname("listingapitester").email("listingapitester@example.com")
 			.name("홍길동").phone("01012345678").phoneHash(hasher.hash("01012345678")).build());
-		userId = user.getId();
+		userId = user.getLoginId();
 		String token = jwtProvider.createAccessToken(userId);
 		authCookie = new Cookie(AuthCookies.ACCESS, token);
 	}
@@ -936,7 +936,7 @@ class ListingApiTest {
 		User other = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("listingapiother")
 			.passwordHash("$2a$12$hash").nickname("listingapiother").email("listingapiother@example.com")
 			.name("김철수").phone("01099998888").phoneHash(hasher.hash("01099998888")).build());
-		return otherCookie = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(other.getId()));
+		return otherCookie = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(other.getLoginId()));
 	}
 
 	@Test
@@ -1165,7 +1165,7 @@ class ListingApiTest {
 	}
 
 	private String userIdOf(Cookie cookie) {
-		return jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, cookie == authCookie ? "listingapitester" : "listingapiother");
+		return cookie == authCookie ? "listingapitester" : "listingapiother";
 	}
 
 	@Test

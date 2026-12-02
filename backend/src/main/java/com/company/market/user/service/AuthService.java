@@ -72,7 +72,8 @@ public class AuthService {
 			throw e;
 		}
 		if (found.isEmpty() || !matches) {
-			log.info("로그인 실패 userId={} ip={}", found.map(u -> u.getId().toString()).orElse("-"), ip);
+			// 계정을 식별하는 값은 남기지 않는다 — 사용자 값이 로그인 아이디가 되어(2026-12-02) 남기면 입력한 아이디(비밀번호를 잘못 넣은 경우 포함)가 로그에 남는다
+			log.info("로그인 실패 ip={}", ip);
 			attempts.recordFailure(loginId, ip);
 			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
 		}
@@ -80,20 +81,21 @@ public class AuthService {
 		User user = found.get();
 		user.recordLogin();
 		users.save(user);
-		log.info("로그인 userId={} ip={}", user.getId(), ip);
-		RefreshSessionStore.Issued session = sessions.issue(user.getId(), remember);
-		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId(), session.deviceId()), session.token(), remember);
+		// 사용자를 가리키는 값은 로그인 아이디다 (2026-12-02, 전엔 uid)
+		log.info("로그인 userId={} ip={}", user.getLoginId(), ip);
+		RefreshSessionStore.Issued session = sessions.issue(user.getLoginId(), remember);
+		return new LoginResult(user.getLoginId(), jwt.createAccessToken(user.getLoginId(), session.deviceId()), session.token(), remember);
 	}
 
 	/** refresh 회전. 실패 이유(만료·로그아웃·재사용 감지)는 구분해서 알려주지 않는다 */
 	public LoginResult refresh(String refreshToken) {
 		RefreshSessionStore.Rotated rotated = sessions.rotate(refreshToken)
 			.orElseThrow(() -> new ApiException(ErrorCode.SESSION_EXPIRED));
-		User user = users.findById(rotated.userId()).orElseThrow(() -> {
+		User user = users.findByLoginId(rotated.userId()).orElseThrow(() -> {
 			sessions.revokeAll(rotated.userId());
 			return new ApiException(ErrorCode.SESSION_EXPIRED);
 		});
-		return new LoginResult(user.getId(), jwt.createAccessToken(user.getId(), rotated.deviceId()), rotated.token(), rotated.remember());
+		return new LoginResult(user.getLoginId(), jwt.createAccessToken(user.getLoginId(), rotated.deviceId()), rotated.token(), rotated.remember());
 	}
 
 	public void logout(String refreshToken) {

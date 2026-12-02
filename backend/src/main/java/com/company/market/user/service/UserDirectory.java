@@ -26,8 +26,8 @@ public class UserDirectory {
 	 */
 	public Map<String, String> nicknamesOf(Collection<String> ids) {
 		Map<String, String> names = new HashMap<>();
-		for (User user : users.findAllById(ids)) {
-			names.put(user.getId(), publicName(user));
+		for (User user : users.findAllByLoginIdIn(ids)) {
+			names.put(user.getLoginId(), publicName(user));
 		}
 		return names;
 	}
@@ -38,9 +38,9 @@ public class UserDirectory {
 	 */
 	public Map<String, String> emailsOf(Collection<String> ids) {
 		Map<String, String> emails = new HashMap<>();
-		for (User user : users.findAllById(ids)) {
+		for (User user : users.findAllByLoginIdIn(ids)) {
 			if (user.getEmail() != null && !user.getEmail().isBlank()) {
-				emails.put(user.getId(), user.getEmail());
+				emails.put(user.getLoginId(), user.getEmail());
 			}
 		}
 		return emails;
@@ -51,7 +51,8 @@ public class UserDirectory {
 	 * 문의 게시판의 임시 관리자 판정에 쓴다 (decisions.md 2026-11-19)
 	 */
 	public boolean hasLoginId(String id, String loginId) {
-		return users.findById(id).map(u -> loginId.equals(u.getLoginId())).orElse(false);
+		// 사용자를 가리키는 값이 곧 로그인 아이디다 (2026-12-02) — 값이 같고 그 계정이 있는지만 본다
+		return loginId.equals(id) && users.existsByLoginId(id);
 	}
 
 	/**
@@ -62,7 +63,7 @@ public class UserDirectory {
 		if (id == null || loginIds == null || loginIds.isEmpty()) {
 			return false;
 		}
-		return users.findById(id).map(u -> loginIds.contains(u.getLoginId())).orElse(false);
+		return loginIds.contains(id) && users.existsByLoginId(id);
 	}
 
 	private static String publicName(User user) {

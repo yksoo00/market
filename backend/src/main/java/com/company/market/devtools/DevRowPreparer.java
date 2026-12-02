@@ -87,9 +87,14 @@ final class DevRowPreparer {
 		String now = timestamp(clock);
 		switch (table) {
 			case "trd_user_info" -> {
+				// 사용자를 가리키는 칸은 로그인 아이디(user_id)다 (2026-12-02) — 행이 가져온 로그인 아이디를 그대로 기억해 두고, uid 는 새로 부여한다
+				String loginId = text(v.get("user_id"));
+				remember(users, loginId, loginId, "사용자");
 				String oldUid = text(v.get("uid"));
 				String uid = nextUid();
-				remember(users, oldUid, uid, "사용자");
+				if (oldUid != null && !oldUid.equals(uid)) {
+					keyLog.add("사용자 uid " + oldUid + " → " + uid);
+				}
 				v.put("uid", uid);
 				v.put("dt_reg", now);
 				v.put("dt_update", now);
@@ -213,7 +218,7 @@ final class DevRowPreparer {
 		}
 		String resolved = users.get(old);
 		if (resolved == null) {
-			if (!exists("select count(*) from trd_user_info where uid = ?", old)) {
+			if (!exists("select count(*) from trd_user_info where user_id = ?", old)) {
 				throw missing(where, column, old, "사용자");
 			}
 			resolved = old;

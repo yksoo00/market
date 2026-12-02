@@ -42,7 +42,7 @@ class AdminCheckerTest {
 	void setUp() {
 		userId = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("adminchk1").passwordHash("$2a$12$hash")
 			.nickname("adminchk1").email("adminchk1@example.com").name("홍길동").phone("01012348888")
-			.phoneHash(hasher.hash("01012348888")).build()).getId();
+			.phoneHash(hasher.hash("01012348888")).build()).getLoginId();
 	}
 
 	private AdminChecker checker(List<String> adminLoginIds) {

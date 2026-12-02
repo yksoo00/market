@@ -76,7 +76,7 @@ class AdminAccessApiTest {
 	private String newUser(String loginId, String phone) {
 		return users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId(loginId).passwordHash("$2a$12$hash")
 			.nickname(loginId).nicknameUsage("Y").email(loginId + "@example.com").name("홍길동").phone(phone)
-			.phoneHash(hasher.hash(phone)).build()).getId();
+			.phoneHash(hasher.hash(phone)).build()).getLoginId();
 	}
 
 	@Test

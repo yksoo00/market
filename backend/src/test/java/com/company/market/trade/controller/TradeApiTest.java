@@ -123,13 +123,13 @@ class TradeApiTest {
 	private String newUser(String loginId, String phone) {
 		return users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId(loginId).passwordHash("$2a$12$hash")
 			.nickname(loginId).nicknameUsage("Y").email(loginId + "@example.com").name("홍길동").phone(phone)
-			.phoneHash(hasher.hash(phone)).build()).getId();
+			.phoneHash(hasher.hash(phone)).build()).getLoginId();
 	}
 
 	@Test
 	@DisplayName("별명을 쓰지 않는 상대는 로그인 아이디를 보여 주지 않는다 (counterpartNickname 없음)")
 	void counterpartWithoutNicknameHidesLoginId() throws Exception {
-		jdbc.update("update trd_user_info set nickname_usage = 'N' where uid = ?", sellerId);
+		jdbc.update("update trd_user_info set nickname_usage = 'N' where user_id = ?", sellerId);
 		listing(1000, 10, 1, 1, null);
 		request(buyer, body(1, future())).andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data.counterpartNickname").value(org.hamcrest.Matchers.nullValue()));

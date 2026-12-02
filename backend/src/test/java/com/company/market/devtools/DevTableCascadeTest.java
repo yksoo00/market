@@ -107,7 +107,7 @@ class DevTableCascadeTest {
 	private String newUser(String loginId, String phone) {
 		return users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId(loginId).passwordHash("$2a$12$hash")
 			.nickname(loginId).nicknameUsage("Y").email(loginId + "@example.com").name("홍길동").phone(phone)
-			.phoneHash(hasher.hash(phone)).build()).getId();
+			.phoneHash(hasher.hash(phone)).build()).getLoginId();
 	}
 
 	private int count(String table) {
@@ -165,7 +165,7 @@ class DevTableCascadeTest {
 	@Test
 	@DisplayName("사용자 삭제는 그 사용자의 거래·장바구니·거래이력을 지우고, 다른 사용자(판매자)와 그 매물은 그대로")
 	void deletingUserCascadesToTheirRows() throws Exception {
-		mvc.perform(delete("/api/v1/dev/tables/trd_user_info/rows").contentType(MediaType.APPLICATION_JSON).content("{\"uid\":\"%s\"}".formatted(buyerId)))
+		mvc.perform(delete("/api/v1/dev/tables/trd_user_info/rows").contentType(MediaType.APPLICATION_JSON).content("{\"uid\":\"%s\"}".formatted(jdbc.queryForObject("select uid from trd_user_info where user_id = ?", String.class, buyerId))))
 			.andExpect(status().isOk());
 		assertThat(count("trd_user_info")).isEqualTo(1);
 		assertThat(count("trd_trade_info")).isZero();

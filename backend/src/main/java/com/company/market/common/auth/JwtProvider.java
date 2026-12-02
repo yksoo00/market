@@ -68,7 +68,11 @@ public class JwtProvider {
 		return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
 	}
 
-	private static final java.util.regex.Pattern UID_SUBJECT = java.util.regex.Pattern.compile("^[A-Z]{2}\\d{9}$");
+	/** 로그인 아이디 형식(영문·숫자 1~20자 — 옛 기업 계정은 사업자번호 숫자). Redis 키 등에 아무 문자열이나 들어가지 않게 한다 */
+	private static final java.util.regex.Pattern LOGIN_ID_SUBJECT = java.util.regex.Pattern.compile("^[A-Za-z0-9]{1,20}$");
+
+	/** 옛 uid 형식(UP·UT + 숫자 9자리). 로그인 아이디는 소문자만 가입되므로 이 모양은 옛 토큰이다 — 거절해 다시 로그인하게 한다 (2026-12-02) */
+	private static final java.util.regex.Pattern OLD_UID_SUBJECT = java.util.regex.Pattern.compile("^[A-Z]{2}\\d{9}$");
 
 	/** sessionId 는 옛 토큰이면 null */
 	public record AccessToken(AuthenticatedUser user, UUID sessionId) {
@@ -79,8 +83,9 @@ public class JwtProvider {
 		try {
 			Jwt jwt = decoder.decode(token);
 			// 옛 토큰의 role 클레임은 읽지 않고 무시한다 (역할 제거 후에도 발급된 access 15분 동안 유효)
-			// 사용자 식별자 형식(UP+yyMMdd+3자리, 테스트는 UT+9자리)이 아니면 거절 — uid 를 uuid 로 쓰던 때 발급된 옛 토큰도 여기서 걸러 다시 로그인하게 한다
-			if (jwt.getSubject() == null || !UID_SUBJECT.matcher(jwt.getSubject()).matches()) {
+			// subject 는 로그인 아이디(2026-12-02 부터, 전엔 uid). 형식이 아니거나 옛 uid 형식이면 거절 — 그때 발급된 옛 토큰은 다시 로그인
+			if (jwt.getSubject() == null || !LOGIN_ID_SUBJECT.matcher(jwt.getSubject()).matches()
+					|| OLD_UID_SUBJECT.matcher(jwt.getSubject()).matches()) {
 				return Optional.empty();
 			}
 			// sid 가 없는 토큰은 블랙리스트 도입 전에 발급된 것 — 16분 안에 모두 만료된다. 형식이 틀리면 UUID 변환 예외로 거절

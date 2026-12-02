@@ -180,12 +180,12 @@ class SchemaConstraintsTest {
 				""", String.class)).isEmpty();
 	}
 
-	/** 판매자·매물·구매자 한 벌을 만들고 [구매자 uid, 판매자 uid] 를 돌려준다. 매물 키는 (판매자, '20261015100000') */
+	/** 판매자·매물·구매자 한 벌을 만들고 [구매자 로그인 아이디, 판매자 로그인 아이디] 를 돌려준다. 매물 키는 (판매자, '20261015100000') */
 	private String[] insertListingAndBuyer() {
 		insertUser("seller01", "seller@example.com", "personal", null);
 		insertUser("buyer01", "buyer@example.com", "personal", null);
-		String seller = jdbc.queryForObject("select uid from trd_user_info where user_id = 'seller01'", String.class);
-		String buyer = jdbc.queryForObject("select uid from trd_user_info where user_id = 'buyer01'", String.class);
+		String seller = "seller01";
+		String buyer = "buyer01";
 		jdbc.update("""
 				insert into trd_prod_master (prod_id, major_category, middle_category, minor_category, prod_name, prod_brand, reg_date)
 				values ('TRADETEST1', 'P01', 'Q01', 'R001', '상품', '브랜드', '20261015100000')
@@ -266,8 +266,8 @@ class SchemaConstraintsTest {
 				   and c.constraint_type = 'PRIMARY KEY'
 				 order by k.ordinal_position
 				""", String.class)).containsExactly("user_id", "trade_id", "ser_no");
-		String[][] expected = { { "user_id", "character varying(11) NO" }, { "trade_id", "character varying(20) NO" }, { "ser_no", "integer NO" },
-				{ "cart_type", "character varying(10) YES" }, { "seller_id", "character varying(11) YES" },
+		String[][] expected = { { "user_id", "character varying(20) NO" }, { "trade_id", "character varying(20) NO" }, { "ser_no", "integer NO" },
+				{ "cart_type", "character varying(10) YES" }, { "seller_id", "character varying(20) YES" },
 				{ "prod_date", "character varying(14) NO" }, { "prod_name", "character varying(50) NO" },
 				{ "prod_no", "character varying(20) NO" }, { "manufacturer", "character varying(50) YES" },
 				{ "prod_spec_info", "character varying(100) NO" },
@@ -327,7 +327,7 @@ class SchemaConstraintsTest {
 		insertRow(ids[0], ids[1], "26102113003", "견적조정", "견적요청");
 		// 다른 구매자는 같은 매물을 따로 담는다
 		insertUser("buyer02", "buyer2@example.com", "personal", null);
-		String other = jdbc.queryForObject("select uid from trd_user_info where user_id = 'buyer02'", String.class);
+		String other = "buyer02";
 		insertRow(other, ids[1], "26102113004", "구매검토", "장바구니");
 		assertThat(jdbc.queryForObject("select count(*) from trd_trade_info", Integer.class)).isEqualTo(5);
 	}

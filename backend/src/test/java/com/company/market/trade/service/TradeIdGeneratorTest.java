@@ -63,7 +63,7 @@ class TradeIdGeneratorTest {
 		User buyer = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("tradeidtester")
 			.passwordHash("$2a$12$hash").nickname("tradeidtester").email("tradeidtester@example.com")
 			.name("홍길동").phone("01012345678").phoneHash(hasher.hash("01012345678")).build());
-		buyerId = buyer.getId();
+		buyerId = buyer.getLoginId();
 	}
 
 	private TradeInfo trade(String tradeId) {

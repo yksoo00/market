@@ -21,7 +21,7 @@ public class UserService {
 	private final AdminChecker adminChecker;
 
 	public MeResponse me(String id) {
-		User user = users.findById(id)
+		User user = users.findByLoginId(id)
 			.orElseThrow(() -> new ApiException(ErrorCode.SESSION_EXPIRED));
 		return MeResponse.from(user, adminChecker.isAdminLoginId(user.getLoginId()));
 	}

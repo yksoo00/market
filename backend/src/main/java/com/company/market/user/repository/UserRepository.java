@@ -1,5 +1,7 @@
 package com.company.market.user.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import com.company.market.user.domain.User;
@@ -11,6 +13,9 @@ import org.springframework.data.repository.query.Param;
 public interface UserRepository extends JpaRepository<User, String> {
 
 	Optional<User> findByLoginId(String loginId);
+
+	/** 로그인 아이디 여럿의 사용자를 한 번에 (사용자를 가리키는 값이 로그인 아이디가 되었다, 2026-12-02) */
+	List<User> findAllByLoginIdIn(Collection<String> loginIds);
 
 	boolean existsByLoginId(String loginId);
 

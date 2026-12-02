@@ -73,7 +73,7 @@ class ListingBulkZipTest {
 		cleanUp();
 		sellerId = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("bulkzip")
 			.passwordHash("$2a$12$hash").nickname("bulkzip").email("bulkzip@example.com")
-			.name("홍길동").phone("01077770125").phoneHash(hasher.hash("01077770125")).build()).getId();
+			.name("홍길동").phone("01077770125").phoneHash(hasher.hash("01077770125")).build()).getLoginId();
 		products.findOrCreate(new ProductDraft(CategoryFragments.parse(CATEGORY), "압축 스위치", null, "Cisco",
 				null, null, null, null, null, "master-sheet.pdf", "public/listings/photos/2026/10/master.jpg"));
 		products.findOrCreate(new ProductDraft(CategoryFragments.parse(CATEGORY), "압축 라우터", null, "Cisco",
@@ -82,7 +82,7 @@ class ListingBulkZipTest {
 
 	@AfterEach
 	void cleanUp() {
-		jdbc.update("delete from trd_prod_reg where user_id in (select uid from trd_user_info where user_id = 'bulkzip')");
+		jdbc.update("delete from trd_prod_reg where user_id = 'bulkzip'");
 		jdbc.update("delete from trd_prod_master where prod_name like '압축 %'");
 		jdbc.update("delete from trd_user_info where user_id = 'bulkzip'");
 	}

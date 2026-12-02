@@ -21,7 +21,7 @@ public record QuoteCreateRequest(@NotNull @Size(min = 1, max = MAX_ITEMS) List<@
 	public static final int MAX_ITEMS = 20;
 
 	public record Item(
-			@NotBlank @Size(max = 11) String sellerId,
+			@NotBlank @Size(max = 20) String sellerId,
 			@NotBlank @Size(max = 14) String regDate,
 			@NotNull @Min(1) Integer orderUnitPrice,
 			@NotNull @Min(1) @Max(100_000) Integer orderQuantity,

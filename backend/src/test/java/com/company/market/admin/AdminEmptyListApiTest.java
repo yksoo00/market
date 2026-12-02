@@ -57,7 +57,7 @@ class AdminEmptyListApiTest {
 	void emptyListMeansNoAdmin() throws Exception {
 		String id = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("adminone").passwordHash("$2a$12$hash")
 			.nickname("adminone").nicknameUsage("Y").email("adminone@example.com").name("홍길동").phone("01012340013")
-			.phoneHash(hasher.hash("01012340013")).build()).getId();
+			.phoneHash(hasher.hash("01012340013")).build()).getLoginId();
 		Cookie cookie = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(id));
 
 		mvc.perform(get("/api/v1/admin/check").cookie(cookie)).andExpect(status().isForbidden());

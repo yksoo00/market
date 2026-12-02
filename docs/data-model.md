@@ -106,7 +106,7 @@
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
-| user_id | uuid | PK(복합) | 레거시 "사용자ID". 로그인 아이디 문자열이 아니라 trd_user_info.uid(varchar(11), 2026-11-20 부터). 조직(seller_org_id)은 넣지 않음 — decisions.md 미정 항목을 이 커밋에서 확정 |
+| user_id | uuid | PK(복합) | 레거시 "사용자ID". 로그인 아이디(`trd_user_info.user_id`, varchar(20), 2026-12-02 부터 — 2026-11-20~12-01 에는 uid varchar(11)). 조직(seller_org_id)은 넣지 않음 — decisions.md 미정 항목을 이 커밋에서 확정 |
 | reg_date | varchar(14) | PK(복합), not null | 등록일시(일시분초). 같은 사용자가 같은 초에 두 번 등록하면 409 — 서버가 사용자별 잠금으로 막아(2026-10-27) 매물 주소의 (user_id, reg_date) 두 값으로도 매물 하나 |
 | prod_id | varchar(20) | PK(복합) | 정의서 PK 세 값 중 하나 (2026-10-27). 매물 수정에서 상품을 바꾸면 이 값과 그 매물을 가리키는 거래 행의 prod_id 가 같이 바뀐다 |
 | trade_type | varchar(20) | not null | 거래종류 (등록) |
@@ -193,10 +193,10 @@
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
-| user_id | varchar(11) | PK(복합) | 구매자. 정의서 varchar(20) → uuid |
+| user_id | varchar(20) | PK(복합) | 구매자 로그인 아이디 (정의서 varchar(20), 2026-12-02 — 전엔 uid) |
 | trade_id | varchar(20) | PK(복합) | `yyMMddHH`(한국 시간) + 순번 3자리, 11자 (예 `26092917001`). 순번은 그 시간대 전체에서 001부터. 겹치지 않는 건 생성기(시간대 잠금)가 보장 — DB unique 는 2026-10-27 에 뺐다 |
 | trade_type | varchar(20) | not null | 거래종류: 위 표 |
-| seller_id | uuid | | 판매자. (seller_id, prod_reg_date, prod_id) = 매물 PK 세 값. 정의서 물리명 `USER_ID`가 구매자와 겹쳐 이름 변경 |
+| seller_id | varchar(20) | | 판매자 로그인 아이디. (seller_id, prod_reg_date, prod_id) = 매물 PK 세 값. 정의서 물리명 `USER_ID`가 구매자와 겹쳐 이름 변경 |
 | prod_reg_date | varchar(14) | not null | 매물 등록일시 (정의서 PROD_REG_DATE, 2026-10-27 전엔 reg_date) |
 | reg_date | varchar(14) | | 거래 등록일시 yyyyMMddHHmmss (한국) — 행을 만든 시각, 상태가 바뀌어도 그대로. 2026-10-27 전 행은 거래ID 앞 8자리 + `0000` |
 | prod_id | varchar(50) | | 복사 (정의서 50). 매물 수정에서 상품이 바뀌면 그 매물의 거래 행도 새 값으로 (세 값으로 매물을 찾으므로) |
@@ -225,11 +225,11 @@
 
 | 컬럼 | 타입 | 제약 | 비고 |
 |---|---|---|---|
-| user_id | uuid | PK(복합), not null | 구매자. 정의서 varchar(20) → uuid(`trd_user_info.uid`) |
+| user_id | varchar(20) | PK(복합), not null | 구매자 로그인 아이디 (2026-12-02 — 전엔 uid) |
 | trade_id | varchar(20) | PK(복합), not null | 같은 거래ID 의 `trd_trade_info` 행이 있다 |
 | ser_no | integer | PK(복합), not null | 그 구매자 행 중 최대 + 1 |
 | cart_type | varchar(10) | | `장바구니` / `비교용` (정의서 설명 "방바구니/비교용바구니"는 오타) |
-| seller_id | uuid | | 판매자 |
+| seller_id | varchar(20) | | 판매자 로그인 아이디 |
 | prod_date | varchar(14) | not null | 상품등록일시 = 매물 `reg_date` (정의서 물리명 REG_DATE 가 셋이라 이름을 나눔) |
 | prod_name | varchar(50) | not null | 담을 때 상품마스터에서 복사 |
 | prod_no | varchar(20) | not null | 상품고유ID(`prod_id`). 매물은 `seller_id` + `prod_date` + `prod_no` 로 찾는다. 매물 상품이 바뀌면 따라간다 |
@@ -251,12 +251,12 @@
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
-| user_id | uuid | PK(복합) | 구매자 (정의서 USER_ID, 2026-10-27 전엔 buyer_id) |
+| user_id | varchar(20) | PK(복합) | 구매자 로그인 아이디 (정의서 USER_ID, 2026-10-27 전엔 buyer_id, 2026-12-02 전엔 uid) |
 | trade_id | varchar(20) | PK(복합) | |
 | trade_date | varchar(14) | PK(복합) | 거래일시 yyyyMMddHHmmss — 그 줄이 쌓인 시각 (2026-12-02 전엔 확정일시) |
 | prod_id | varchar(50) | not null | 구매 때 상품ID (정의서 50) |
 | trade_type | varchar(10) | not null | `거래` (2026-10-20 전엔 `구매확정`) |
-| seller_id | uuid | not null | 정의서 물리명이 논리명과 뒤바뀜(판매자=BUYER_ID) → 바로잡음 |
+| seller_id | varchar(20) | not null | 판매자 로그인 아이디. 정의서 물리명이 논리명과 뒤바뀜(판매자=BUYER_ID) → 바로잡음 |
 | trade_unit_price | integer | | |
 | trade_quantity | integer | | |
 | trade_amount | integer | | 단가 × 수량 (int 범위를 넘는 주문은 요청 때 거절) |
@@ -276,12 +276,12 @@
 | `trd_inquiry` | id | uuid | PK |
 | | title | varchar(100) | not null |
 | | content | varchar(2000) | not null |
-| | author_uid | uuid | null. 작성자(`trd_user_info.uid`, 외래키 없음). 익명 시절 글은 없음. 응답에 내지 않는다 (`V202611191000`) |
+| | author_user_id | varchar(20) | null. 작성자 로그인 아이디(`trd_user_info.user_id`, 외래키 없음, 2026-12-02 전엔 author_uid). 익명 시절 글은 없음. 응답에 내지 않는다 (`V202611191000`) |
 | | created_at, updated_at | timestamptz | not null |
 | `trd_inquiry_reply` | id | uuid | PK |
 | | inquiry_id | uuid | not null. 글의 id (외래키 없음) |
 | | content | varchar(1000) | not null |
-| | author_uid | uuid | null. 위와 같다 |
+| | author_user_id | varchar(20) | null. 위와 같다 |
 | | created_at, updated_at | timestamptz | not null |
 
 인덱스: `ix_trd_inquiry_created (created_at desc, id desc)` 목록 커서용, `ix_trd_inquiry_reply_inquiry (inquiry_id, created_at)`. 임시 테이블 화면(`/dev/tables`) 화이트리스트에는 넣지 않았다.

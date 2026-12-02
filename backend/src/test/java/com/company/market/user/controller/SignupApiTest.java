@@ -81,7 +81,7 @@ class SignupApiTest {
 				.andExpect(jsonPath("$.ok").value(true)).andReturn();
 			String userId = String.valueOf(r.getResponse().getContentAsString().replaceAll(".*\"userId\":\"([^\"]+)\".*", "$1"));
 
-			Map<String, Object> u = jdbc.queryForMap("select user_class, user_id, user_nickname, nickname_usage, contact_method, user_email, user_name, user_phone, password, spare_col from trd_user_info where uid = ?", userId);
+			Map<String, Object> u = jdbc.queryForMap("select user_class, user_id, user_nickname, nickname_usage, contact_method, user_email, user_name, user_phone, password, spare_col from trd_user_info where user_id = ?", userId);
 			assertThat(u.get("user_class")).isEqualTo("personal");
 			assertThat(u.get("user_id")).isEqualTo("gildong1");
 			assertThat(u.get("user_email")).isEqualTo("gildong@example.com");
@@ -247,7 +247,7 @@ class SignupApiTest {
 			MvcResult r = mvc.perform(signupBusiness(token, "acme01", true)).andExpect(status().isCreated()).andReturn();
 			String userId = String.valueOf(r.getResponse().getContentAsString().replaceAll(".*\"userId\":\"([^\"]+)\".*", "$1"));
 
-			Map<String, Object> u = jdbc.queryForMap("select user_class, user_id, bus_reg_id, spare_col, company_open_date, contact_method, user_address, company_address from trd_user_info where uid = ?", userId);
+			Map<String, Object> u = jdbc.queryForMap("select user_class, user_id, bus_reg_id, spare_col, company_open_date, contact_method, user_address, company_address from trd_user_info where user_id = ?", userId);
 			assertThat(u.get("user_class")).isEqualTo("business");
 			assertThat(u.get("user_id")).isEqualTo("acme01");
 			assertThat(u.get("bus_reg_id")).isEqualTo("1234567890");

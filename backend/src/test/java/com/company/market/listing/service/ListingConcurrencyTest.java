@@ -67,7 +67,7 @@ class ListingConcurrencyTest {
 		cleanUp();
 		sellerId = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("concurrencytester")
 			.passwordHash("$2a$12$hash").nickname("concurrencytester").email("concurrencytester@example.com")
-			.name("홍길동").phone("01012345678").phoneHash(hasher.hash("01012345678")).build()).getId();
+			.name("홍길동").phone("01012345678").phoneHash(hasher.hash("01012345678")).build()).getLoginId();
 		products.saveAndFlush(Product.builder().prodId("CONCTEST01").majorCategory("P01").middleCategory("Q01").minorCategory("R001")
 			.prodName("노트북 C").prodBrand("삼성").regDate(REG_DATE).build());
 		listings.saveAndFlush(Listing.builder().userId(sellerId).regDate(REG_DATE).prodId("CONCTEST01")
