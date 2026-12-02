@@ -7,13 +7,13 @@ import type { ListingDetail } from "@/types/listing";
 const t = listing.detail;
 const num = new Intl.NumberFormat("ko-KR");
 
-// 매물 주소의 판매자 = 로그인 아이디 (영문·숫자 1~20자 — 옛 기업 계정은 사업자번호 숫자). 2026-12-02 전에는 uid(UP+숫자)였다. 서버 JWT subject 형식과 같다
-const LOGIN_ID_RE = /^[A-Za-z0-9]{1,20}$/;
+// 매물 주소의 판매자 = 공개용 식별자 uid (대문자 2자 + 숫자 9자리, 예: UP261008001). 로그인 아이디는 주소·응답에 나오지 않는다 (2026-12-02). 서버 UserPublicIds 형식과 같다
+const PUBLIC_ID_RE = /^[A-Z]{2}\d{9}$/;
 const REG_DATE_RE = /^\d{14}$/;
 
 /** 형식이 틀린 경로는 API 를 부르지 않고 바로 "찾을 수 없음"으로 */
 export function isValidListingPath(userId: string, regDate: string): boolean {
-  return LOGIN_ID_RE.test(userId) && REG_DATE_RE.test(regDate);
+  return PUBLIC_ID_RE.test(userId) && REG_DATE_RE.test(regDate);
 }
 
 export function formatRegDate(regDate: string): string {

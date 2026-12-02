@@ -19,7 +19,7 @@ describe("ownerActions", () => {
   });
 });
 
-const UUID = "selleruser1";
+const UUID = "UP261008001";
 
 const base: ListingDetail = {
   userId: UUID,
@@ -60,15 +60,15 @@ const base: ListingDetail = {
 };
 
 describe("isValidListingPath", () => {
-  it("판매자 로그인 아이디(영문·숫자 1~20자) + 14자리 숫자만 통과 (2026-12-02 — 전엔 uid UP+숫자)", () => {
-    expect(isValidListingPath("keyuser1", "20261001091500")).toBe(true);
-    expect(isValidListingPath("1234567890", "20261001091500")).toBe(true); // 옛 기업 계정(사업자번호)
-    expect(isValidListingPath("a".repeat(20), "20261001091500")).toBe(true);
-    expect(isValidListingPath(UUID.toUpperCase(), "20261001091500")).toBe(true);
+  it("판매자 공개용 식별자(uid: 대문자 2자 + 숫자 9자리) + 14자리 숫자만 통과 (2026-12-02 — 로그인 아이디는 주소에 나오지 않는다)", () => {
+    expect(isValidListingPath("UP261008001", "20261001091500")).toBe(true);
+    expect(isValidListingPath(UUID, "20261001091500")).toBe(true);
+    expect(isValidListingPath("keyuser1", "20261001091500")).toBe(false); // 로그인 아이디 모양
     expect(isValidListingPath("", "20261001091500")).toBe(false);
-    expect(isValidListingPath("a".repeat(21), "20261001091500")).toBe(false);
-    expect(isValidListingPath("a/b", "20261001091500")).toBe(false);
-    expect(isValidListingPath("a b", "20261001091500")).toBe(false);
+    expect(isValidListingPath("UP26100800", "20261001091500")).toBe(false);
+    expect(isValidListingPath("UP2610080012", "20261001091500")).toBe(false);
+    expect(isValidListingPath("up261008001", "20261001091500")).toBe(false);
+    expect(isValidListingPath("UP/261008001", "20261001091500")).toBe(false);
     expect(isValidListingPath(UUID, "2026100109")).toBe(false);
     expect(isValidListingPath(UUID, "2026100109150a")).toBe(false);
   });
@@ -90,7 +90,7 @@ describe("mainPhoto", () => {
 describe("isOwner", () => {
   it("대소문자 무시 비교, meId 가 null 이면 false", () => {
     expect(isOwner(UUID.toUpperCase(), UUID)).toBe(true);
-    expect(isOwner("otheruser2", UUID)).toBe(false);
+    expect(isOwner("UP261008002", UUID)).toBe(false);
     expect(isOwner(null, UUID)).toBe(false);
   });
 });
@@ -104,7 +104,7 @@ describe("isAuthLost", () => {
 
 
 describe("purchaseBlockReason", () => {
-  const OTHER = "otheruser3";
+  const OTHER = "UP261008003";
   const buyable = { ...base, stockQuantity: 10, minOrderQuantity: 2 };
 
   it("거래완료면 completed (로그인 여부와 관계없이)", () => {
@@ -199,7 +199,7 @@ describe("infoRows 카테고리", () => {
 });
 
 describe("cartBlocked", () => {
-  const OTHER = "otheruser3";
+  const OTHER = "UP261008003";
   const buyable = { ...base, stockQuantity: 10, minOrderQuantity: 2 };
 
   // 서버 CartService 와 같은 규칙: 거래완료·내 매물만 막는다. 재고 부족은 나중에 살 수 있어 담을 수 있다
