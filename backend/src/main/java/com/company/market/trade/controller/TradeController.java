@@ -10,8 +10,11 @@ import com.company.market.common.auth.AuthenticatedUser;
 import com.company.market.common.idempotency.IdempotencyGuard;
 import com.company.market.listing.dto.ListingPageResponse;
 import com.company.market.listing.dto.ListingSearchCondition;
+import com.company.market.trade.dto.QuoteAdjustRequest;
 import com.company.market.trade.dto.QuoteCreateRequest;
 import com.company.market.trade.dto.QuoteReplyRequest;
+import com.company.market.trade.dto.QuoteReplyTurnRequest;
+import com.company.market.trade.dto.TradeCancelRequest;
 import com.company.market.trade.dto.QuoteReplyResponse;
 import com.company.market.trade.dto.QuoteRequestListResponse;
 import com.company.market.trade.dto.QuotePurchaseRequest;
@@ -101,22 +104,32 @@ public class TradeController {
 		return ApiResponse.of(quoteBulk.reply(me.id(), req.tradeIds(), req.accept()));
 	}
 
-	/** 판매자 견적 수락 → 매물 단가를 희망단가로, 견적수락 */
+	/** 차례인 사람의 견적 수락 → 견적수락 */
 	@PostMapping("/{tradeId}/accept")
-	public ApiResponse<TradeResponse> accept(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId) {
-		return ApiResponse.of(trades.accept(me.id(), tradeId));
+	public ApiResponse<TradeResponse> accept(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId,
+			@Valid @RequestBody QuoteReplyTurnRequest req) {
+		return ApiResponse.of(trades.accept(me.id(), tradeId, req));
 	}
 
-	/** 판매자 견적 거절 → 견적거절 */
+	/** 차례인 사람의 견적 거절 → 견적거절 */
 	@PostMapping("/{tradeId}/reject")
-	public ApiResponse<TradeResponse> reject(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId) {
-		return ApiResponse.of(trades.reject(me.id(), tradeId));
+	public ApiResponse<TradeResponse> reject(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId,
+			@Valid @RequestBody QuoteReplyTurnRequest req) {
+		return ApiResponse.of(trades.reject(me.id(), tradeId, req));
+	}
+
+	/** 차례인 사람의 견적 조정 (합쳐서 3번) */
+	@PostMapping("/{tradeId}/adjust")
+	public ApiResponse<TradeResponse> adjust(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId,
+			@Valid @RequestBody QuoteAdjustRequest req) {
+		return ApiResponse.of(trades.adjust(me.id(), tradeId, req));
 	}
 
 	/** 확정 전 취소 (구매자·판매자). 행이 지워지므로 돌려줄 거래가 없다 → 204 */
 	@PostMapping("/{tradeId}/cancel")
-	public ResponseEntity<Void> cancel(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId) {
-		trades.cancel(me.id(), tradeId);
+	public ResponseEntity<Void> cancel(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId,
+			@RequestBody(required = false) TradeCancelRequest seen) {
+		trades.cancel(me.id(), tradeId, seen == null ? TradeCancelRequest.UNSEEN : seen);
 		return ResponseEntity.noContent().build();
 	}
 

@@ -634,7 +634,7 @@ class CartApiTest {
 	void purchaseFromQuoteLeavesCartAlone() throws Exception {
 		quote(REG_A, 900).andExpect(status().isCreated());
 		String quoteId = jdbc.queryForObject("select trade_id from trd_trade_info where trade_type = '견적조정'", String.class);
-		mvc.perform(post("/api/v1/trades/" + quoteId + "/accept").cookie(seller)).andExpect(status().isOk());
+		mvc.perform(post("/api/v1/trades/" + quoteId + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content(TurnBodies.current(jdbc, quoteId))).andExpect(status().isOk());
 		add(buyer, REG_A).andExpect(status().isOk());
 		mvc.perform(post("/api/v1/trades/" + quoteId + "/purchase").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\"}")).andExpect(status().isOk());
@@ -691,10 +691,11 @@ class CartApiTest {
 	}
 
 	@Test
-	@DisplayName("이미 견적 행이 있는데 장바구니 줄에서 견적을 보내면 그 견적 행을 덮어쓰고 그 장바구니 줄만 지운다(수량 풀림). 줄을 안 가리키면 장바구니는 그대로")
+	@DisplayName("거절된 견적 행이 있는데 장바구니 줄에서 견적을 보내면 그 견적 행을 덮어쓰고 그 장바구니 줄만 지운다(수량 풀림). 줄을 안 가리키면 장바구니는 그대로")
 	void quoteWithExistingQuoteDeletesThatCartRowOnly() throws Exception {
 		quote(REG_A, 900).andExpect(status().isCreated());
 		String quoteId = jdbc.queryForObject("select trade_id from trd_trade_info where trade_type = '견적조정'", String.class);
+		jdbc.update("update trd_trade_info set trade_stats = '견적거절' where trade_id = ?", quoteId);
 		addItems(buyer, item(REG_A, 2, "20991231", null), item(REG_A, 3, "20991231", null)).andExpect(status().isOk());
 		assertThat(stockOf(REG_A)).isEqualTo(5);
 		String two = jdbc.queryForObject("select trade_id from trd_trade_info where order_quantity = 2 and trade_stats = '장바구니'", String.class);
@@ -707,14 +708,16 @@ class CartApiTest {
 	}
 
 	@Test
-	@DisplayName("수락된 견적을 다시 요청하면 수락 때 묶은 수량이 풀린다")
-	void requoteOfAcceptedQuoteReleasesHeldQuantity() throws Exception {
+	@DisplayName("수락된 견적이 있으면 장바구니 줄에서 보낸 견적도 409 — 장바구니 줄과 묶인 수량(견적·장바구니)이 그대로")
+	void blockedQuoteKeepsCartRow() throws Exception {
 		quote(REG_A, 900).andExpect(status().isCreated());
 		String quoteId = jdbc.queryForObject("select trade_id from trd_trade_info where trade_type = '견적조정'", String.class);
-		mvc.perform(post("/api/v1/trades/" + quoteId + "/accept").cookie(seller)).andExpect(status().isOk());
-		assertThat(stockOf(REG_A)).isEqualTo(9);
-		quote(REG_A, 800).andExpect(status().isCreated());
-		assertThat(stockOf(REG_A)).isEqualTo(10);
+		mvc.perform(post("/api/v1/trades/" + quoteId + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content(TurnBodies.current(jdbc, quoteId))).andExpect(status().isOk());
+		add(buyer, REG_A).andExpect(status().isOk());
+		assertThat(stockOf(REG_A)).isEqualTo(8);
+		quote(REG_A, 800, cartTradeId(buyerId, REG_A)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("QUOTE_ALREADY_ACCEPTED"));
+		assertThat(cartRows()).isEqualTo(1);
+		assertThat(stockOf(REG_A)).isEqualTo(8);
 	}
 
 	@Test
@@ -848,7 +851,7 @@ class CartApiTest {
 		String id = cartTradeId(buyerId, REG_A);
 		mvc.perform(post("/api/v1/trades/" + id + "/cancel").cookie(buyer)).andExpect(status().is4xxClientError());
 		mvc.perform(post("/api/v1/trades/" + id + "/complete").cookie(buyer)).andExpect(status().is4xxClientError());
-		mvc.perform(post("/api/v1/trades/" + id + "/accept").cookie(seller)).andExpect(status().is4xxClientError());
+		mvc.perform(post("/api/v1/trades/" + id + "/accept").cookie(seller).contentType(MediaType.APPLICATION_JSON).content(TurnBodies.current(jdbc, id))).andExpect(status().is4xxClientError());
 		mvc.perform(post("/api/v1/trades/" + id + "/purchase").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"orderQuantity\":1}")).andExpect(status().is4xxClientError());
 		assertThat(cartRows()).isEqualTo(1);

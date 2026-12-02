@@ -6,12 +6,19 @@ meta {
 
 post {
   url: {{baseUrl}}/api/v1/trades/:tradeId/cancel
-  body: none
+  body: json
   auth: none
 }
 
 params:path {
   tradeId: 26101517001
+}
+
+body:json {
+  {
+    "tradeStats": "quoteRequested",
+    "adjustCount": 0
+  }
 }
 
 vars:pre-request {
@@ -20,6 +27,6 @@ vars:pre-request {
 
 docs {
   로그인(login.bru) 먼저. tradeId 는 create.bru 응답의 tradeId (예시 값은 자리표시).
-  거래(구매요청): 구매자 또는 그 매물의 판매자(제3자 403), 구매요청 상태에서만. 견적: 견적요청·견적거절은 보낸 구매자만(판매자 403), 견적수락은 구매자·판매자 누구나(수락 때 묶은 수량이 돌아온다, 2026-11-02) — 아니면 409 TRADE_NOT_PENDING. 성공하면 204 — 거래 행을 지우고(2026-10-20) 재고 복원(재고 0이던 매물은 다시 판매 중). 취소는 이력에 쌓지 않는다.
-  200 { ok, data: TradeResponse }. 404 TRADE_NOT_FOUND.
+  거래(구매요청): 구매자 또는 그 매물의 판매자(제3자 403), 구매요청 상태에서만. 견적: 견적요청·견적거절은 구매자는 언제나, 판매자는 조정을 보내고 기다릴 때(견적요청이면서 구매자 차례)만(그 밖 403), 견적수락은 구매자·판매자 누구나(수락 때 묶은 수량이 돌아온다, 2026-11-02) — 아니면 409 TRADE_NOT_PENDING. 성공하면 204 — 거래 행을 지우고(2026-10-20) 재고 복원(재고 0이던 매물은 다시 판매 중). 취소는 이력에 쌓지 않는다.
+  본문(선택)의 tradeStats·adjustCount 가 지금과 다르면 409. 404 TRADE_NOT_FOUND.
 }

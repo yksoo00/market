@@ -79,7 +79,7 @@ public class QuoteBulkService {
 			}
 			items.add(new QuoteRequestListResponse.Item(t.getTradeId(), t.getProdRegDate(), listing.prodName(), nicknames.get(t.getUserId()),
 					t.getOrderQuantity(), t.getSalesUnitPrice(), t.getOrderUnitPrice(), (long) t.getOrderUnitPrice() * t.getOrderQuantity(),
-					t.getReqDeliDate(), t.getRemarks(), listing.stockQuantity()));
+					t.getReqDeliDate(), t.getRemarks(), listing.stockQuantity(), t.adjustCount()));
 		}
 		return new QuoteRequestListResponse(items, total);
 	}
@@ -141,8 +141,8 @@ public class QuoteBulkService {
 		List<TradeInfo> pending = new ArrayList<>();
 		for (String id : ids) {
 			TradeInfo t = trades.findForUpdateByTradeId(id).orElse(null);
-			// 그 사이 구매자가 취소했거나(행 삭제) 다른 곳에서 이미 처리한 건
-			if (t == null || t.getTradeType() != TradeType.QUOTE || t.getTradeStats() != TradeStats.QUOTE_REQUESTED) {
+			// 그 사이 구매자가 취소했거나(행 삭제) 다른 곳에서 이미 처리한 건. 지운 거래ID 는 다시 쓰일 수 있어 소유와 매물도 다시 본다
+			if (t == null || !sellerId.equals(t.getSellerId()) || !listingId.equals(t.listingId()) || t.getTradeType() != TradeType.QUOTE || t.getTradeStats() != TradeStats.QUOTE_REQUESTED || !QuoteTurns.sellerTurn(t)) {
 				out.put(id, fail(id, ErrorCode.TRADE_NOT_PENDING, "이미 처리된 견적입니다."));
 			}
 			else {
@@ -178,7 +178,8 @@ public class QuoteBulkService {
 			}
 			historyRecorder.record(t, result);
 			events.publishEvent(new TradeMailEvent(accept ? Kind.QUOTE_ACCEPTED : Kind.QUOTE_REJECTED, t.getTradeId(), t.getUserId(), t.getSellerId(),
-					sellerId, listing.prodName(), t.getSalesUnitPrice(), t.getOrderUnitPrice(), t.getOrderQuantity()));
+					sellerId, listing.prodName(), t.getSalesUnitPrice(), t.getOrderUnitPrice(), t.getOrderQuantity(), t.getReqDeliDate(),
+					t.adjustCount(), null, null));
 			out.put(t.getTradeId(), new QuoteReplyResponse.Result(t.getTradeId(), true, result.code(), null, null));
 		}
 		return out;

@@ -417,7 +417,15 @@ class TradeApiTest {
 	}
 
 	private ResultActions action(Cookie who, String tradeId, String what) throws Exception {
-		return mvc.perform(post("/api/v1/trades/" + tradeId + "/" + what).cookie(who));
+		var request = post("/api/v1/trades/" + tradeId + "/" + what).cookie(who);
+		if (what.equals("accept") || what.equals("reject")) {
+			request.contentType(MediaType.APPLICATION_JSON).content(turnBody(tradeId));
+		}
+		return mvc.perform(request);
+	}
+
+	private String turnBody(String tradeId) {
+		return TurnBodies.current(jdbc, tradeId);
 	}
 
 	private int historyCount() {
@@ -640,7 +648,7 @@ class TradeApiTest {
 		});
 		Future<Boolean> cancel = pool.submit(() -> {
 			start.await();
-			return attempt(() -> tradeService.cancel(sellerId, tradeId));
+			return attempt(() -> tradeService.cancel(sellerId, tradeId, com.company.market.trade.dto.TradeCancelRequest.UNSEEN));
 		});
 		start.countDown();
 		boolean completed = complete.get();
@@ -779,7 +787,7 @@ class TradeApiTest {
 		secondListing();
 		requestAs(buyerId, REG_DATE, 1, null);
 		requestAs(buyerId, REG_DATE, 1, null);
-		tradeService.cancel(buyerId, requestAs(buyerId, REG_DATE, 1, null));
+		tradeService.cancel(buyerId, requestAs(buyerId, REG_DATE, 1, null), com.company.market.trade.dto.TradeCancelRequest.UNSEEN);
 		tradeService.complete(buyerId, requestAs(buyerId, REG_DATE, 1, null));
 		requestAs(buyerId, REG_DATE_2, 1, null);
 

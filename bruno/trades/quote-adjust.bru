@@ -1,0 +1,32 @@
+meta {
+  name: 견적 조정
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{baseUrl}}/api/v1/trades/:tradeId/adjust
+  body: json
+  auth: none
+}
+
+params:path {
+  tradeId: 26102010001
+}
+
+body:json {
+  {
+    "orderUnitPrice": 900,
+    "reqDeliDate": "2099-12-31",
+    "adjustCount": 0
+  }
+}
+
+vars:pre-request {
+  baseUrl: http://localhost:8080
+}
+
+docs {
+  차례인 당사자만(adjustCount 짝수 = 판매자, 홀수 = 구매자). 합쳐서 3번 — 넘으면 409 QUOTE_ADJUST_LIMIT.
+  단가 1 ~ 거래의 등록단가, 납품희망일은 오늘 이후, 둘 중 하나는 지금 값과 달라야 한다(400 fields). 낡은 adjustCount 는 409 TRADE_NOT_PENDING, 남은 404.
+}

@@ -161,7 +161,15 @@ class TradeMailTest {
 	}
 
 	private ResultActions action(Cookie who, String tradeId, String what) throws Exception {
-		return mvc.perform(post("/api/v1/trades/" + tradeId + "/" + what).cookie(who));
+		var request = post("/api/v1/trades/" + tradeId + "/" + what).cookie(who);
+		if (what.equals("accept") || what.equals("reject")) {
+			request.contentType(MediaType.APPLICATION_JSON).content(turnBody(tradeId));
+		}
+		return mvc.perform(request);
+	}
+
+	private String turnBody(String tradeId) {
+		return TurnBodies.current(jdbc, tradeId);
 	}
 
 	@Test
@@ -194,6 +202,71 @@ class TradeMailTest {
 		action(seller, quoteId(), "reject").andExpect(status().isOk());
 		assertThat(mailer.sent.get(1).to()).isEqualTo("mailbuyer@example.com");
 		assertThat(mailer.sent.get(1).subject()).contains("거절");
+	}
+
+	private void adjust(Cookie who, String tradeId, int price, int count) throws Exception {
+		mvc.perform(post("/api/v1/trades/" + tradeId + "/adjust").cookie(who).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"orderUnitPrice\":%d,\"reqDeliDate\":\"2099-12-31\",\"adjustCount\":%d}".formatted(price, count)))
+			.andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("조정 → 상대에게 1통. 바뀐 항목만 이전 → 새 값")
+	void adjustMailsOtherSideWithOldAndNew() throws Exception {
+		quote(900);
+		mailer.sent.clear();
+		adjust(seller, quoteId(), 950, 0);
+		assertThat(mailer.sent).singleElement().satisfies(m -> {
+			assertThat(m.to()).isEqualTo("mailbuyer@example.com");
+			assertThat(m.subject()).contains("견적 조정");
+			assertThat(m.body()).contains("(조정 1/3)").contains("단가: 900원 → 950원").containsPattern("(?m)^납품희망일: 2099-12-31$")
+				.contains("/my/activity?tab=purchases");
+		});
+
+		mailer.sent.clear();
+		adjust(buyer, quoteId(), 930, 1);
+		assertThat(mailer.sent).singleElement().satisfies(m -> {
+			assertThat(m.to()).isEqualTo("mailseller@example.com");
+			assertThat(m.body()).contains("(조정 2/3)").contains("950원 → 930원").contains("/my/activity?tab=requests");
+		});
+	}
+
+	@Test
+	@DisplayName("구매자가 수락·거절하면 판매자에게 1통, 판매자용 문구")
+	void buyerReplyMailsSeller() throws Exception {
+		quote(900);
+		adjust(seller, quoteId(), 950, 0);
+		mailer.sent.clear();
+		action(buyer, quoteId(), "accept").andExpect(status().isOk());
+		assertThat(mailer.sent).singleElement().satisfies(m -> {
+			assertThat(m.to()).isEqualTo("mailseller@example.com");
+			assertThat(m.body()).contains("견적단가(950원)").contains("수량을 묶어 뒀어요").doesNotContain("[구매]하거나")
+				.contains("/my/activity?tab=requests");
+		});
+
+		jdbc.update("delete from trd_trade_info");
+		quote(900);
+		adjust(seller, quoteId(), 950, 0);
+		mailer.sent.clear();
+		action(buyer, quoteId(), "reject").andExpect(status().isOk());
+		assertThat(mailer.sent).singleElement().satisfies(m -> {
+			assertThat(m.to()).isEqualTo("mailseller@example.com");
+			assertThat(m.body()).contains("견적단가: 950원").contains("받은 요청: ").contains("/my/activity?tab=requests");
+		});
+	}
+
+	@Test
+	@DisplayName("견적 메일에는 견적단가·납품희망일을 쓴다")
+	void quoteMailsShowPriceAndDate() throws Exception {
+		quote(900);
+		assertThat(mailer.sent.getLast().body()).contains("납품희망일: 2099-12-31").contains("수락·조정·거절");
+		action(seller, quoteId(), "accept");
+		assertThat(mailer.sent.getLast().body()).contains("견적단가(900원)").contains("납품희망일: 2099-12-31").doesNotContain("희망단가");
+		action(seller, quoteId(), "cancel").andExpect(status().isNoContent());
+		assertThat(mailer.sent.getLast().body()).contains("견적단가: 900원").doesNotContain("희망단가");
+		quote(800);
+		action(seller, quoteId(), "reject").andExpect(status().isOk());
+		assertThat(mailer.sent.getLast().body()).contains("견적단가: 800원").contains("납품희망일: 2099-12-31").doesNotContain("희망단가");
 	}
 
 	@Test

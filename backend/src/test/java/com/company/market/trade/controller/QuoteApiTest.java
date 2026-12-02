@@ -218,49 +218,57 @@ class QuoteApiTest {
 	}
 
 	@Test
-	@DisplayName("견적 재요청은 납품희망일도 새 값으로 덮어쓴다")
-	void requoteOverwritesReqDeliDate() throws Exception {
+	@DisplayName("협상 중(견적요청)인 견적은 다시 요청할 수 없다 — 409, 행 그대로")
+	void requoteWhilePendingIsRejected() throws Exception {
 		String tradeId = quoted(REG_A, 900);
-		quotes(buyer, item(sellerId, REG_A, 800, 3, "20991001")).andExpect(status().isCreated());
-		assertThat(jdbc.queryForObject("select req_deli_date from trd_trade_info where trade_id = ?", String.class, tradeId))
-			.isEqualTo("20991001");
+		quotes(buyer, item(sellerId, REG_A, 800, 3, "20991001")).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("QUOTE_IN_PROGRESS"));
+		var row = jdbc.queryForMap("select * from trd_trade_info where trade_id = ?", tradeId);
+		assertThat(row.get("order_unit_price")).isEqualTo(900);
+		assertThat(row.get("order_quantity")).isEqualTo(1);
+		assertThat(row.get("req_deli_date")).isEqualTo("20991130");
+		assertThat(tradeCount()).isEqualTo(1);
 	}
 
 	@Test
-	@DisplayName("같은 매물에 다시 견적 요청 — 새 행 없이 기존 행을 덮어쓴다 (단가·수량·비고, 상태 견적요청)")
-	void requoteOverwritesPending() throws Exception {
+	@DisplayName("수락된 견적도 다시 요청할 수 없다 — 409, 상태·예약 재고 그대로")
+	void requoteWhileAcceptedIsRejected() throws Exception {
+		String tradeId = acceptedQuote(REG_A, 900);
+		quotes(buyer, item(sellerId, REG_A, 800, 1)).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("QUOTE_ALREADY_ACCEPTED"));
+		assertThat(statsOf(tradeId)).isEqualTo("견적수락");
+		assertThat(stockOf(REG_A)).isEqualTo(9);
+	}
+
+	@Test
+	@DisplayName("거절 뒤 재요청은 새 협상 — 같은 행을 덮어쓰고 조정 횟수 0, 매물 정보도 새로 읽는다")
+	void requoteAfterRejectStartsOver() throws Exception {
 		String tradeId = quoted(REG_A, 900);
-		quotes(buyer, item(sellerId, REG_A, 800, 3)).andExpect(status().isCreated())
+		jdbc.update("update trd_trade_info set trade_stats = '견적거절', adjust_count = 3 where trade_id = ?", tradeId);
+		quotes(buyer, item(sellerId, REG_A, 800, 3, "20991001")).andExpect(status().isCreated())
 			.andExpect(jsonPath("$.data[0].tradeId").value(tradeId))
-			.andExpect(jsonPath("$.data[0].orderUnitPrice").value(800));
-		assertThat(tradeCount()).isEqualTo(1);
+			.andExpect(jsonPath("$.data[0].adjustCount").value(0));
 		var row = jdbc.queryForMap("select * from trd_trade_info where trade_id = ?", tradeId);
+		assertThat(row.get("trade_stats")).isEqualTo("견적요청");
+		assertThat(row.get("adjust_count")).isEqualTo(0);
 		assertThat(row.get("order_unit_price")).isEqualTo(800);
 		assertThat(row.get("order_quantity")).isEqualTo(3);
-		assertThat(row.get("trade_stats")).isEqualTo("견적요청");
-	}
-
-	@Test
-	@DisplayName("거절·수락 뒤 다시 요청하면 같은 행이 견적요청으로 돌아간다. 매물 정보도 새로 읽는다")
-	void requoteAfterReply() throws Exception {
-		String rejected = quoted(REG_A, 900);
-		action(seller, rejected, "reject").andExpect(status().isOk());
-		quotes(buyer, item(sellerId, REG_A, 850, 1)).andExpect(status().isCreated());
-		assertThat(tradeCount()).isEqualTo(1);
-		assertThat(statsOf(rejected)).isEqualTo("견적요청");
-
-		action(seller, rejected, "accept").andExpect(status().isOk());
-		assertThat(priceOf(REG_A)).isEqualTo(1000);
-		quotes(buyer, item(sellerId, REG_A, 800, 1)).andExpect(status().isCreated());
-		assertThat(tradeCount()).isEqualTo(1);
-		var row = jdbc.queryForMap("select * from trd_trade_info where trade_id = ?", rejected);
-		assertThat(row.get("trade_stats")).isEqualTo("견적요청");
+		assertThat(row.get("req_deli_date")).isEqualTo("20991001");
 		assertThat(row.get("sales_unit_price")).isEqualTo(1000);
-		assertThat(row.get("order_unit_price")).isEqualTo(800);
+		assertThat(tradeCount()).isEqualTo(1);
 	}
 
 	@Test
-	@DisplayName("구매요청 행과 견적 행은 따로 — 직접 구매가 있어도 견적은 새 행, 견적을 덮어써도 구매 행은 그대로")
+	@DisplayName("여러 매물 중 하나라도 협상 중이면 전체를 저장하지 않는다")
+	void oneBlockedItemSavesNothing() throws Exception {
+		quoted(REG_A, 900);
+		quotes(buyer, item(sellerId, REG_B, 450, 1), item(sellerId, REG_A, 800, 1)).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("QUOTE_IN_PROGRESS"));
+		assertThat(tradeCount()).isEqualTo(1);
+	}
+
+	@Test
+	@DisplayName("구매요청 행과 견적 행은 따로 — 직접 구매가 있어도 견적은 새 행, 견적을 다시 보내 막혀도 구매 행은 그대로")
 	void quoteRowIsSeparateFromPurchaseRow() throws Exception {
 		jdbc.update("""
 				insert into trd_trade_info (user_id, trade_id, trade_type, seller_id, prod_reg_date, prod_id,
@@ -268,7 +276,7 @@ class QuoteApiTest {
 				values (?, '26102010999', '거래', ?, ?, 'QUOTEAPI01', 1000, 1, '2099-12-31', '2099-12-31', '구매요청')
 				""", buyerId, sellerId, REG_A);
 		quotes(buyer, item(sellerId, REG_A, 900, 1)).andExpect(status().isCreated());
-		quotes(buyer, item(sellerId, REG_A, 800, 1)).andExpect(status().isCreated());
+		quotes(buyer, item(sellerId, REG_A, 800, 1)).andExpect(status().isConflict());
 		assertThat(tradeCount()).isEqualTo(2);
 		assertThat(jdbc.queryForObject("select order_unit_price from trd_trade_info where trade_id = '26102010999'", Integer.class))
 			.isEqualTo(1000);
@@ -299,7 +307,15 @@ class QuoteApiTest {
 	}
 
 	private ResultActions action(Cookie who, String tradeId, String what) throws Exception {
-		return mvc.perform(post("/api/v1/trades/" + tradeId + "/" + what).cookie(who));
+		var request = post("/api/v1/trades/" + tradeId + "/" + what).cookie(who);
+		if (what.equals("accept") || what.equals("reject")) {
+			request.contentType(MediaType.APPLICATION_JSON).content(turnBody(tradeId));
+		}
+		return mvc.perform(request);
+	}
+
+	private String turnBody(String tradeId) {
+		return TurnBodies.current(jdbc, tradeId);
 	}
 
 	private int priceOf(String regDate) {
@@ -364,7 +380,7 @@ class QuoteApiTest {
 		String tradeId = quoted(REG_A, 900);
 		Cookie stranger = cookieOf(newUser("quotestranger", "01022220009"));
 		action(buyer, tradeId, "accept").andExpect(status().isForbidden());
-		action(stranger, tradeId, "reject").andExpect(status().isForbidden());
+		action(stranger, tradeId, "reject").andExpect(status().isNotFound());
 
 		action(seller, tradeId, "reject").andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.tradeStats").value("quoteRejected"));

@@ -6,7 +6,7 @@ meta {
 
 post {
   url: {{baseUrl}}/api/v1/trades/:tradeId/accept
-  body: none
+  body: json
   auth: none
 }
 
@@ -14,12 +14,22 @@ params:path {
   tradeId: 26102010001
 }
 
+body:json {
+  {
+    "adjustCount": 0,
+    "orderUnitPrice": 900,
+    "orderQuantity": 1,
+    "reqDeliDate": "2099-12-31"
+  }
+}
+
 vars:pre-request {
   baseUrl: http://localhost:8080
 }
 
 docs {
-  그 매물의 판매자만(아니면 403). 견적요청 상태의 견적만 — 아니면 409 TRADE_NOT_PENDING.
-  200 tradeStats "quoteAccepted". 매물 단가는 안 바꾼다 — 수락 단가(희망단가)는 이 거래 안에서만 쓴다. 견적 수량을 구매자 몫으로 묶는다(재고에서 뺀다).
-  재고가 모자라거나 거래완료 매물이면 409 TRADE_OUT_OF_STOCK (견적은 그대로). 구매자에게 수락 메일. 구매자는 [구매](purchase-from-quote.bru)로 사거나 [취소](cancel.bru)한다. (2026-11-02)
+  차례인 당사자만(adjustCount 짝수 = 판매자, 홀수 = 구매자, 아니면 403, 당사자가 아니면 404). 견적요청 상태만 — 아니면 409 TRADE_NOT_PENDING.
+  본문 넷은 화면에서 본 값 — 하나라도 다르면 409. 200 tradeStats "quoteAccepted". 매물 단가는 안 바꾼다.
+  누가 수락하든 견적 수량을 구매자 몫으로 묶는다. 재고가 모자라거나 거래완료 매물이면 409 (견적은 그대로).
+  수락하지 않은 쪽에게 메일.
 }

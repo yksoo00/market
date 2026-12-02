@@ -54,6 +54,8 @@ export interface Trade {
   counterpartNickname: string | null;
   /** 대표 사진 공개 키 */
   photo: string | null;
+  /** 견적 조정 횟수(0~3). 짝수면 판매자, 홀수면 구매자 차례 */
+  adjustCount: number;
 }
 
 /** 받은 견적요청 한 줄 (백엔드 QuoteRequestListResponse.Item) — 한꺼번에 처리 모달용. stockQuantity = 그 매물의 지금 재고 */
@@ -69,6 +71,7 @@ export interface QuoteRequestItem {
   reqDeliDate: string | null;
   remarks: string | null;
   stockQuantity: number | null;
+  adjustCount: number;
 }
 
 /** GET /api/v1/trades/quote-requests — 오래된 순 최대 30건, total = 전체 건수 */

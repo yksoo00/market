@@ -14,6 +14,7 @@ const item = (tradeId: string, regDate: string, orderQuantity: number, stockQuan
   reqDeliDate: "2099-12-31",
   remarks: null,
   stockQuantity,
+  adjustCount: 0,
 });
 
 describe("groupQuoteRequests", () => {
@@ -47,6 +48,8 @@ describe("isHandledCode", () => {
   it("이미 처리됐거나 없어진 견적만 목록에서 뺀다", () => {
     expect(isHandledCode("TRADE_NOT_PENDING")).toBe(true);
     expect(isHandledCode("TRADE_NOT_FOUND")).toBe(true);
+    // 창을 연 뒤 조정돼 구매자 차례가 된 견적
+    expect(isHandledCode("FORBIDDEN")).toBe(true);
     expect(isHandledCode("TRADE_OUT_OF_STOCK")).toBe(false);
     expect(isHandledCode(null)).toBe(false);
   });

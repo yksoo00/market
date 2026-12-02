@@ -151,8 +151,29 @@ test("견적 요청 → 판매자 수락(매물 단가 그대로·수량 묶임)
     await expect(page.getByRole("dialog", { name: q.doneTitle })).toBeVisible();
     await page.keyboard.press("Escape");
     await logOut(page);
+  });
+
+  await test.step("판매자: [조정] 9500·납품희망일 → 응답 대기, 구매자: [수락]", async () => {
     await logIn(page, seller);
     await page.goto("/my/activity?tab=requests");
+    await page.getByRole("button", { name: t.adjustAria(prodName) }).click();
+    const dialog = page.getByRole("dialog", { name: trade.adjust.title });
+    const send = dialog.getByRole("button", { name: trade.adjust.submit });
+    // 아무것도 안 바꾸면 보낼 수 없다
+    await expect(send).toBeDisabled();
+    await dialog.locator('input[name="orderUnitPrice"]').fill("9500");
+    await dialog.locator('input[name="reqDeliDate"]').fill(wanted);
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect(dialog).toBeHidden();
+    const row = page.getByRole("table").getByRole("row").filter({ hasText: prodName });
+    await expect(row).toContainText("9,500");
+    await expect(row.getByText(t.adjustCount(1))).toBeVisible();
+    await expect(row.getByText(t.waiting)).toBeVisible();
+    await expect(page.getByRole("button", { name: t.acceptAria(prodName) })).toHaveCount(0);
+    await logOut(page);
+    await logIn(page, buyer);
+    await page.goto("/my/activity?tab=purchases");
     await page.getByRole("button", { name: t.acceptAria(prodName) }).click();
     await expect(page.getByRole("table").getByRole("row").filter({ hasText: prodName }).getByText(t.stats.quoteAccepted)).toBeVisible();
     await logOut(page);
@@ -166,17 +187,17 @@ test("견적 요청 → 판매자 수락(매물 단가 그대로·수량 묶임)
     await expect(dialog).toBeVisible();
     // 수락된 수량·단가 그대로 — 수량 칸은 읽기 전용, 금액은 수락 단가
     await expect(dialog.locator('input[name="orderQuantity"]')).toHaveAttribute("readonly", "");
-    await expect(dialog.getByText("9,000").first()).toBeVisible();
+    await expect(dialog.getByText("9,500").first()).toBeVisible();
     // 견적 때 보낸 납품희망일이 그대로 기본값 (바꾸지 않고 구매)
     await expect(dialog.locator('input[name="reqDeliDate"]')).toHaveValue(wanted);
     await dialog.getByRole("button", { name: trade.purchase.submit, exact: true }).click();
     await expect(page.getByRole("dialog", { name: trade.purchase.doneTitle })).toBeVisible();
     await page.keyboard.press("Escape");
-    // 새 줄이 아니라 그 견적 줄이 구매요청으로 이어진다(견적서 한 건 = 한 행). 단가는 수락된 9000
+    // 새 줄이 아니라 그 견적 줄이 구매요청으로 이어진다(견적서 한 건 = 한 행). 단가는 수락된 9500
     await expect(page.getByRole("table").getByRole("row").filter({ hasText: prodName })).toHaveCount(1);
     const bought = page.getByRole("table").getByRole("row").filter({ hasText: prodName }).filter({ hasText: t.stats.requested });
     await expect(bought).toHaveCount(1);
-    await expect(bought).toContainText("9,000");
+    await expect(bought).toContainText("9,500");
   });
 });
 

@@ -19,7 +19,8 @@ public record QuoteRequestListResponse(List<Item> items, long total) {
 			long amount,
 			String reqDeliDate,
 			String remarks,
-			Integer stockQuantity) {
+			Integer stockQuantity,
+			int adjustCount) {
 	}
 
 }
