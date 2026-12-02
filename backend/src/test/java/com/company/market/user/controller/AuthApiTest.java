@@ -131,12 +131,12 @@ class AuthApiTest {
 		void success() throws Exception {
 			MvcResult r = loginOk();
 
-			assertThat(r.getResponse().getContentAsString()).contains("\"ok\":true").contains(personal.getId().toString());
+			assertThat(r.getResponse().getContentAsString()).contains("\"ok\":true").contains(personal.getLoginId().toString());
 			String access = setCookieHeader(r, "access_token");
 			String refresh = setCookieHeader(r, "refresh_token");
 			assertThat(access).contains("HttpOnly").contains("Secure").contains("SameSite=Lax").contains("Path=/;").doesNotContain("Domain=");
 			assertThat(refresh).contains("HttpOnly").contains("Secure").contains("Path=/api/v1/auth").contains("Max-Age=");
-			assertThat(cookieValue(r, "refresh_token")).startsWith(personal.getId().toString() + ".");
+			assertThat(cookieValue(r, "refresh_token")).startsWith(personal.getLoginId().toString() + ".");
 		}
 
 		@Test
@@ -194,7 +194,7 @@ class AuthApiTest {
 			mvc.perform(post("/api/v1/auth/login/business").contentType(MediaType.APPLICATION_JSON)
 					.content("""
 							{"loginId":"acme01","password":"%s","remember":true}""".formatted(PASSWORD)))
-				.andExpect(status().isOk()).andExpect(jsonPath("$.data.userId").value(owner.getId().toString()));
+				.andExpect(status().isOk()).andExpect(jsonPath("$.data.userId").value(owner.getLoginId().toString()));
 		}
 
 		@Test
@@ -333,7 +333,7 @@ class AuthApiTest {
 
 			String body = mvc.perform(get("/api/v1/users/me").cookie(new Cookie("access_token", access)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.id").value(personal.getId().toString()))
+				.andExpect(jsonPath("$.data.id").value(personal.getLoginId().toString()))
 				.andExpect(jsonPath("$.data.kind").value("PERSONAL"))
 				.andExpect(jsonPath("$.data.nickname").value("테스터"))
 				.andReturn().getResponse().getContentAsString();
@@ -345,13 +345,13 @@ class AuthApiTest {
 		void legacyTokenWithRoleClaim() throws Exception {
 			var key = new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
 			Instant now = Instant.now();
-			var claims = JwtClaimsSet.builder().subject(personal.getId().toString()).claim("role", "USER")
+			var claims = JwtClaimsSet.builder().subject(personal.getLoginId().toString()).claim("role", "USER")
 				.issuedAt(now).expiresAt(now.plusSeconds(600)).build();
 			String token = new NimbusJwtEncoder(new ImmutableSecret<>(key))
 				.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
 
 			mvc.perform(get("/api/v1/users/me").cookie(new Cookie("access_token", token))).andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.id").value(personal.getId().toString()));
+				.andExpect(jsonPath("$.data.id").value(personal.getLoginId().toString()));
 		}
 
 	}
@@ -361,11 +361,11 @@ class AuthApiTest {
 	class SecurityLogs {
 
 		@Test
-		@DisplayName("로그인 실패는 IP 와 userId 만 남기고 아이디·이메일은 남기지 않는다")
+		@DisplayName("로그인 실패는 IP 만 남기고 계정(아이디·userId)·이메일은 남기지 않는다 — 사용자 값이 로그인 아이디라서 (2026-12-02)")
 		void failureLogged(CapturedOutput output) throws Exception {
 			mvc.perform(loginRequest("tester1", "wrong-wrong-1!", true).with(r -> { r.setRemoteAddr("10.1.2.3"); return r; }));
 
-			assertThat(output).contains("로그인 실패 userId=" + personal.getId() + " ip=10.1.2.3");
+			assertThat(output).contains("로그인 실패 ip=10.1.2.3");
 			assertThat(output.getOut()).doesNotContain("tester1").doesNotContain("tester1@example.com");
 		}
 
@@ -377,7 +377,7 @@ class AuthApiTest {
 			redis.delete(redis.keys("session:*:prev"));
 
 			mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("refresh_token", first))).andExpect(status().isUnauthorized());
-			assertThat(output).contains("WARN").contains("refresh 토큰 재사용 감지").contains("userId=" + personal.getId());
+			assertThat(output).contains("WARN").contains("refresh 토큰 재사용 감지").contains("userId=" + personal.getLoginId());
 		}
 
 		@Test
@@ -385,7 +385,7 @@ class AuthApiTest {
 		void mdcInLogLine(CapturedOutput output) throws Exception {
 			// 로그인 요청은 아직 인증 전이라 userId MDC 는 비고, 메시지 본문에 userId 가 남는지와 requestId 형식을 본다
 			loginOk();
-			assertThat(output.getOut()).containsPattern("\\[[0-9a-f-]{36},\\] .*로그인 userId=" + personal.getId());
+			assertThat(output.getOut()).containsPattern("\\[[0-9a-f-]{36},\\] .*로그인 userId=" + personal.getLoginId());
 		}
 
 	}
@@ -634,7 +634,7 @@ class AuthApiTest {
 			Instant now = Instant.now();
 			var encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
 			var header = JwsHeader.with(MacAlgorithm.HS256).build();
-			var base = JwtClaimsSet.builder().subject(personal.getId().toString()).issuedAt(now).expiresAt(now.plusSeconds(600));
+			var base = JwtClaimsSet.builder().subject(personal.getLoginId().toString()).issuedAt(now).expiresAt(now.plusSeconds(600));
 
 			me(encoder.encode(JwtEncoderParameters.from(header, base.build())).getTokenValue(), 200);
 			me(encoder.encode(JwtEncoderParameters.from(header, base.claim("sid", "not-a-uuid").build())).getTokenValue(), 401);

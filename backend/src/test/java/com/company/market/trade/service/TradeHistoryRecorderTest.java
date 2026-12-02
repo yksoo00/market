@@ -62,7 +62,7 @@ class TradeHistoryRecorderTest {
 		recorder = new TradeHistoryRecorder(histories, jdbc, FIXED);
 		buyerId = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("recorder1").passwordHash("$2a$12$hash")
 			.nickname("recorder1").email("recorder1@example.com").name("홍길동").phone("01012349999")
-			.phoneHash(hasher.hash("01012349999")).build()).getId();
+			.phoneHash(hasher.hash("01012349999")).build()).getLoginId();
 	}
 
 	private TradeInfo trade(String tradeId, TradeStats stats) {

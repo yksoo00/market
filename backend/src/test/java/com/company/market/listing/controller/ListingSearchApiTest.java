@@ -77,7 +77,7 @@ class ListingSearchApiTest {
 		User user = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("searchtester")
 			.passwordHash("$2a$12$hash").nickname("searchtester").email("searchtester@example.com")
 			.name("홍길동").phone("01012340000").phoneHash(hasher.hash("01012340000")).build());
-		userId = user.getId();
+		userId = user.getLoginId();
 	}
 
 	// 다른 테스트 클래스에 흔적을 남기지 않는다: 매물이 남으면 그쪽의 "사용자 전체 삭제"가 FK 로 실패한다
@@ -151,7 +151,7 @@ class ListingSearchApiTest {
 	private String saveOtherUsersListing(String prodId, String regDate, String name) {
 		String other = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("searchother")
 			.passwordHash("$2a$12$hash").nickname("searchother").email("searchother@example.com")
-			.name("김철수").phone("01012340009").phoneHash(hasher.hash("01012340009")).build()).getId();
+			.name("김철수").phone("01012340009").phoneHash(hasher.hash("01012340009")).build()).getLoginId();
 		productRepository.saveAndFlush(Product.builder().prodId(prodId).majorCategory("P01").middleCategory("Q01").minorCategory("R001").prodName(name)
 			.prodBrand("남의것").regDate(regDate).build());
 		listingRepository.saveAndFlush(Listing.builder().userId(other).regDate(regDate).prodId(prodId).tradeType("등록")
@@ -518,7 +518,7 @@ class ListingSearchApiTest {
 			String other = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId(loginId).passwordHash("$2a$12$hash")
 				.nickname(loginId).email(loginId + "@example.com").name("김철수")
 				.phone(loginId.equals("searchtieb") ? "01099998888" : "01077776666")
-				.phoneHash(hasher.hash(loginId.equals("searchtieb") ? "01099998888" : "01077776666")).build()).getId();
+				.phoneHash(hasher.hash(loginId.equals("searchtieb") ? "01099998888" : "01077776666")).build()).getLoginId();
 			listingRepository.saveAndFlush(Listing.builder().userId(other).regDate(tieDate).prodId("ELEC00019000")
 				.tradeType("등록").prodState("양호").salesUnitPrice(1000).salesQuantity(1).minOrderQuantity(1).orderUnit(1)
 				.deliveryDate("2026-12-31").build());

@@ -84,9 +84,9 @@ class DefinitionKeysMigrationTest {
 				values ('26101510001', '20261016100000', 'MIGTEST001', '거래', ?, ?)
 				""", seller, buyer);
 		flyway(null).migrate();
-		// 끝까지 적용하면 uid 가 UP+날짜+일련번호 varchar 로 바뀐다(V202611201100) — 바뀐 값으로 다시 읽는다
-		sellerUid = jdbc.queryForObject("select uid from migtest.trd_user_info where user_id = 'mseller'", String.class);
-		buyerUid = jdbc.queryForObject("select uid from migtest.trd_user_info where user_id = 'mbuyer'", String.class);
+		// 끝까지 적용하면 사용자를 가리키는 칸이 로그인 아이디가 된다(V202612021100) — 그 값으로 읽는다
+		sellerUid = "mseller";
+		buyerUid = "mbuyer";
 	}
 
 	private Flyway flyway(String target) {

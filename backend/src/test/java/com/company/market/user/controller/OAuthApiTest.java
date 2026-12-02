@@ -220,7 +220,7 @@ class OAuthApiTest {
 			OAuthLoginService.Outcome out = service.handleCallback(KAKAO_PROFILE, flowHash());
 
 			assertThat(out).isInstanceOf(OAuthLoginService.LoggedIn.class);
-			assertThat(((OAuthLoginService.LoggedIn) out).result().userId()).isEqualTo(user.getId());
+			assertThat(((OAuthLoginService.LoggedIn) out).result().userId()).isEqualTo(user.getLoginId());
 			assertThat(jdbc.queryForObject("select last_login_at from trd_user_info where uid = ?", Object.class, user.getId())).isNotNull();
 		}
 

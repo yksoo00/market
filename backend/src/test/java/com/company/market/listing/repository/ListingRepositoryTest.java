@@ -49,7 +49,7 @@ class ListingRepositoryTest {
 		User user = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("listingtester")
 			.passwordHash("$2a$12$hash").nickname("listingtester").email("listingtester@example.com")
 			.name("홍길동").phone("01012345678").phoneHash(hasher.hash("01012345678")).build());
-		userId = user.getId();
+		userId = user.getLoginId();
 		product = products.saveAndFlush(Product.builder().prodId("ELEC00010001").majorCategory("P01").middleCategory("Q01").minorCategory("R001")
 			.prodName("노트북 A").prodBrand("삼성").regDate("20260929120000").build());
 	}

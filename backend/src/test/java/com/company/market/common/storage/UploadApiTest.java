@@ -77,7 +77,7 @@ class UploadApiTest {
 		User user = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("uploadapitester")
 			.passwordHash("$2a$12$hash").nickname("uploadapitester").email("uploadapitester@example.com")
 			.name("홍길동").phone("01012345679").phoneHash(hasher.hash("01012345679")).build());
-		userId = user.getId();
+		userId = user.getLoginId();
 		authCookie = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(userId));
 	}
 

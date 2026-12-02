@@ -92,7 +92,7 @@ class CartBulkApiTest {
 		cleanUp();
 		buyerId = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("cartbulkapi")
 			.passwordHash("$2a$12$hash").nickname("cartbulkapi").email("cartbulkapi@example.com")
-			.name("홍길동").phone("01077770126").phoneHash(hasher.hash("01077770126")).build()).getId();
+			.name("홍길동").phone("01077770126").phoneHash(hasher.hash("01077770126")).build()).getLoginId();
 		authCookie = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(buyerId));
 		product = products.findOrCreate(new ProductDraft(CategoryFragments.parse("P01-Q01-R001"), "구매API 상품", null, "Acme", null, null, null,
 				null, null, null, null));
@@ -102,8 +102,8 @@ class CartBulkApiTest {
 
 	@AfterEach
 	void cleanUp() {
-		jdbc.update("delete from trd_cart_info where user_id in (select uid from trd_user_info where user_id = 'cartbulkapi')");
-		jdbc.update("delete from trd_trade_info where user_id in (select uid from trd_user_info where user_id = 'cartbulkapi')");
+		jdbc.update("delete from trd_cart_info where user_id = 'cartbulkapi'");
+		jdbc.update("delete from trd_trade_info where user_id = 'cartbulkapi'");
 		jdbc.update("delete from trd_prod_reg where user_id = ?", sellerId);
 		jdbc.update("delete from trd_prod_master where prod_name like '구매API %'");
 		jdbc.update("delete from trd_user_info where user_id = 'cartbulkapi'");

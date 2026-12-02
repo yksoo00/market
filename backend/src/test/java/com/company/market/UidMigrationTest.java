@@ -63,7 +63,8 @@ class UidMigrationTest {
 				insert into uidtest.trd_prod_reg (user_id, reg_date, prod_id, trade_type, prod_state, sales_unit_price, sales_quantity, prov_date)
 				values (?, '20261015100001', 'UIDMIG01', '등록', '미개봉', 1000, 10, '20261020')
 				""", orphan);
-		flyway(null).migrate();
+		// uid 변환(V202611201100)까지만 — 그 뒤 마이그레이션(로그인 아이디로 옮기기)은 UserKeyMigrationTest 가 본다
+		flyway("202611201100").migrate();
 	}
 
 	@Test

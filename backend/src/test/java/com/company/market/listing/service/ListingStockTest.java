@@ -61,7 +61,7 @@ class ListingStockTest {
 		User seller = users.saveAndFlush(User.builder().kind(UserKind.PERSONAL).loginId("stocktester")
 			.passwordHash("$2a$12$hash").nickname("stocktester").email("stocktester@example.com")
 			.name("홍길동").phone("01012345678").phoneHash(hasher.hash("01012345678")).build());
-		sellerId = seller.getId();
+		sellerId = seller.getLoginId();
 		products.saveAndFlush(Product.builder().prodId("STOCKTEST1").majorCategory("P01").middleCategory("Q01").minorCategory("R001")
 			.prodName("노트북 S").prodBrand("삼성").regDate(REG_DATE).build());
 		listings.saveAndFlush(Listing.builder().userId(sellerId).regDate(REG_DATE).prodId("STOCKTEST1")

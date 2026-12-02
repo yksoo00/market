@@ -162,7 +162,7 @@ public class SignupService {
 				.nicknameUsage("N")
 				.contactMethod(req.contactMethod())
 				.spareCol(termsAgreement())
-				.build()).getId());
+				.build()).getLoginId());
 			// 계정은 이미 만들어졌다. 토큰 정리가 실패해도 가입 성공을 500 으로 바꾸지 않는다 (30분 뒤 만료, 재사용은 유일 제약이 막음)
 			try {
 				redis.delete(tokenKey);
@@ -222,7 +222,7 @@ public class SignupService {
 			.contactMethod(req.contactMethod())
 			.spareCol(termsAgreement())
 			.build());
-		return user.getId();
+		return user.getLoginId();
 	}
 
 	private static ApiException duplicateFrom(DataIntegrityViolationException e) {
