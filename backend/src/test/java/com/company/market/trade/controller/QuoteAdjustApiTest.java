@@ -36,6 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -232,6 +233,96 @@ class QuoteAdjustApiTest {
 	}
 
 	@Test
+	@DisplayName("단가는 내 직전 제안과 상대 직전 제안 사이, 양 끝 제외 — 801~999 만 통과, 사이에 정수가 없으면 단가는 못 바꾼다 (2026-12-02)")
+	void priceMustBeBetweenPreviousOffers() throws Exception {
+		String id = quoted(1);
+		// 판매자 첫 조정: 내 직전 제안 = 등록단가 1000, 상대 직전 제안 = 구매자 요청 800
+		for (int price : new int[] { 799, 800, 1000, 1001 }) {
+			adjust(seller, id, price, "20991130", 0).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.orderUnitPrice").exists());
+		}
+		adjust(seller, id, 801, "20991130", 0).andExpect(status().isOk()).andExpect(jsonPath("$.data.orderUnitPrice").value(801));
+
+		// 구매자: 내 직전 제안 800, 상대 직전 제안 801 — 사이에 정수가 없다. 단가는 못 바꾸고(800·801 둘 다 400) 날짜만 바꿀 수 있다
+		adjust(buyer, id, 800, "20991201", 1).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.orderUnitPrice").exists());
+		adjust(buyer, id, 801, "20991201", 1).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.orderUnitPrice").value(801)).andExpect(jsonPath("$.data.adjustCount").value(2));
+	}
+
+	@Test
+	@DisplayName("날짜만 조정(단가 그대로)은 범위 검사 없이 통과하고, 단가·날짜가 모두 그대로면 400")
+	void dateOnlyAdjustmentSkipsRange() throws Exception {
+		String id = quoted(1);
+		// 800 은 상대 직전 제안(구매자 요청)이라 단가로는 양 끝에 걸리지만, 단가를 안 바꾸는 날짜 조정이므로 된다
+		adjust(seller, id, 800, "20991201", 0).andExpect(status().isOk()).andExpect(jsonPath("$.data.orderUnitPrice").value(800));
+		adjust(buyer, id, 800, "20991201", 1).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.orderUnitPrice").exists());
+	}
+
+	@Test
+	@DisplayName("거절 뒤 재요청한 새 협상은 새 줄을 기준으로 한다 — 이전 협상의 줄이 범위에 섞이지 않는다")
+	void rangeUsesLatestNegotiation() throws Exception {
+		String id = quoted(1);
+		adjust(seller, id, 900, "20991130", 0).andExpect(status().isOk());
+		reply(buyer, id, "reject", 1).andExpect(status().isOk());
+		// 새 협상: 구매자가 600 으로 다시 요청 (이전 협상의 조정회수 0 줄은 단가 800)
+		quotes(buyer, item(sellerId, REG_A, 600, 1, "20991130")).andExpect(status().isCreated());
+		adjust(seller, id, 700, "20991130", 0).andExpect(status().isOk());
+
+		// 구매자의 범위 = (내 직전 제안 600, 상대 직전 제안 700). 이전 협상의 800 이 섞이면 650 이 막힌다
+		adjust(buyer, id, 650, "20991130", 1).andExpect(status().isOk()).andExpect(jsonPath("$.data.orderUnitPrice").value(650));
+	}
+
+	@Test
+	@DisplayName("이력에 내 직전 제안 줄이 없는 진행 중 협상은 상대 쪽 끝만 적용한다 (이력 도입 전부터 있던 협상)")
+	void withoutHistoryOnlyCounterpartEndApplies() throws Exception {
+		String id = quoted(1);
+		// 구매자 차례(조정회수 1)이고 판매자의 제안이 900 인 협상인데 이력이 없다
+		jdbc.update("update trd_trade_info set adjust_count = 1, order_unit_price = 900 where trade_id = ?", id);
+		jdbc.update("delete from trd_trade_history where trade_id = ?", id);
+
+		adjust(buyer, id, 900, "20991130", 1).andExpect(status().isBadRequest());
+		adjust(buyer, id, 950, "20991130", 1).andExpect(status().isBadRequest());
+		adjust(buyer, id, 500, "20991130", 1).andExpect(status().isOk()).andExpect(jsonPath("$.data.orderUnitPrice").value(500));
+	}
+
+	@Test
+	@DisplayName("응답에 직전 제안(단가·납품희망일)과 다음에 조정할 사람의 허용 범위(양 끝 제외)가 담긴다 (2026-12-02)")
+	void responseCarriesPreviousOfferAndRange() throws Exception {
+		String id = quoted(1);
+		// 판매자 첫 차례(조정회수 0): 비교할 직전 값은 없고, 범위 = 내 직전 제안(등록단가 1000)과 구매자 요청 800 사이
+		mvc.perform(get("/api/v1/trades?role=seller&active=true").cookie(seller)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.items[0].previousUnitPrice").isEmpty())
+			.andExpect(jsonPath("$.data.items[0].previousReqDeliDate").isEmpty())
+			.andExpect(jsonPath("$.data.items[0].adjustLow").value(800))
+			.andExpect(jsonPath("$.data.items[0].adjustHigh").value(1000));
+
+		// 판매자가 900 으로 조정 → 구매자 차례: 직전 제안은 구매자 요청 800, 범위는 (800, 900)
+		adjust(seller, id, 900, "20991201", 0).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.previousUnitPrice").value(800))
+			.andExpect(jsonPath("$.data.previousReqDeliDate").value("20991130"))
+			.andExpect(jsonPath("$.data.adjustLow").value(800))
+			.andExpect(jsonPath("$.data.adjustHigh").value(900));
+		mvc.perform(get("/api/v1/trades?role=buyer&active=true").cookie(buyer)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.items[0].previousUnitPrice").value(800))
+			.andExpect(jsonPath("$.data.items[0].adjustLow").value(800))
+			.andExpect(jsonPath("$.data.items[0].adjustHigh").value(900));
+
+		// 구매자 850 → 판매자 차례(조정회수 2): 내 직전 제안은 판매자 900, 상대는 850
+		adjust(buyer, id, 850, "20991201", 1).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.previousUnitPrice").value(900))
+			.andExpect(jsonPath("$.data.adjustLow").value(850))
+			.andExpect(jsonPath("$.data.adjustHigh").value(900));
+
+		// 3번째 조정 뒤에는 수락·거절만 남아 범위가 없다
+		adjust(seller, id, 870, "20991201", 2).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.previousUnitPrice").value(850))
+			.andExpect(jsonPath("$.data.adjustLow").isEmpty())
+			.andExpect(jsonPath("$.data.adjustHigh").isEmpty());
+		reply(buyer, id, "accept", 3).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.previousUnitPrice").value(850))
+			.andExpect(jsonPath("$.data.adjustLow").isEmpty());
+	}
+
+	@Test
 	@DisplayName("판매자→구매자→판매자 3번 조정하면 끝. 4번째는 409, 구매자는 수락할 수 있다")
 	void turnsAlternateUpToThree() throws Exception {
 		String id = quoted(1);
@@ -281,8 +372,10 @@ class QuoteAdjustApiTest {
 		// 표기만 다른 같은 날짜도 변화가 아니다
 		adjust(seller, id, 800, "2099-11-30", 0).andExpect(status().isBadRequest());
 		assertThat(column(id, "adjust_count")).isEqualTo(0);
-		adjust(seller, id, 1000, "20991130", 0).andExpect(status().isOk());
-		adjust(buyer, id, 1000, "2099-12-05", 1).andExpect(status().isOk()).andExpect(jsonPath("$.data.reqDeliDate").value("20991205"));
+		// 범위(양 끝 제외)는 별도 테스트 — 여기선 값 규칙만. 등록단가 1000 은 판매자의 직전 제안이라 이제 단가로는 못 낸다
+		adjust(seller, id, 1000, "20991130", 0).andExpect(status().isBadRequest());
+		adjust(seller, id, 900, "20991130", 0).andExpect(status().isOk());
+		adjust(buyer, id, 900, "2099-12-05", 1).andExpect(status().isOk()).andExpect(jsonPath("$.data.reqDeliDate").value("20991205"));
 	}
 
 	@Test

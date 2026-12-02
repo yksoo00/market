@@ -23,6 +23,7 @@ import { notifyCartChanged } from "@/lib/cart";
 import { filterParams, type FilterValues } from "@/lib/detailFilter";
 import { historyFieldFromApi, tradeSearchField } from "@/lib/historyFilter";
 import { formatPrice } from "@/lib/format";
+import { quoteChanges } from "@/lib/quoteDiff";
 import { tabPageHref } from "@/lib/myTabs";
 import { listingHref } from "@/lib/search";
 import { isMyQuoteTurn, rowActions, type RowAction } from "@/lib/tradeActions";
@@ -410,6 +411,10 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
         <span className="block text-[11px] text-ink-3">
           {t.listedPrice} {formatPrice(item.salesUnitPrice ?? 0)}
         </span>
+        {/* 직전 제안과 달라졌으면 이전 값을 (조정 협상, 2026-12-02) */}
+        {quoteChanges(item).price !== null && (
+          <span className="block text-[11px] text-ink-3">{trade.adjust.previous(formatPrice(quoteChanges(item).price ?? 0))}</span>
+        )}
       </>
     ) : (
       formatPrice(item.orderUnitPrice)
@@ -456,7 +461,10 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums">{qty.format(item.orderQuantity)}</td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums">{unitPrice(item)}</td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold">{formatPrice(item.amount)}</td>
-                <td className="px-3 py-2.5 font-mono tabular-nums">{item.reqDeliDate ?? "-"}</td>
+                <td className="px-3 py-2.5 font-mono tabular-nums">
+                  {item.reqDeliDate ?? "-"}
+                  {quoteChanges(item).date !== null && <span className="block font-sans text-[11px] text-ink-3">{trade.adjust.previous(quoteChanges(item).date ?? "")}</span>}
+                </td>
                 <td className="px-3 py-2.5">
                   <StatsBadge stats={item.tradeStats} />
                   <AdjustCount item={item} />
@@ -479,6 +487,7 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
             </div>
             <p className="text-[12px] text-ink-2">
               {counterpart} {item.counterpartNickname ?? "-"} · {c.reqDeliDate} <span className="font-mono">{item.reqDeliDate ?? "-"}</span>
+              {quoteChanges(item).date !== null && <span className="ml-1.5 text-[11px] text-ink-3">{trade.adjust.previous(quoteChanges(item).date ?? "")}</span>}
             </p>
             {isQuote(item) ? (
               <div className="text-[13px] font-mono tabular-nums flex flex-col gap-0.5">
@@ -490,6 +499,9 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
                   <span className="ml-1.5 text-[11px] text-ink-3">
                     {t.listedPrice} {formatPrice(item.salesUnitPrice ?? 0)}
                   </span>
+                  {quoteChanges(item).price !== null && (
+                    <span className="ml-1.5 text-[11px] text-ink-3">{trade.adjust.previous(formatPrice(quoteChanges(item).price ?? 0))}</span>
+                  )}
                 </p>
                 <p>
                   <span className="font-sans text-ink-2">{c.amount}</span> <span className="font-bold">{formatPrice(item.amount)}</span>

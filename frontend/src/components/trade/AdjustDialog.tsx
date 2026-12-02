@@ -33,7 +33,15 @@ export function AdjustDialog({ item, onClose, onAdjusted, onStale }: Props) {
   const currentDate = toDateInput(item.reqDeliDate);
   const form = useForm<AdjustFormInput, unknown, AdjustFormOutput>({
     resolver: zodResolver(
-      adjustSchema({ listedPrice, quantity: item.orderQuantity, today, currentPrice: item.orderUnitPrice, currentDate }),
+      adjustSchema({
+        listedPrice,
+        quantity: item.orderQuantity,
+        today,
+        currentPrice: item.orderUnitPrice,
+        currentDate,
+        low: item.adjustLow,
+        high: item.adjustHigh,
+      }),
     ),
     mode: "onTouched",
     reValidateMode: "onChange",
@@ -53,6 +61,10 @@ export function AdjustDialog({ item, onClose, onAdjusted, onStale }: Props) {
   }, [price, date, trigger, getFieldState]);
   // 안 건드린 칸의 오류는 안 보이므로, 버튼이 꺼진 이유를 따로 적는다
   const pastDate = date !== "" && date < today;
+  // 단가 허용 범위 안내 (서버가 내려 준 양 끝 제외 경계). 사이에 정수가 없으면 날짜만 조정하라고 알린다
+  const { adjustLow: low, adjustHigh: high } = item;
+  const rangeText =
+    low === null && high === null ? null : low !== null && high !== null && high - low <= 1 ? t.rangeEmptyHint : t.rangeHint(low, high);
 
   const submit = handleSubmit(async (values) => {
     setFormError(null);
@@ -94,6 +106,7 @@ export function AdjustDialog({ item, onClose, onAdjusted, onStale }: Props) {
               />
               <FormField<AdjustFormInput> name="reqDeliDate" label={t.reqDeliDate} type="date" min={today} />
             </div>
+            {rangeText && <p className="text-[12px] text-ink-2">{rangeText}</p>}
             <p className={pastDate ? "text-[12px] text-down" : "text-[12px] text-ink-2"}>{pastDate ? t.pastDate : t.hint}</p>
             <div className="flex gap-2">
               <button type="button" onClick={onClose} className="h-11 flex-1 rounded-md border border-line text-[15px] font-medium text-ink-2 hover:bg-bg">

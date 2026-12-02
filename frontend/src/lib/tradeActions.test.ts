@@ -18,6 +18,10 @@ const row = (tradeType: TradeType, tradeStats: TradeStats, adjustCount = 0): Tra
   counterpartNickname: null,
   photo: null,
   adjustCount,
+  previousUnitPrice: null,
+  previousReqDeliDate: null,
+  adjustLow: null,
+  adjustHigh: null,
 });
 
 describe("rowActions", () => {
