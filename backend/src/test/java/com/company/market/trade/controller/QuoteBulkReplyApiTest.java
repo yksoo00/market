@@ -206,6 +206,11 @@ class QuoteBulkReplyApiTest {
 			.andExpect(jsonPath("$.data.results[1].ok").value(true));
 		assertThat(statsOf(a1)).isEqualTo("견적수락");
 		assertThat(statsOf(a2)).isEqualTo("견적수락");
+		// 단건 수락과 같게 이력에 견적요청·견적수락이 쌓인다 (2026-12-02)
+		for (String id : new String[] { a1, a2 }) {
+			assertThat(jdbc.queryForList("select trade_stats from trd_trade_history where trade_id = ? order by trade_date", String.class, id))
+				.containsExactly("견적요청", "견적수락");
+		}
 		assertThat(stockOf(REG_A)).isZero();
 		// 매물 단가는 안 바뀐다 (단건 수락과 같은 정책)
 		assertThat(jdbc.queryForObject("select sales_unit_price from trd_prod_reg where reg_date = ?", Integer.class, REG_A)).isEqualTo(1000);
@@ -247,6 +252,8 @@ class QuoteBulkReplyApiTest {
 			.andExpect(jsonPath("$.data.results[1].ok").value(true));
 		assertThat(statsOf(a1)).isEqualTo("견적거절");
 		assertThat(statsOf(a2)).isEqualTo("견적거절");
+		assertThat(jdbc.queryForList("select trade_stats from trd_trade_history where trade_id = ? order by trade_date", String.class, a1))
+			.containsExactly("견적요청", "견적거절");
 		assertThat(stockOf(REG_A)).isEqualTo(10);
 	}
 
