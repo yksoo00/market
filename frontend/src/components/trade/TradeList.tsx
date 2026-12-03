@@ -25,6 +25,7 @@ import { filterParams, type FilterValues } from "@/lib/detailFilter";
 import { historyFieldFromApi, tradeSearchField } from "@/lib/historyFilter";
 import { formatPrice } from "@/lib/format";
 import { tabPageHref } from "@/lib/myTabs";
+import { withQuoteChanges } from "@/lib/quoteDiff";
 import { listingHref } from "@/lib/search";
 import { isMyQuoteTurn, rowActions, type RowAction } from "@/lib/tradeActions";
 import { emptyTradeFilter, TRADE_SORT_COLUMNS, TRADE_SORTS, TRADE_STATUS_VALUES, tradeFields, type TradeSortColumn } from "@/lib/tradeFilter";
@@ -142,8 +143,8 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
     complete: () => t.confirmComplete,
     cancel: (item) =>
       item.tradeStats === "quoteAccepted" ? t.confirmCancelAccepted : item.tradeStats.startsWith("quote") ? t.confirmCancelQuote : t.confirmCancel,
-    accept: () => (asBuyer ? t.confirmAcceptAsBuyer : t.confirmAccept),
-    reject: () => t.confirmReject,
+    accept: (item) => withQuoteChanges(asBuyer ? t.confirmAcceptAsBuyer : t.confirmAccept, item),
+    reject: (item) => withQuoteChanges(t.confirmReject, item),
   };
 
   const act = async (item: Trade, what: RowAction) => {
