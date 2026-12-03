@@ -1,6 +1,6 @@
 // 내 활동내역·내 거래이력의 탭 값. 주소의 ?tab= 이 원본이고, 모르는 값은 기본 탭으로 본다 (손으로 고친 주소)
 
-export const ACTIVITY_TABS = ["requests", "sales", "purchases"] as const;
+export const ACTIVITY_TABS = ["requests", "sales", "purchases", "canceled"] as const;
 export type ActivityTab = (typeof ACTIVITY_TABS)[number];
 
 export const HISTORY_TABS = ["all", "buy", "sell"] as const;

@@ -102,7 +102,7 @@ export function AdjustDialog({ item, onClose, onAdjusted, onStale }: Props) {
               {changed.price !== null && (
                 <p className="text-[13px] text-ink">{t.changed(t.orderUnitPrice, formatPrice(changed.price), formatPrice(item.orderUnitPrice))}</p>
               )}
-              {changed.date !== null && <p className="text-[13px] text-ink">{t.changed(t.reqDeliDate, changed.date, item.reqDeliDate ?? "-")}</p>}
+              {changed.date !== null && <p className="text-[13px] text-ink">{t.changed(t.reqDeliDate, toDateInput(changed.date), item.reqDeliDate ? toDateInput(item.reqDeliDate) : "-")}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField<AdjustFormInput>

@@ -25,11 +25,11 @@ export const my = {
     activityDesc: "받은 요청·내 판매글·내가 보낸 견적과 구매요청",
     historyDesc: "구매가 확정된 거래 기록",
   },
-  // /my/activity — 탭 3개 (요청·판매·구매)
+  // /my/activity — 탭 4개 (요청·판매·구매·취소됨)
   activity: {
     title: "내 활동내역",
     tabsLabel: "활동 종류",
-    tabs: { requests: "요청", sales: "판매", purchases: "구매" },
+    tabs: { requests: "요청", sales: "판매", purchases: "구매", canceled: "취소됨" },
   },
   // /my/history — 구매확정된 거래 (trd_trade_history)
   history: {

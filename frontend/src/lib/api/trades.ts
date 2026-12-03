@@ -2,7 +2,7 @@ import { api } from "@/lib/api/client";
 import type { FilterValues } from "@/lib/detailFilter";
 import { tradeApiParams } from "@/lib/tradeFilter";
 import { historyApiParams } from "@/lib/historyFilter";
-import type { HeldQuantities, HistorySide, PendingCounts, QuoteItem, QuoteReplyResult, QuoteRequestList, Trade, TradeCreateRequest, TradeHistoryPage, TradePage, TradeRole, TradeScopes, TradeStats } from "@/types/trade";
+import type { HeldQuantities, HistorySide, CanceledTradePage, PendingCounts, QuoteItem, QuoteReplyResult, QuoteRequestList, Trade, TradeCreateRequest, TradeHistoryPage, TradePage, TradeRole, TradeScopes, TradeStats, TradeTrailLine } from "@/types/trade";
 
 const action = (tradeId: string, what: "complete" | "accept" | "reject" | "adjust", body?: object) =>
   api<Trade>(`/api/v1/trades/${encodeURIComponent(tradeId)}/${what}`, { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -53,6 +53,10 @@ export const tradesApi = {
     if (opts.active) q.set("active", "true");
     return api<TradePage>(`/api/v1/trades?${q}`, { cache: "no-store" });
   },
+  /** 한 거래의 진행 내역 (오래된 순) */
+  trail: (tradeId: string) => api<TradeTrailLine[]>(`/api/v1/trades/${encodeURIComponent(tradeId)}/trail`, { cache: "no-store" }),
+  /** 취소된 거래 (최신순 20건) */
+  canceled: (page: number) => api<CanceledTradePage>(`/api/v1/trades/canceled?page=${page}`, { cache: "no-store" }),
   pendingCounts: () => api<PendingCounts>("/api/v1/trades/pending-counts", { cache: "no-store" }),
   /** 내 판매글 표의 재고 옆 "묶임 N" */
   heldQuantities: () => api<HeldQuantities>("/api/v1/trades/held-quantities", { cache: "no-store" }),

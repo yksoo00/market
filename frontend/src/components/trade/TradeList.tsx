@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cn } from "cn";
-import { ArrowLeftRight, Check, X, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Check, History, X, type LucideIcon } from "lucide-react";
 import { DetailFilter } from "@/components/common/DetailFilter";
 import { NoticeDialog, useNotice } from "@/components/common/NoticeDialog";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { AdjustDialog } from "@/components/trade/AdjustDialog";
 import { PurchaseDialog } from "@/components/trade/PurchaseDialog";
 import { QuoteDialog } from "@/components/trade/QuoteDialog";
 import { QuoteRequestsDialog } from "@/components/trade/QuoteRequestsDialog";
+import { TrailDialog } from "@/components/trade/TrailDialog";
 import { nextSort, sortStateOf, type ColumnSortValues } from "@/lib/columnSort";
 import { tradesApi } from "@/lib/api/trades";
 import { notifyCartChanged } from "@/lib/cart";
@@ -24,6 +25,7 @@ import { filterParams, type FilterValues } from "@/lib/detailFilter";
 import { historyFieldFromApi, tradeSearchField } from "@/lib/historyFilter";
 import { formatPrice } from "@/lib/format";
 import { tabPageHref } from "@/lib/myTabs";
+import { withQuoteChanges } from "@/lib/quoteDiff";
 import { listingHref } from "@/lib/search";
 import { isMyQuoteTurn, rowActions, type RowAction } from "@/lib/tradeActions";
 import { emptyTradeFilter, TRADE_SORT_COLUMNS, TRADE_SORTS, TRADE_STATUS_VALUES, tradeFields, type TradeSortColumn } from "@/lib/tradeFilter";
@@ -107,6 +109,8 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
   // 판매자의 요청 탭: [모든 견적요청 보기] — 받은 견적요청을 한 모달에서 한꺼번에 처리 (2026-11-03)
   const [bulkOpen, setBulkOpen] = useState(false);
   const asBuyer = role === "buyer";
+  // 줄의 [내역] — 누가 무엇을 어떻게 바꿨는지 (2026-12-03)
+  const [trailOf, setTrailOf] = useState<Trade | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -139,8 +143,8 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
     complete: () => t.confirmComplete,
     cancel: (item) =>
       item.tradeStats === "quoteAccepted" ? t.confirmCancelAccepted : item.tradeStats.startsWith("quote") ? t.confirmCancelQuote : t.confirmCancel,
-    accept: () => (asBuyer ? t.confirmAcceptAsBuyer : t.confirmAccept),
-    reject: () => t.confirmReject,
+    accept: (item) => withQuoteChanges(asBuyer ? t.confirmAcceptAsBuyer : t.confirmAccept, item),
+    reject: (item) => withQuoteChanges(t.confirmReject, item),
   };
 
   const act = async (item: Trade, what: RowAction) => {
@@ -235,7 +239,8 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
         </div>
       )}
       {bulkOpen && <QuoteRequestsDialog open onOpenChange={(next) => !next && setBulkOpen(false)} onChanged={reload} />}
-      <Body load={load} asBuyer={asBuyer} sortTh={th} busy={busy} onAct={act} onRetry={reload} onShowRemarks={showRemarks} firstPageHref={page > 1 ? hrefFor(1) : null} filtered={filtered} />
+      <Body load={load} asBuyer={asBuyer} sortTh={th} busy={busy} onAct={act} onRetry={reload} onShowRemarks={showRemarks} onTrail={setTrailOf} firstPageHref={page > 1 ? hrefFor(1) : null} filtered={filtered} />
+      {trailOf && <TrailDialog tradeId={trailOf.tradeId} prodName={trailOf.prodName} listedPrice={trailOf.salesUnitPrice} onClose={() => setTrailOf(null)} />}
       {adjusting && (
         <AdjustDialog
           item={adjusting}
@@ -320,13 +325,15 @@ interface BodyProps {
   onRetry: () => void;
   /** 요청사항 줄을 눌렀을 때 — 전체 글 팝업을 연다 */
   onShowRemarks: (item: Trade) => void;
+  /** 줄의 [내역] — 진행 내역 모달을 연다 */
+  onTrail: (item: Trade) => void;
   /** 2페이지 이후를 못 읽었을 때(건수가 줄어 범위 밖이 된 경우 등) 1페이지로 가는 주소 */
   firstPageHref: string | null;
   /** 검색어·필터가 걸려 있나 — 빈 결과를 "아직 없어요"가 아니라 "조건에 맞는 게 없어요"로 */
   filtered: boolean;
 }
 
-function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firstPageHref, filtered }: BodyProps) {
+function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, onTrail, firstPageHref, filtered }: BodyProps) {
   if (load.kind === "loading") {
     return (
       <div className="py-16 text-center text-[13px] text-ink-2" aria-busy="true">
@@ -374,7 +381,6 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
 
   const actions = (item: Trade) => {
     const list = rowActions(item, asBuyer);
-    if (list.length === 0) return null;
     const waiting = item.tradeStats === "quoteRequested" && !isMyQuoteTurn(item.adjustCount, asBuyer);
     return (
       <div className="flex flex-wrap items-center gap-1.5 justify-end">
@@ -399,6 +405,16 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
             {actionIcon[what] ? <ActionIcon what={what} /> : t[what]}
           </button>
         ))}
+        {/* 어느 상태에서든 지나온 흐름을 볼 수 있다 */}
+        <button
+          type="button"
+          onClick={() => onTrail(item)}
+          aria-label={trade.trail.openAria(item.prodName)}
+          title={trade.trail.open}
+          className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-line text-ink-2 hover:bg-bg"
+        >
+          <History aria-hidden className="size-4" />
+        </button>
       </div>
     );
   };

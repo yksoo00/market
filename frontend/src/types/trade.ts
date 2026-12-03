@@ -129,6 +129,34 @@ export interface TradeHistoryPage {
   total: number;
 }
 
+/** GET /api/v1/trades/{tradeId}/trail 한 줄. at 은 UTC yyyyMMddHHmmss, 취소는 actor 가 null */
+export interface TradeTrailLine {
+  at: string;
+  action: "quoteRequest" | "adjust" | "accept" | "reject" | "purchaseRequest" | "complete" | "cancel";
+  actor: "buyer" | "seller" | null;
+  unitPrice: number | null;
+  quantity: number | null;
+  reqDeliDate: string | null;
+}
+
+/** GET /api/v1/trades/canceled 한 줄 */
+export interface CanceledTrade {
+  tradeId: string;
+  canceledAt: string;
+  side: "buy" | "sell";
+  prodName: string | null;
+  counterpartNickname: string | null;
+  unitPrice: number | null;
+  quantity: number | null;
+}
+
+export interface CanceledTradePage {
+  items: CanceledTrade[];
+  page: number;
+  totalPages: number;
+  total: number;
+}
+
 export type HistorySide = "all" | "buy" | "sell";
 
 /** GET /api/v1/trades/scopes — 검색 화면에 [내 판매]·[내 구매] 탭을 보일지 */
