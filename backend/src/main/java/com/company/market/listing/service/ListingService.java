@@ -534,11 +534,11 @@ public class ListingService {
 
 	/**
 	 * 구매 확정 뒤 판매완료 판정 — 재고가 0 이면 판매완료로 표시한다. "더 묶인 건이 없을 때만"은 호출하는 거래 쪽이 확인한다
-	 * (묶인 건은 거래 행이라). 재고가 남았거나 이미 거래완료면 아무 일도 안 한다
+	 * (묶인 건은 거래 행이라). 재고가 남았거나 이미 거래완료면 아무 일도 안 한다. 이번 호출이 판매완료로 만들었으면 true
 	 */
 	@Transactional
-	public void markSoldOutIfEmpty(ListingId id) {
-		listings.markSoldOut(id.getUserId(), id.getRegDate(), id.getProdId(), LocalDateTime.now(clock).format(REG_DATE_FORMAT));
+	public boolean markSoldOutIfEmpty(ListingId id) {
+		return listings.markSoldOut(id.getUserId(), id.getRegDate(), id.getProdId(), LocalDateTime.now(clock).format(REG_DATE_FORMAT)) > 0;
 	}
 
 	/** 거래 취소로 재고 복원 + 거래완료일시 지움 */

@@ -172,6 +172,73 @@ class TradeMailTest {
 		return TurnBodies.current(jdbc, tradeId);
 	}
 
+	// ---- 판매완료 때 대기 견적 종료 (2026-12-03) ----
+
+	/** 다른 구매자가 수량만큼 구매요청하고 거래 ID 를 돌려준다 (재고 10 매물) */
+	private String otherPurchase(Cookie other, int quantity) throws Exception {
+		mvc.perform(post("/api/v1/trades").cookie(other).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":%d,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":1000}"
+				.formatted(uid(sellerId), REG, quantity)))
+			.andExpect(status().isCreated());
+		return jdbc.queryForObject("select max(trade_id) from trd_trade_info where trade_type = '거래'", String.class);
+	}
+
+	private Cookie otherBuyer() {
+		return new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(newUser("mailbuyer2", "01033330003")));
+	}
+
+	private String quoteStats() {
+		return jdbc.queryForObject("select trade_stats from trd_trade_info where trade_type = '견적조정'", String.class);
+	}
+
+	@Test
+	@DisplayName("확정으로 판매완료가 되면 대기 견적은 견적거절이 되고 이력에 남으며 구매자에게 판매 완료 메일 1통")
+	void soldOutClosesPendingQuotes() throws Exception {
+		quote(900).andExpect(status().isCreated());
+		String quoteId = quoteId();
+		Cookie other = otherBuyer();
+		String purchase = otherPurchase(other, 10);
+		mailer.sent.clear();
+
+		action(other, purchase, "complete").andExpect(status().isOk());
+
+		assertThat(quoteStats()).isEqualTo("견적거절");
+		// 진행 내역에는 누가 거절한 것처럼 나오지 않는다
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/trades/" + quoteId + "/trail").cookie(buyer))
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data[-1].action").value("soldOut"))
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data[-1].actor").value(org.hamcrest.Matchers.nullValue()));
+		// 구매자 목록은 판매완료를 알려 [재요청]을 감출 수 있다
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/trades?role=buyer").cookie(buyer))
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data.items[0].listingCompleted").value(true));
+		assertThat(jdbc.queryForObject("select count(*) from trd_trade_history where trade_id = ? and trade_stats = '판매완료종료'",
+				Integer.class, quoteId)).isEqualTo(1);
+		assertThat(mailer.sent).filteredOn(m -> m.to().equals("mailbuyer@example.com")).singleElement().satisfies(m -> {
+			assertThat(m.subject()).contains("판매 완료");
+			assertThat(m.body()).contains("판매자가 거절한 것이 아니에요").contains("/my/activity?tab=purchases");
+		});
+	}
+
+	@Test
+	@DisplayName("재고가 남는 확정은 대기 견적을 건드리지 않는다")
+	void confirmWithStockLeftKeepsQuote() throws Exception {
+		quote(900).andExpect(status().isCreated());
+		Cookie other = otherBuyer();
+		action(other, otherPurchase(other, 5), "complete").andExpect(status().isOk());
+		assertThat(quoteStats()).isEqualTo("견적요청");
+	}
+
+	@Test
+	@DisplayName("재고가 0 이어도 아직 묶인 다른 구매요청이 있으면 대기 견적을 그대로 둔다 — 취소되면 재고가 돌아온다")
+	void confirmWithOtherHoldKeepsQuote() throws Exception {
+		quote(900).andExpect(status().isCreated());
+		Cookie other = otherBuyer();
+		String first = otherPurchase(other, 5);
+		jdbc.update("update trd_trade_info set trade_id = '26010100001' where trade_id = ?", first);
+		otherPurchase(other, 5);
+		action(other, "26010100001", "complete").andExpect(status().isOk());
+		assertThat(quoteStats()).isEqualTo("견적요청");
+	}
+
 	@Test
 	@DisplayName("견적 요청 → 판매자에게 1통 (상품명·희망단가). 400 으로 롤백된 요청엔 0통")
 	void quoteRequestMailsSeller() throws Exception {

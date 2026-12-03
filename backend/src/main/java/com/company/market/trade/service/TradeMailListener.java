@@ -71,6 +71,7 @@ public class TradeMailListener {
 			// 견적 취소: 구매자가 거두면 판매자에게, 수락된 견적을 판매자가 취소하면 구매자에게 (2026-11-02) — 한 쪽이 한 일은 상대에게 알린다
 			case QUOTE_ADJUSTED, QUOTE_ACCEPTED, QUOTE_REJECTED, QUOTE_CANCELED, PURCHASE_CANCELED -> List.of(e.buyerId().equals(e.actorId()) ? e.sellerId() : e.buyerId());
 			case PURCHASE_CONFIRMED -> List.of(e.sellerId(), e.buyerId());
+			case QUOTE_CLOSED_SOLD_OUT -> List.of(e.buyerId());
 		};
 	}
 

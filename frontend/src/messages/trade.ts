@@ -164,6 +164,9 @@ export const trade = {
     buyAria: (name: string) => `${name} 구매`,
     // 수락된 견적 줄의 [구매] 모달 — 수량·단가는 수락된 값 그대로
     quoteFixedHint: "수락된 수량·단가 그대로 구매해요. 바꾸려면 취소하고 다시 견적하세요.",
+    stockShort: "재고 부족",
+    listingSold: "판매 완료",
+    acceptStockShort: "남은 재고가 견적 수량보다 적어 수락할 수 없어요. 묶인 수량이 풀리면 다시 수락할 수 있어요.",
     requoteAria: (name: string) => `${name} 견적 재요청`,
     confirmComplete: "물건을 받으셨나요?\n거래완료하면 구매가 확정되고 더는 취소할 수 없어요.",
     confirmCancel: "이 구매요청을 취소할까요?\n주문한 수량은 판매자 재고로 돌아가요.",
@@ -194,6 +197,7 @@ export const trade = {
       purchaseRequest: "구매요청",
       complete: "거래완료",
       cancel: "취소",
+      soldOut: "판매 완료로 종료",
     },
     unitPrice: "단가",
     quantity: "수량",

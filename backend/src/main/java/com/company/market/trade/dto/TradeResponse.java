@@ -29,5 +29,9 @@ public record TradeResponse(
 		String previousReqDeliDate,
 		/** 다음 조정에서 단가가 들어갈 범위의 제외 경계(양 끝 제외). 협상 중이 아니거나 조정이 끝났으면 null, 한쪽만 null 이면 그쪽은 제한 없음 */
 		Integer adjustLow,
-		Integer adjustHigh) {
+		Integer adjustHigh,
+		/** 대기 견적(quoteRequested)인데 매물의 남은 재고가 견적 수량보다 적다 — 묶인 수량이 풀리면 사라진다 (2026-12-03) */
+		boolean stockShort,
+		/** 매물이 판매완료다 — 거절된 견적의 [재요청]을 감춘다 (눌러도 서버가 거절한다) */
+		boolean listingCompleted) {
 }

@@ -64,6 +64,10 @@ export interface Trade {
   /** 다음 조정에서 단가가 들어갈 범위의 제외 경계(양 끝 제외). 협상 중이 아니면 null, 한쪽만 null 이면 그쪽은 제한 없음 */
   adjustLow: number | null;
   adjustHigh: number | null;
+  /** 대기 견적인데 남은 재고가 견적 수량보다 적다 (2026-12-03) */
+  stockShort: boolean;
+  /** 매물이 판매완료 — 거절된 견적에 [재요청]을 보이지 않는다 */
+  listingCompleted: boolean;
 }
 
 /** 받은 견적요청 한 줄 (백엔드 QuoteRequestListResponse.Item) — 한꺼번에 처리 모달용. stockQuantity = 그 매물의 지금 재고 */
@@ -132,7 +136,7 @@ export interface TradeHistoryPage {
 /** GET /api/v1/trades/{tradeId}/trail 한 줄. at 은 UTC yyyyMMddHHmmss, 취소는 actor 가 null */
 export interface TradeTrailLine {
   at: string;
-  action: "quoteRequest" | "adjust" | "accept" | "reject" | "purchaseRequest" | "complete" | "cancel";
+  action: "quoteRequest" | "adjust" | "accept" | "reject" | "purchaseRequest" | "complete" | "cancel" | "soldOut";
   actor: "buyer" | "seller" | null;
   unitPrice: number | null;
   quantity: number | null;
