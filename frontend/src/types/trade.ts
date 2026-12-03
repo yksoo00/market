@@ -104,7 +104,6 @@ export interface TradePage {
   total: number;
 }
 
-/** GET /api/v1/trades/pending-counts — { 매물 regDate: 판매자가 처리할 견적요청 + 구매요청 건수 } */
 /** 이 매물에 대한 내 대기·수락 견적 (GET /api/v1/trades/my-quote). 없으면 data 가 없다 */
 export interface MyQuote {
   tradeId: string;
@@ -113,6 +112,7 @@ export interface MyQuote {
   orderQuantity: number;
 }
 
+/** GET /api/v1/trades/pending-counts — { 매물 regDate: 판매자가 처리할 견적요청 + 구매요청 건수 } */
 export type PendingCounts = Record<string, number>;
 
 /** 내 매물별 묶인 수량 { regDate: n } — 장바구니·수락된 견적·구매요청이 잡아 둔 합계 (GET /api/v1/trades/held-quantities) */

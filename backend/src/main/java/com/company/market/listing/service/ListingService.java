@@ -393,6 +393,15 @@ public class ListingService {
 	}
 
 	/**
+	 * 잠그지 않고 읽는다 — 거래를 만들지 않는 화면 안내용. 잠그면 남이 반복 호출해 매물 행 잠금으로 구매·수정을 늦출 수 있다
+	 */
+	public ListingTradeSnapshot readByPublicId(String sellerPublicId, String regDate) {
+		Listing listing = listings.findByUserIdAndRegDate(ownerOf(sellerPublicId), regDate)
+			.orElseThrow(() -> new ApiException(ErrorCode.LISTING_NOT_FOUND));
+		return toSnapshot(listing, products.get(listing.getProdId()));
+	}
+
+	/**
 	 * 수정·삭제 대상: 소유자 확인을 먼저 하고 그다음 행을 잠그고 읽는다. 잠금 먼저면 남이 수정·삭제 요청을 반복해
 	 * 매물 행을 잠가 구매요청을 막을 수 있다. 확인용 조회는 엔티티를 올리지 않는다(exists) — 먼저 올려 두면
 	 * 잠금 조회가 그 옛 상태를 그대로 돌려준다. 없는 매물은 남이 보내도 404 (기존 응답 그대로)

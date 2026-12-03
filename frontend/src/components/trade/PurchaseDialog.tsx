@@ -249,12 +249,19 @@ function PurchaseForm({ detail, warning, quoteTradeId, defaultQuantity, quoteUni
   const [unreachable, setUnreachable] = useState(false);
   // 견적 안내를 보여 줬는지 — 보여 준 뒤 한 번 더 누르면 보낸다 (모달 위에 모달을 겹치지 않는다)
   const [asked, setAsked] = useState(false);
+  // 두 번 클릭·Enter 연타가 안내를 읽기도 전에 보내지 않게, 안내를 띄우고 잠깐 뒤에야 보낼 수 있다 (그동안 버튼 비활성)
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!asked) return;
+    const id = setTimeout(() => setArmed(true), 800);
+    return () => clearTimeout(id);
+  }, [asked]);
   const openTile = useTileOpen();
   const quantity = useWatch({ control, name: "orderQuantity" });
   const amount = isInt(quantity) ? orderAmount(unitPrice, Number(quantity)) : null;
 
   const submit = handleSubmit(async (values) => {
-    if (warning && !asked) {
+    if (warning && !armed) {
       setAsked(true);
       return;
     }
@@ -373,7 +380,7 @@ function PurchaseForm({ detail, warning, quoteTradeId, defaultQuantity, quoteUni
             {t.cancel}
           </button>
           <div className="flex-1">
-            <SubmitButton label={warning && asked ? t.buyAnyway : t.submit} disabled={!isValid} submitting={isSubmitting} />
+            <SubmitButton label={warning && asked ? t.buyAnyway : t.submit} disabled={!isValid || (asked && !armed)} submitting={isSubmitting} />
           </div>
         </div>
       </form>

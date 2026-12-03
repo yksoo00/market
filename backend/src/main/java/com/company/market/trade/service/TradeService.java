@@ -709,11 +709,10 @@ public class TradeService {
 
 	/**
 	 * 이 매물에 대한 내 대기·수락 견적 (없으면 null) — 직접 구매 전에 화면이 한 번 더 확인한다. 구매를 막지는 않는다 (2026-12-03).
-	 * 구매자는 인증 정보의 id 만 쓴다. 매물을 공유 잠금으로 읽는 기존 조회를 써서 readOnly 가 아니다
+	 * 구매자는 인증 정보의 id 만 쓴다. 매물은 잠그지 않고 읽는다 (조회가 구매·수정을 늦추지 않게)
 	 */
-	@Transactional
 	public MyQuoteResponse myQuote(String buyerId, String sellerPublicId, String regDate) {
-		ListingTradeSnapshot listing = listings.snapshotForTradeByPublicId(sellerPublicId, regDate);
+		ListingTradeSnapshot listing = listings.readByPublicId(sellerPublicId, regDate);
 		return trades.findByUserIdAndSellerIdAndProdRegDateAndProdIdAndTradeTypeAndTradeStatsIn(buyerId, listing.sellerId(),
 				listing.regDate(), listing.prodId(), TradeType.QUOTE, List.of(TradeStats.QUOTE_REQUESTED, TradeStats.QUOTE_ACCEPTED))
 			.map(t -> new MyQuoteResponse(t.getTradeId(), t.getTradeStats().code(), t.getOrderUnitPrice(), t.getOrderQuantity()))
