@@ -38,6 +38,9 @@ final class TradeMailComposer {
 			case QUOTE_REJECTED -> new Mail("[커널마켓] 견적이 거절됐어요 — " + e.prodName(),
 					"%s 님이 견적을 거절했어요. 매물 단가는 그대로예요.\n\n%s견적단가: %s원\n%s\n%s: %s\n"
 						.formatted(who, item, won(e.unitPrice()), deli, toSeller ? "받은 요청" : "내 구매목록", link));
+			case QUOTE_CLOSED_SOLD_OUT -> new Mail("[커널마켓] 판매 완료로 견적이 종료됐어요 — " + e.prodName(),
+					"매물이 판매 완료되어 견적이 종료됐어요. 판매자가 거절한 것이 아니에요.\n\n%s견적단가: %s원\n%s\n내 구매목록: %s\n"
+						.formatted(item, won(e.unitPrice()), deli, link));
 			case QUOTE_CANCELED -> new Mail("[커널마켓] 견적이 취소됐어요 — " + e.prodName(),
 					"%s 님이 견적을 취소했어요.\n\n%s견적단가: %s원\n".formatted(who, item, won(e.unitPrice())));
 			case PURCHASE_REQUESTED -> new Mail("[커널마켓] 구매요청이 왔어요 — " + e.prodName(),

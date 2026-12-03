@@ -496,6 +496,33 @@ class TradeApiTest {
 		mvc.perform(get("/api/v1/trades/held-quantities")).andExpect(status().isUnauthorized());
 	}
 
+	// ---- 대기 견적의 재고 부족 표시 (2026-12-03) ----
+
+	private void expectStockShort(Cookie who, String role, boolean expected) throws Exception {
+		mvc.perform(get("/api/v1/trades?role=" + role + "&active=true").cookie(who)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.items[0].stockShort").value(expected));
+	}
+
+	@Test
+	@DisplayName("대기 견적 수량이 남은 재고보다 많으면 stockShort — 재고가 돌아오면 사라지고, 수락된 견적엔 안 붙는다")
+	void pendingQuoteShowsStockShort() throws Exception {
+		listing(1000, 3, 1, 1, null);
+		jdbc.update("""
+				insert into trd_trade_info (user_id, trade_id, trade_type, seller_id, prod_reg_date, prod_id, sales_unit_price,
+					order_unit_price, order_quantity, prov_date, req_deli_date, trade_stats)
+				values (?, '26120310101', '견적조정', ?, ?, 'TRADEAPI01', 1000, 900, 10, '2099-12-31', '2099-12-31', '견적요청')
+				""", buyerId, sellerId, REG_DATE);
+		expectStockShort(buyer, "buyer", true);
+		expectStockShort(seller, "seller", true);
+
+		jdbc.update("update trd_prod_reg set stock_quantity = 10 where reg_date = ?", REG_DATE);
+		expectStockShort(buyer, "buyer", false);
+
+		jdbc.update("update trd_prod_reg set stock_quantity = 0 where reg_date = ?", REG_DATE);
+		jdbc.update("update trd_trade_info set trade_stats = '견적수락'");
+		expectStockShort(buyer, "buyer", false);
+	}
+
 	// ---- 거래완료·취소 ----
 
 	private String requested(int quantity) {

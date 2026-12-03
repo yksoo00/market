@@ -64,6 +64,8 @@ export interface Trade {
   /** 다음 조정에서 단가가 들어갈 범위의 제외 경계(양 끝 제외). 협상 중이 아니면 null, 한쪽만 null 이면 그쪽은 제한 없음 */
   adjustLow: number | null;
   adjustHigh: number | null;
+  /** 대기 견적인데 남은 재고가 견적 수량보다 적다 (2026-12-03) */
+  stockShort: boolean;
 }
 
 /** 받은 견적요청 한 줄 (백엔드 QuoteRequestListResponse.Item) — 한꺼번에 처리 모달용. stockQuantity = 그 매물의 지금 재고 */

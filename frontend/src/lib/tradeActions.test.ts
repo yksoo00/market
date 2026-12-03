@@ -22,6 +22,7 @@ const row = (tradeType: TradeType, tradeStats: TradeStats, adjustCount = 0): Tra
   previousReqDeliDate: null,
   adjustLow: null,
   adjustHigh: null,
+  stockShort: false,
 });
 
 describe("rowActions", () => {
