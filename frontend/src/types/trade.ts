@@ -136,7 +136,7 @@ export interface TradeHistoryPage {
 /** GET /api/v1/trades/{tradeId}/trail 한 줄. at 은 UTC yyyyMMddHHmmss, 취소는 actor 가 null */
 export interface TradeTrailLine {
   at: string;
-  action: "quoteRequest" | "adjust" | "accept" | "reject" | "purchaseRequest" | "complete" | "cancel";
+  action: "quoteRequest" | "adjust" | "accept" | "reject" | "purchaseRequest" | "complete" | "cancel" | "soldOut";
   actor: "buyer" | "seller" | null;
   unitPrice: number | null;
   quantity: number | null;

@@ -203,10 +203,14 @@ class TradeMailTest {
 		action(other, purchase, "complete").andExpect(status().isOk());
 
 		assertThat(quoteStats()).isEqualTo("견적거절");
+		// 진행 내역에는 누가 거절한 것처럼 나오지 않는다
+		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/trades/" + quoteId + "/trail").cookie(buyer))
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data[-1].action").value("soldOut"))
+			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data[-1].actor").value(org.hamcrest.Matchers.nullValue()));
 		// 구매자 목록은 판매완료를 알려 [재요청]을 감출 수 있다
 		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/trades?role=buyer").cookie(buyer))
 			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data.items[0].listingCompleted").value(true));
-		assertThat(jdbc.queryForObject("select count(*) from trd_trade_history where trade_id = ? and trade_stats = '견적거절'",
+		assertThat(jdbc.queryForObject("select count(*) from trd_trade_history where trade_id = ? and trade_stats = '판매완료종료'",
 				Integer.class, quoteId)).isEqualTo(1);
 		assertThat(mailer.sent).filteredOn(m -> m.to().equals("mailbuyer@example.com")).singleElement().satisfies(m -> {
 			assertThat(m.subject()).contains("판매 완료");

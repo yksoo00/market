@@ -197,6 +197,7 @@ export const trade = {
       purchaseRequest: "구매요청",
       complete: "거래완료",
       cancel: "취소",
+      soldOut: "판매 완료로 종료",
     },
     unitPrice: "단가",
     quantity: "수량",

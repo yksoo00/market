@@ -327,7 +327,7 @@ public class TradeService {
 			if (trades.updateStatus(quote.getTradeId(), TradeStats.QUOTE_REQUESTED, TradeStats.QUOTE_REJECTED) == 0) {
 				continue;
 			}
-			historyRecorder.record(quote, TradeStats.QUOTE_REJECTED);
+			historyRecorder.recordSoldOutClosed(quote);
 			mail(Kind.QUOTE_CLOSED_SOLD_OUT, quote, sold.getSellerId(), prodName);
 		}
 	}
