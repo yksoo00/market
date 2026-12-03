@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TradeTrailLine } from "@/types/trade";
-import { formatTrailTime, withChanges } from "./tradeTrail";
+import { formatTrailTime, lastChange, withChanges } from "./tradeTrail";
 
 const line = (unitPrice: number | null, reqDeliDate: string | null): TradeTrailLine => ({
   at: "20261203000000",
@@ -32,5 +32,16 @@ describe("withChanges", () => {
   });
   it("표기만 다른 같은 날짜는 바뀐 것이 아니다", () => {
     expect(withChanges([line(800, "20991130"), line(800, "2099-11-30")])[1].previousDate).toBeNull();
+  });
+});
+
+describe("lastChange", () => {
+  it("값이 바뀐 마지막 줄 — 값이 그대로인 수락 줄은 건너뛴다", () => {
+    const found = lastChange([line(800, "20991130"), line(950, "20991130"), line(950, "20991130")]);
+    expect([found?.previousPrice, found?.unitPrice]).toEqual([800, 950]);
+  });
+  it("바뀐 적이 없으면 null", () => {
+    expect(lastChange([line(800, "20991130"), line(800, "20991130")])).toBeNull();
+    expect(lastChange([])).toBeNull();
   });
 });

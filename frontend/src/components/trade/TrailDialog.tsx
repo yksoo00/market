@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { tradesApi } from "@/lib/api/trades";
 import { formatPrice } from "@/lib/format";
-import { formatTrailTime, withChanges } from "@/lib/tradeTrail";
+import { formatTrailTime, lastChange, withChanges } from "@/lib/tradeTrail";
 import { toDateInput } from "@/lib/validation/quoteAdjust";
 import { trade } from "@/messages/trade";
 import type { TradeTrailLine } from "@/types/trade";
@@ -37,6 +37,8 @@ export function TrailDialog({ tradeId, prodName, listedPrice, onClose }: Props) 
   }, [tradeId, attempt]);
 
   const date = (value: string | null) => (value ? toDateInput(value) : "-");
+  const latest = load.kind === "ready" ? lastChange(load.lines) : null;
+  const signed = (diff: number) => `${diff > 0 ? "+" : "-"}${formatPrice(Math.abs(diff))}`;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -69,6 +71,25 @@ export function TrailDialog({ tradeId, prodName, listedPrice, onClose }: Props) 
           </div>
         )}
         {load.kind === "ready" && load.lines.length === 0 && <p className="py-8 text-center text-[13px] text-ink-2">{t.empty}</p>}
+        {latest && (
+          <div className="rounded-md bg-primary-soft px-3 py-2 flex flex-col gap-0.5">
+            <p className="text-[12px] text-ink-2">
+              {t.lastChange} · {latest.actor ? `${t.actors[latest.actor]} · ` : ""}
+              {formatTrailTime(latest.at)}
+            </p>
+            {latest.previousPrice !== null && latest.unitPrice !== null && (
+              <p className="text-[14px] text-ink font-mono tabular-nums">
+                {t.unitPrice} {formatPrice(latest.previousPrice)} → <span className="font-bold">{formatPrice(latest.unitPrice)}</span> (
+                {signed(latest.unitPrice - latest.previousPrice)})
+              </p>
+            )}
+            {latest.previousDate !== null && (
+              <p className="text-[14px] text-ink font-mono tabular-nums">
+                {t.reqDeliDate} {date(latest.previousDate)} → <span className="font-bold">{date(latest.reqDeliDate)}</span>
+              </p>
+            )}
+          </div>
+        )}
         {load.kind === "ready" && load.lines.length > 0 && (
           <ol className="min-h-0 overflow-y-auto flex flex-col">
             {withChanges(load.lines).map((line) => (

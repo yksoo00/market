@@ -182,6 +182,7 @@ export const trade = {
     loading: "불러오는 중…",
     loadFailed: "진행 내역을 불러오지 못했어요.",
     empty: "남은 내역이 없어요.",
+    lastChange: "최근 변경",
     listedPrice: "등록단가",
     retry: "다시 시도",
     actors: { buyer: "구매자", seller: "판매자" },

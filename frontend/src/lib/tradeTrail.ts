@@ -21,3 +21,8 @@ export function withChanges(lines: TradeTrailLine[]) {
     };
   });
 }
+
+/** 단가나 납품희망일이 바뀐 마지막 줄 (없으면 null) — 모달 맨 위 "최근 변경" */
+export function lastChange(lines: TradeTrailLine[]) {
+  return withChanges(lines).findLast((line) => line.previousPrice !== null || line.previousDate !== null) ?? null;
+}
