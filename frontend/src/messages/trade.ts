@@ -181,6 +181,8 @@ export const trade = {
     title: "진행 내역",
     loading: "불러오는 중…",
     loadFailed: "진행 내역을 불러오지 못했어요.",
+    empty: "남은 내역이 없어요.",
+    listedPrice: "등록단가",
     retry: "다시 시도",
     actors: { buyer: "구매자", seller: "판매자" },
     actions: {
@@ -204,6 +206,7 @@ export const trade = {
     loadFailed: "취소된 거래를 불러오지 못했어요.",
     retry: "다시 시도",
     emptyTitle: "취소된 거래가 없어요",
+    firstPage: "1페이지로",
     emptyDesc: "견적이나 구매요청을 취소하면 여기에서 내역을 볼 수 있어요.",
   },
   // 견적 조정 창 (2026-12-01)

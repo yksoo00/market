@@ -208,6 +208,16 @@ class TradeTrailApiTest {
 	}
 
 	@Test
+	@DisplayName("이력이 쌓이기 전의 내 거래는 빈 목록, 남에게는 404")
+	void tradeWithoutHistoryIsEmpty() throws Exception {
+		String id = quoted(1);
+		jdbc.update("delete from trd_trade_history where trade_id = ?", id);
+		trailOf(buyer, id).andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(0)));
+		trailOf(seller, id).andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(0)));
+		trailOf(cookieOf(newUser("adjother", "01055550003")), id).andExpect(status().isNotFound());
+	}
+
+	@Test
 	@DisplayName("남의 거래와 없는 거래는 같은 404, 비로그인은 401")
 	void trailIsOnlyForParties() throws Exception {
 		String id = quoted(1);
@@ -256,6 +266,7 @@ class TradeTrailApiTest {
 			.andExpect(jsonPath("$.data.total").value(21)).andExpect(jsonPath("$.data.totalPages").value(2));
 		canceled(buyer, 2).andExpect(jsonPath("$.data.items", hasSize(1))).andExpect(jsonPath("$.data.page").value(2));
 		canceled(buyer, 0).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.page").exists());
+		canceled(buyer, Integer.MAX_VALUE).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields.page").exists());
 	}
 
 }

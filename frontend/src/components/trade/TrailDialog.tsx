@@ -16,11 +16,13 @@ type Load = { kind: "loading" } | { kind: "error" } | { kind: "ready"; lines: Tr
 interface Props {
   tradeId: string;
   prodName: string;
+  /** 등록단가 — 아는 곳(거래 줄)에서만 넘긴다 */
+  listedPrice?: number | null;
   onClose: () => void;
 }
 
 /** 한 거래의 진행 내역 — 누가 언제 무엇을 했고 단가·납품희망일이 어떻게 바뀌었는지 */
-export function TrailDialog({ tradeId, prodName, onClose }: Props) {
+export function TrailDialog({ tradeId, prodName, listedPrice, onClose }: Props) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -41,7 +43,10 @@ export function TrailDialog({ tradeId, prodName, onClose }: Props) {
       <DialogContent className="max-w-md max-h-[calc(100dvh-2rem)] flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <DialogTitle>{t.title}</DialogTitle>
-          <DialogDescription className="text-[13px] wrap-break-word">{prodName}</DialogDescription>
+          <DialogDescription className="text-[13px] wrap-break-word">
+            {prodName}
+            {listedPrice != null && ` · ${t.listedPrice} ${formatPrice(listedPrice)}`}
+          </DialogDescription>
         </div>
         {load.kind === "loading" && (
           <p className="py-8 text-center text-[13px] text-ink-2" aria-busy="true">
@@ -63,7 +68,8 @@ export function TrailDialog({ tradeId, prodName, onClose }: Props) {
             </button>
           </div>
         )}
-        {load.kind === "ready" && (
+        {load.kind === "ready" && load.lines.length === 0 && <p className="py-8 text-center text-[13px] text-ink-2">{t.empty}</p>}
+        {load.kind === "ready" && load.lines.length > 0 && (
           <ol className="min-h-0 overflow-y-auto flex flex-col">
             {withChanges(load.lines).map((line) => (
               <li key={line.at} className="py-2 border-t border-line-2 first:border-t-0 flex flex-col gap-0.5">

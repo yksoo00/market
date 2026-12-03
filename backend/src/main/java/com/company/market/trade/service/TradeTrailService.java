@@ -14,6 +14,7 @@ import com.company.market.trade.dto.CanceledTradePageResponse;
 import com.company.market.trade.dto.CanceledTradeResponse;
 import com.company.market.trade.dto.TradeTrailLineResponse;
 import com.company.market.trade.repository.TradeHistoryRepository;
+import com.company.market.trade.repository.TradeInfoRepository;
 import com.company.market.user.service.UserDirectory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -29,7 +30,12 @@ public class TradeTrailService {
 
 	private static final int PAGE_SIZE = 20;
 
+	/** 너무 큰 page 는 건너뛸 줄 수가 int 를 넘어 500 이 된다 */
+	private static final int MAX_PAGE = 100_000;
+
 	private final TradeHistoryRepository histories;
+
+	private final TradeInfoRepository trades;
 
 	private final ListingService listings;
 
@@ -38,15 +44,16 @@ public class TradeTrailService {
 	/** 그 거래의 구매자·판매자만. 남의 거래와 없는 거래는 같은 404 — 거래ID 가 있는지 알 수 없게 */
 	public List<TradeTrailLineResponse> trail(String me, String tradeId) {
 		List<TradeHistory> lines = histories.findTrail(tradeId, me);
-		if (lines.isEmpty()) {
+		// 이력이 쌓이기 전(2026-12-02)부터 있던 내 거래는 404 가 아니라 빈 목록
+		if (lines.isEmpty() && trades.findByTradeId(tradeId).filter(t -> me.equals(t.getUserId()) || me.equals(t.getSellerId())).isEmpty()) {
 			throw new ApiException(ErrorCode.TRADE_NOT_FOUND);
 		}
 		return lines.stream().map(TradeTrailService::toLine).toList();
 	}
 
 	public CanceledTradePageResponse canceled(String me, int page) {
-		if (page < 1) {
-			throw new ValidationException(Map.of("page", "page 는 1 이상이어야 합니다."));
+		if (page < 1 || page > MAX_PAGE) {
+			throw new ValidationException(Map.of("page", "page 는 1 이상 " + MAX_PAGE + " 이하여야 합니다."));
 		}
 		Page<TradeHistory> rows = histories.findByStatsOfParty(me, TradeHistoryRecorder.CANCELED, PageRequest.of(page - 1, PAGE_SIZE));
 		Map<String, String> names = listings.productNames(rows.stream().map(TradeHistory::getProdId).collect(Collectors.toSet()));

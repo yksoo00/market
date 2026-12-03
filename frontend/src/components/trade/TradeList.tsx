@@ -239,7 +239,7 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
       )}
       {bulkOpen && <QuoteRequestsDialog open onOpenChange={(next) => !next && setBulkOpen(false)} onChanged={reload} />}
       <Body load={load} asBuyer={asBuyer} sortTh={th} busy={busy} onAct={act} onRetry={reload} onShowRemarks={showRemarks} onTrail={setTrailOf} firstPageHref={page > 1 ? hrefFor(1) : null} filtered={filtered} />
-      {trailOf && <TrailDialog tradeId={trailOf.tradeId} prodName={trailOf.prodName} onClose={() => setTrailOf(null)} />}
+      {trailOf && <TrailDialog tradeId={trailOf.tradeId} prodName={trailOf.prodName} listedPrice={trailOf.salesUnitPrice} onClose={() => setTrailOf(null)} />}
       {adjusting && (
         <AdjustDialog
           item={adjusting}

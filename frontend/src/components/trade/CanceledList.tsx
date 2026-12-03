@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import { Pager } from "@/components/common/Pager";
@@ -60,6 +61,11 @@ export function CanceledList({ page }: { page: number }) {
       <div className="py-16 flex flex-col items-center gap-2 text-center bg-surface border border-line rounded-md">
         <p className="text-[15px] font-bold text-ink">{t.emptyTitle}</p>
         <p className="text-[13px] text-ink-2">{t.emptyDesc}</p>
+        {page > 1 && (
+          <Link href={tabPageHref("/my/activity", { tab: "canceled" }, 1)} className="text-[13px] text-primary font-medium hover:underline">
+            {t.firstPage}
+          </Link>
+        )}
       </div>
     );
   }
