@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cn } from "cn";
-import { ArrowLeftRight, Check, X, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Check, History, X, type LucideIcon } from "lucide-react";
 import { DetailFilter } from "@/components/common/DetailFilter";
 import { NoticeDialog, useNotice } from "@/components/common/NoticeDialog";
 import { Button } from "@/components/ui/button";
@@ -17,14 +17,15 @@ import { AdjustDialog } from "@/components/trade/AdjustDialog";
 import { PurchaseDialog } from "@/components/trade/PurchaseDialog";
 import { QuoteDialog } from "@/components/trade/QuoteDialog";
 import { QuoteRequestsDialog } from "@/components/trade/QuoteRequestsDialog";
+import { TrailDialog } from "@/components/trade/TrailDialog";
 import { nextSort, sortStateOf, type ColumnSortValues } from "@/lib/columnSort";
 import { tradesApi } from "@/lib/api/trades";
 import { notifyCartChanged } from "@/lib/cart";
 import { filterParams, type FilterValues } from "@/lib/detailFilter";
 import { historyFieldFromApi, tradeSearchField } from "@/lib/historyFilter";
 import { formatPrice } from "@/lib/format";
-import { quoteChanges } from "@/lib/quoteDiff";
 import { tabPageHref } from "@/lib/myTabs";
+import { withQuoteChanges } from "@/lib/quoteDiff";
 import { listingHref } from "@/lib/search";
 import { isMyQuoteTurn, rowActions, type RowAction } from "@/lib/tradeActions";
 import { emptyTradeFilter, TRADE_SORT_COLUMNS, TRADE_SORTS, TRADE_STATUS_VALUES, tradeFields, type TradeSortColumn } from "@/lib/tradeFilter";
@@ -108,6 +109,8 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
   // 판매자의 요청 탭: [모든 견적요청 보기] — 받은 견적요청을 한 모달에서 한꺼번에 처리 (2026-11-03)
   const [bulkOpen, setBulkOpen] = useState(false);
   const asBuyer = role === "buyer";
+  // 줄의 [내역] — 누가 무엇을 어떻게 바꿨는지 (2026-12-03)
+  const [trailOf, setTrailOf] = useState<Trade | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -140,8 +143,8 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
     complete: () => t.confirmComplete,
     cancel: (item) =>
       item.tradeStats === "quoteAccepted" ? t.confirmCancelAccepted : item.tradeStats.startsWith("quote") ? t.confirmCancelQuote : t.confirmCancel,
-    accept: () => (asBuyer ? t.confirmAcceptAsBuyer : t.confirmAccept),
-    reject: () => t.confirmReject,
+    accept: (item) => withQuoteChanges(asBuyer ? t.confirmAcceptAsBuyer : t.confirmAccept, item),
+    reject: (item) => withQuoteChanges(t.confirmReject, item),
   };
 
   const act = async (item: Trade, what: RowAction) => {
@@ -236,7 +239,8 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
         </div>
       )}
       {bulkOpen && <QuoteRequestsDialog open onOpenChange={(next) => !next && setBulkOpen(false)} onChanged={reload} />}
-      <Body load={load} asBuyer={asBuyer} sortTh={th} busy={busy} onAct={act} onRetry={reload} onShowRemarks={showRemarks} firstPageHref={page > 1 ? hrefFor(1) : null} filtered={filtered} />
+      <Body load={load} asBuyer={asBuyer} sortTh={th} busy={busy} onAct={act} onRetry={reload} onShowRemarks={showRemarks} onTrail={setTrailOf} firstPageHref={page > 1 ? hrefFor(1) : null} filtered={filtered} />
+      {trailOf && <TrailDialog tradeId={trailOf.tradeId} prodName={trailOf.prodName} listedPrice={trailOf.salesUnitPrice} onClose={() => setTrailOf(null)} />}
       {adjusting && (
         <AdjustDialog
           item={adjusting}
@@ -321,13 +325,15 @@ interface BodyProps {
   onRetry: () => void;
   /** 요청사항 줄을 눌렀을 때 — 전체 글 팝업을 연다 */
   onShowRemarks: (item: Trade) => void;
+  /** 줄의 [내역] — 진행 내역 모달을 연다 */
+  onTrail: (item: Trade) => void;
   /** 2페이지 이후를 못 읽었을 때(건수가 줄어 범위 밖이 된 경우 등) 1페이지로 가는 주소 */
   firstPageHref: string | null;
   /** 검색어·필터가 걸려 있나 — 빈 결과를 "아직 없어요"가 아니라 "조건에 맞는 게 없어요"로 */
   filtered: boolean;
 }
 
-function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firstPageHref, filtered }: BodyProps) {
+function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, onTrail, firstPageHref, filtered }: BodyProps) {
   if (load.kind === "loading") {
     return (
       <div className="py-16 text-center text-[13px] text-ink-2" aria-busy="true">
@@ -375,7 +381,6 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
 
   const actions = (item: Trade) => {
     const list = rowActions(item, asBuyer);
-    if (list.length === 0) return null;
     const waiting = item.tradeStats === "quoteRequested" && !isMyQuoteTurn(item.adjustCount, asBuyer);
     return (
       <div className="flex flex-wrap items-center gap-1.5 justify-end">
@@ -387,38 +392,34 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
             onClick={() => onAct(item, what)}
             disabled={busy !== null}
             aria-label={actionAria[what](item.prodName)}
+            // 아이콘만 있는 버튼은 마우스를 올리면 무엇인지 보인다
+            title={actionIcon[what] ? t[what] : undefined}
             className={cn(
-              "h-8 px-3 inline-flex items-center gap-1 rounded-md text-[13px] whitespace-nowrap disabled:opacity-40",
+              "h-8 inline-flex items-center justify-center gap-1 rounded-md text-[13px] whitespace-nowrap disabled:opacity-40",
+              actionIcon[what] ? "w-8" : "px-3",
               primaryActions.has(what)
                 ? "bg-primary text-white font-bold hover:bg-primary-dark"
                 : "border border-line font-medium text-ink-2 hover:bg-bg",
             )}
           >
-            <ActionIcon what={what} />
-            {t[what]}
+            {actionIcon[what] ? <ActionIcon what={what} /> : t[what]}
           </button>
         ))}
+        {/* 어느 상태에서든 지나온 흐름을 볼 수 있다 */}
+        <button
+          type="button"
+          onClick={() => onTrail(item)}
+          aria-label={trade.trail.openAria(item.prodName)}
+          title={trade.trail.open}
+          className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-line text-ink-2 hover:bg-bg"
+        >
+          <History aria-hidden className="size-4" />
+        </button>
       </div>
     );
   };
-  // 견적 줄: 희망단가를 크게, 등록단가를 곁에 (한 줄에 화살표로 이어 쓰면 수량·금액과 섞여 읽기 어렵다)
-  // 구매 단계로 이어진 행은 구매 줄처럼 (그때부턴 희망단가가 아니라 구매 단가)
+  // 등록단가·직전 제안은 목록에 두지 않고 조정창에서 보인다 (2026-12-03 사용자 지시)
   const isQuote = (item: Trade) => item.tradeStats.startsWith("quote") && item.salesUnitPrice !== null;
-  const unitPrice = (item: Trade) =>
-    isQuote(item) ? (
-      <>
-        <span>{formatPrice(item.orderUnitPrice)}</span>
-        <span className="block text-[11px] text-ink-3">
-          {t.listedPrice} {formatPrice(item.salesUnitPrice ?? 0)}
-        </span>
-        {/* 직전 제안과 달라졌으면 이전 값을 (조정 협상, 2026-12-02) */}
-        {quoteChanges(item).price !== null && (
-          <span className="block text-[11px] text-ink-3">{trade.adjust.previous(formatPrice(quoteChanges(item).price ?? 0))}</span>
-        )}
-      </>
-    ) : (
-      formatPrice(item.orderUnitPrice)
-    );
   const counterpart = asBuyer ? c.seller : c.buyer;
 
   return (
@@ -459,11 +460,10 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
                 </td>
                 <td className="px-3 py-2.5 truncate">{item.counterpartNickname ?? "-"}</td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums">{qty.format(item.orderQuantity)}</td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums">{unitPrice(item)}</td>
+                <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatPrice(item.orderUnitPrice)}</td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold">{formatPrice(item.amount)}</td>
                 <td className="px-3 py-2.5 font-mono tabular-nums">
                   {item.reqDeliDate ?? "-"}
-                  {quoteChanges(item).date !== null && <span className="block font-sans text-[11px] text-ink-3">{trade.adjust.previous(quoteChanges(item).date ?? "")}</span>}
                 </td>
                 <td className="px-3 py-2.5">
                   <StatsBadge stats={item.tradeStats} />
@@ -487,7 +487,6 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
             </div>
             <p className="text-[12px] text-ink-2">
               {counterpart} {item.counterpartNickname ?? "-"} · {c.reqDeliDate} <span className="font-mono">{item.reqDeliDate ?? "-"}</span>
-              {quoteChanges(item).date !== null && <span className="ml-1.5 text-[11px] text-ink-3">{trade.adjust.previous(quoteChanges(item).date ?? "")}</span>}
             </p>
             {isQuote(item) ? (
               <div className="text-[13px] font-mono tabular-nums flex flex-col gap-0.5">
@@ -496,12 +495,6 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
                 </p>
                 <p>
                   <span className="font-sans text-ink-2">{t.wantedPrice}</span> {formatPrice(item.orderUnitPrice)}
-                  <span className="ml-1.5 text-[11px] text-ink-3">
-                    {t.listedPrice} {formatPrice(item.salesUnitPrice ?? 0)}
-                  </span>
-                  {quoteChanges(item).price !== null && (
-                    <span className="ml-1.5 text-[11px] text-ink-3">{trade.adjust.previous(formatPrice(quoteChanges(item).price ?? 0))}</span>
-                  )}
                 </p>
                 <p>
                   <span className="font-sans text-ink-2">{c.amount}</span> <span className="font-bold">{formatPrice(item.amount)}</span>
@@ -509,7 +502,7 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
               </div>
             ) : (
               <p className="text-[13px] font-mono tabular-nums">
-                {qty.format(item.orderQuantity)} × {unitPrice(item)} = <span className="font-bold">{formatPrice(item.amount)}</span>
+                {qty.format(item.orderQuantity)} × {formatPrice(item.orderUnitPrice)} = <span className="font-bold">{formatPrice(item.amount)}</span>
               </p>
             )}
             {item.remarks && (
@@ -538,12 +531,12 @@ const statsClass: Record<TradeStats, string> = {
 /** 채운 버튼 — 그 줄에서 주로 누를 것 */
 const primaryActions = new Set<RowAction>(["complete", "accept", "buy", "requote"]);
 
-/** 견적 답하기 버튼은 아이콘 + 글자 (2026-12-01 사용자 지시) */
+/** 견적 답하기 버튼은 아이콘만 — 글자까지 넣으면 처리 칸에서 줄이 바뀐다 (2026-12-03 사용자 지시) */
 const actionIcon: Partial<Record<RowAction, LucideIcon>> = { accept: Check, adjust: ArrowLeftRight, reject: X };
 
 function ActionIcon({ what }: { what: RowAction }) {
   const Icon = actionIcon[what];
-  return Icon ? <Icon aria-hidden className="size-3.5" /> : null;
+  return Icon ? <Icon aria-hidden className="size-4" /> : null;
 }
 
 function AdjustCount({ item }: { item: Trade }) {

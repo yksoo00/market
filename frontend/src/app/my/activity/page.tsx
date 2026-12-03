@@ -3,6 +3,7 @@ import { RequireLogin } from "@/components/auth/RequireLogin";
 import { MobileTabBar } from "@/components/common/MobileTabBar";
 import { MyListingsView } from "@/components/my/MyListingsView";
 import { MyTabs } from "@/components/my/MyTabs";
+import { CanceledList } from "@/components/trade/CanceledList";
 import { TradeList } from "@/components/trade/TradeList";
 import { filterParams } from "@/lib/detailFilter";
 import { ACTIVITY_TABS, parseActivityTab, parsePage, parseReg, tabPageHref } from "@/lib/myTabs";
@@ -13,7 +14,7 @@ import { my } from "@/messages/my";
 
 export const metadata: Metadata = { title: my.activity.title };
 
-// 내 활동내역: 요청(받은 견적·구매요청) · 판매(내 판매글) · 구매(보낸 견적·구매중). 진행 중인 것만 — 확정된 거래는 내 거래이력.
+// 내 활동내역: 요청(받은 견적·구매요청) · 판매(내 판매글) · 구매(보낸 견적·구매중) · 취소됨. 앞의 셋은 진행 중인 것만 — 확정된 거래는 내 거래이력.
 // 탭은 ?tab= (기본 requests). 판매 탭은 검색 결과 화면과 같은 부품이라 검색 조건이 같은 주소에 실린다
 export default async function MyActivityPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const raw = await searchParams;
@@ -52,6 +53,7 @@ export default async function MyActivityPage({ searchParams }: { searchParams: P
                 filter={sellerFilter}
               />
             )}
+            {tab === "canceled" && <CanceledList key={page} page={page} />}
             {tab === "sales" && <MyListingsView query={query} viewKey={key} />}
             {tab === "purchases" && (
               <TradeList

@@ -11,6 +11,8 @@ import com.company.market.common.idempotency.IdempotencyGuard;
 import com.company.market.listing.dto.ListingPageResponse;
 import com.company.market.listing.dto.ListingSearchCondition;
 import com.company.market.trade.dto.MyQuoteResponse;
+import com.company.market.trade.dto.TradeTrailLineResponse;
+import com.company.market.trade.dto.CanceledTradePageResponse;
 import com.company.market.trade.dto.QuoteAdjustRequest;
 import com.company.market.trade.dto.QuoteCreateRequest;
 import com.company.market.trade.dto.QuoteReplyRequest;
@@ -25,6 +27,7 @@ import com.company.market.trade.dto.TradeHistoryPageResponse;
 import com.company.market.trade.dto.TradePageResponse;
 import com.company.market.trade.dto.TradeResponse;
 import com.company.market.trade.dto.TradeScopesResponse;
+import com.company.market.trade.service.TradeTrailService;
 import com.company.market.trade.service.QuoteBulkService;
 import com.company.market.trade.service.TradeActivityService;
 import com.company.market.trade.service.TradeService;
@@ -55,6 +58,8 @@ public class TradeController {
 	private final QuoteBulkService quoteBulk;
 
 	private final IdempotencyGuard idempotency;
+
+	private final TradeTrailService trailService;
 
 	/** 구매요청. 응답 유실 후 재전송은 멱등 키로 처음 거래를 돌려준다. TODO(rate limit 보류, decisions.md 2026-10-19): 요청 한도를 지웠다 */
 	@PostMapping
@@ -161,6 +166,19 @@ public class TradeController {
 			@RequestParam(required = false) Long maxAmount, @RequestParam(required = false) String sort) {
 		return ApiResponse.of(activity.history(me.id(), side, cursor, page,
 				new TradeFilter(q, field, from, to, minAmount, maxAmount, sort)));
+	}
+
+	/** 한 거래의 진행 내역(오래된 순) — 그 거래의 구매자·판매자만 */
+	@GetMapping("/{tradeId}/trail")
+	public ApiResponse<List<TradeTrailLineResponse>> trail(@AuthenticationPrincipal AuthenticatedUser me, @PathVariable String tradeId) {
+		return ApiResponse.of(trailService.trail(me.id(), tradeId));
+	}
+
+	/** 내가 구매자·판매자였던 취소 거래, 최신순 20건 */
+	@GetMapping("/canceled")
+	public ApiResponse<CanceledTradePageResponse> canceled(@AuthenticationPrincipal AuthenticatedUser me,
+			@RequestParam(defaultValue = "1") int page) {
+		return ApiResponse.of(trailService.canceled(me.id(), page));
 	}
 
 	/** 검색 범위 탭 판정 { sales, purchases } */

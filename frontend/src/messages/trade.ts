@@ -149,9 +149,7 @@ export const trade = {
       requested: "구매요청",
       confirmed: "구매확정",
     },
-    // 견적 줄의 단가 칸: 희망단가를 크게, 등록단가를 곁에
     wantedPrice: "희망",
-    listedPrice: "등록",
     complete: "거래완료",
     cancel: "취소",
     accept: "수락",
@@ -179,6 +177,42 @@ export const trade = {
     confirmReject: "견적을 거절할까요?\n매물 단가는 그대로예요.",
     reloaded: "목록을 새로 불러왔어요.",
     confirmDone: "확인",
+  },
+  // 거래 진행 내역 (2026-12-03)
+  trail: {
+    open: "내역",
+    openAria: (name: string) => `${name} 진행 내역`,
+    title: "진행 내역",
+    loading: "불러오는 중…",
+    loadFailed: "진행 내역을 불러오지 못했어요.",
+    empty: "남은 내역이 없어요.",
+    lastChange: "최근 변경",
+    listedPrice: "등록단가",
+    retry: "다시 시도",
+    actors: { buyer: "구매자", seller: "판매자" },
+    actions: {
+      quoteRequest: "견적 요청",
+      adjust: "조정",
+      accept: "수락",
+      reject: "거절",
+      purchaseRequest: "구매요청",
+      complete: "거래완료",
+      cancel: "취소",
+    },
+    unitPrice: "단가",
+    quantity: "수량",
+    reqDeliDate: "납품희망일",
+  },
+  // 내 활동내역 "취소됨" 탭 (2026-12-03)
+  canceled: {
+    sides: { buy: "구매", sell: "판매" },
+    canceledAt: "취소",
+    loading: "불러오는 중…",
+    loadFailed: "취소된 거래를 불러오지 못했어요.",
+    retry: "다시 시도",
+    emptyTitle: "취소된 거래가 없어요",
+    firstPage: "1페이지로",
+    emptyDesc: "견적이나 구매요청을 취소하면 여기에서 내역을 볼 수 있어요.",
   },
   // 견적 조정 창 (2026-12-01)
   adjust: {
@@ -209,8 +243,8 @@ export const trade = {
           ? `단가는 ${(low + 1).toLocaleString("ko-KR")}원 이상으로 입력할 수 있어요.`
           : `단가는 ${((high ?? 0) - 1).toLocaleString("ko-KR")}원 이하로 입력할 수 있어요.`,
     rangeEmptyHint: "이 구간에는 입력할 수 있는 단가가 없어요. 납품희망일만 바꿔 주세요.",
-    // 목록에서 직전 제안과 달라진 값 옆에 (2026-12-02)
-    previous: (value: string) => `이전 ${value}`,
+    // 조정창: 직전 제안에서 바뀐 값
+    changed: (label: string, from: string, to: string) => `바뀐 ${label}: ${from} → ${to}`,
   },
   // 받은 견적요청 한꺼번에 처리 모달 (2026-11-03)
   bulk: {

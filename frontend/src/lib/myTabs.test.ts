@@ -5,6 +5,7 @@ describe("parseActivityTab", () => {
   it("알려진 탭은 그대로, 없거나 모르는 값은 요청 탭", () => {
     expect(parseActivityTab("sales")).toBe("sales");
     expect(parseActivityTab("purchases")).toBe("purchases");
+    expect(parseActivityTab("canceled")).toBe("canceled");
     expect(parseActivityTab(undefined)).toBe("requests");
     expect(parseActivityTab("bogus")).toBe("requests");
     expect(parseActivityTab(["sales", "purchases"])).toBe("sales");

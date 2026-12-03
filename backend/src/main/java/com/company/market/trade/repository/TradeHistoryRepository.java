@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import com.company.market.trade.domain.TradeHistory;
 import com.company.market.trade.domain.TradeHistoryId;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -23,6 +24,14 @@ public interface TradeHistoryRepository extends JpaRepository<TradeHistory, Trad
 
 	/** 그 거래의 조정회수 n 인 가장 최근 줄 — 견적 조정의 직전 제안(범위·바뀐 값 표시). 재요청으로 협상이 다시 시작되면 최근 줄이 새 협상의 것이다 */
 	Optional<TradeHistory> findFirstByTradeIdAndTradeStatsAndAdjustCountOrderByTradeDateDesc(String tradeId, String tradeStats, Integer adjustCount);
+
+	/** 한 거래의 이력 전부(오래된 순) — 그 거래의 구매자나 판매자일 때만 */
+	@Query("select h from TradeHistory h where h.tradeId = :tradeId and (h.userId = :me or h.sellerId = :me) order by h.tradeDate")
+	List<TradeHistory> findTrail(@Param("tradeId") String tradeId, @Param("me") String me);
+
+	/** 내가 구매자이거나 판매자인 그 거래상태의 줄, 최신순 — 취소됨 목록 */
+	@Query("select h from TradeHistory h where (h.userId = :me or h.sellerId = :me) and h.tradeStats = :stats order by h.tradeDate desc, h.tradeId desc")
+	Page<TradeHistory> findByStatsOfParty(@Param("me") String me, @Param("stats") String stats, Pageable page);
 
 	/**
 	 * 내가 구매자인 구매확정 이력이 하나라도 있나 (검색 "내 구매" 탭 판정). 취소·견적 줄만 있으면 아니다 — 목록이 비는 탭이 보이지 않게
