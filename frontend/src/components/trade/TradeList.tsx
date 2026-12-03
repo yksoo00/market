@@ -23,7 +23,6 @@ import { notifyCartChanged } from "@/lib/cart";
 import { filterParams, type FilterValues } from "@/lib/detailFilter";
 import { historyFieldFromApi, tradeSearchField } from "@/lib/historyFilter";
 import { formatPrice } from "@/lib/format";
-import { quoteChanges } from "@/lib/quoteDiff";
 import { tabPageHref } from "@/lib/myTabs";
 import { listingHref } from "@/lib/search";
 import { isMyQuoteTurn, rowActions, type RowAction } from "@/lib/tradeActions";
@@ -387,38 +386,24 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
             onClick={() => onAct(item, what)}
             disabled={busy !== null}
             aria-label={actionAria[what](item.prodName)}
+            // 아이콘만 있는 버튼은 마우스를 올리면 무엇인지 보인다
+            title={actionIcon[what] ? t[what] : undefined}
             className={cn(
-              "h-8 px-3 inline-flex items-center gap-1 rounded-md text-[13px] whitespace-nowrap disabled:opacity-40",
+              "h-8 inline-flex items-center justify-center gap-1 rounded-md text-[13px] whitespace-nowrap disabled:opacity-40",
+              actionIcon[what] ? "w-8" : "px-3",
               primaryActions.has(what)
                 ? "bg-primary text-white font-bold hover:bg-primary-dark"
                 : "border border-line font-medium text-ink-2 hover:bg-bg",
             )}
           >
-            <ActionIcon what={what} />
-            {t[what]}
+            {actionIcon[what] ? <ActionIcon what={what} /> : t[what]}
           </button>
         ))}
       </div>
     );
   };
-  // 견적 줄: 희망단가를 크게, 등록단가를 곁에 (한 줄에 화살표로 이어 쓰면 수량·금액과 섞여 읽기 어렵다)
-  // 구매 단계로 이어진 행은 구매 줄처럼 (그때부턴 희망단가가 아니라 구매 단가)
+  // 등록단가·직전 제안은 목록에 두지 않고 조정창에서 보인다 (2026-12-03 사용자 지시)
   const isQuote = (item: Trade) => item.tradeStats.startsWith("quote") && item.salesUnitPrice !== null;
-  const unitPrice = (item: Trade) =>
-    isQuote(item) ? (
-      <>
-        <span>{formatPrice(item.orderUnitPrice)}</span>
-        <span className="block text-[11px] text-ink-3">
-          {t.listedPrice} {formatPrice(item.salesUnitPrice ?? 0)}
-        </span>
-        {/* 직전 제안과 달라졌으면 이전 값을 (조정 협상, 2026-12-02) */}
-        {quoteChanges(item).price !== null && (
-          <span className="block text-[11px] text-ink-3">{trade.adjust.previous(formatPrice(quoteChanges(item).price ?? 0))}</span>
-        )}
-      </>
-    ) : (
-      formatPrice(item.orderUnitPrice)
-    );
   const counterpart = asBuyer ? c.seller : c.buyer;
 
   return (
@@ -459,11 +444,10 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
                 </td>
                 <td className="px-3 py-2.5 truncate">{item.counterpartNickname ?? "-"}</td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums">{qty.format(item.orderQuantity)}</td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums">{unitPrice(item)}</td>
+                <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatPrice(item.orderUnitPrice)}</td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold">{formatPrice(item.amount)}</td>
                 <td className="px-3 py-2.5 font-mono tabular-nums">
                   {item.reqDeliDate ?? "-"}
-                  {quoteChanges(item).date !== null && <span className="block font-sans text-[11px] text-ink-3">{trade.adjust.previous(quoteChanges(item).date ?? "")}</span>}
                 </td>
                 <td className="px-3 py-2.5">
                   <StatsBadge stats={item.tradeStats} />
@@ -487,7 +471,6 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
             </div>
             <p className="text-[12px] text-ink-2">
               {counterpart} {item.counterpartNickname ?? "-"} · {c.reqDeliDate} <span className="font-mono">{item.reqDeliDate ?? "-"}</span>
-              {quoteChanges(item).date !== null && <span className="ml-1.5 text-[11px] text-ink-3">{trade.adjust.previous(quoteChanges(item).date ?? "")}</span>}
             </p>
             {isQuote(item) ? (
               <div className="text-[13px] font-mono tabular-nums flex flex-col gap-0.5">
@@ -496,12 +479,6 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
                 </p>
                 <p>
                   <span className="font-sans text-ink-2">{t.wantedPrice}</span> {formatPrice(item.orderUnitPrice)}
-                  <span className="ml-1.5 text-[11px] text-ink-3">
-                    {t.listedPrice} {formatPrice(item.salesUnitPrice ?? 0)}
-                  </span>
-                  {quoteChanges(item).price !== null && (
-                    <span className="ml-1.5 text-[11px] text-ink-3">{trade.adjust.previous(formatPrice(quoteChanges(item).price ?? 0))}</span>
-                  )}
                 </p>
                 <p>
                   <span className="font-sans text-ink-2">{c.amount}</span> <span className="font-bold">{formatPrice(item.amount)}</span>
@@ -509,7 +486,7 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, firs
               </div>
             ) : (
               <p className="text-[13px] font-mono tabular-nums">
-                {qty.format(item.orderQuantity)} × {unitPrice(item)} = <span className="font-bold">{formatPrice(item.amount)}</span>
+                {qty.format(item.orderQuantity)} × {formatPrice(item.orderUnitPrice)} = <span className="font-bold">{formatPrice(item.amount)}</span>
               </p>
             )}
             {item.remarks && (
@@ -538,12 +515,12 @@ const statsClass: Record<TradeStats, string> = {
 /** 채운 버튼 — 그 줄에서 주로 누를 것 */
 const primaryActions = new Set<RowAction>(["complete", "accept", "buy", "requote"]);
 
-/** 견적 답하기 버튼은 아이콘 + 글자 (2026-12-01 사용자 지시) */
+/** 견적 답하기 버튼은 아이콘만 — 글자까지 넣으면 처리 칸에서 줄이 바뀐다 (2026-12-03 사용자 지시) */
 const actionIcon: Partial<Record<RowAction, LucideIcon>> = { accept: Check, adjust: ArrowLeftRight, reject: X };
 
 function ActionIcon({ what }: { what: RowAction }) {
   const Icon = actionIcon[what];
-  return Icon ? <Icon aria-hidden className="size-3.5" /> : null;
+  return Icon ? <Icon aria-hidden className="size-4" /> : null;
 }
 
 function AdjustCount({ item }: { item: Trade }) {

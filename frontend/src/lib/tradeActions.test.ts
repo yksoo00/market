@@ -46,11 +46,11 @@ describe("rowActions", () => {
   it.each([
     [0, true, ["cancel"]],
     [0, false, ["accept", "adjust", "reject"]],
-    [1, true, ["accept", "adjust", "reject", "cancel"]],
+    [1, true, ["accept", "adjust", "reject"]],
     [1, false, ["cancel"]],
     [2, true, ["cancel"]],
     [2, false, ["accept", "adjust", "reject"]],
-    [3, true, ["accept", "reject", "cancel"]],
+    [3, true, ["accept", "reject"]],
     [3, false, ["cancel"]],
   ] as const)("견적요청 조정 %i번 구매자=%s → %j", (count, asBuyer, expected) => {
     expect(rowActions(row("quote", "quoteRequested", count), asBuyer)).toEqual(expected);
