@@ -2,7 +2,7 @@ import { api } from "@/lib/api/client";
 import type { FilterValues } from "@/lib/detailFilter";
 import { tradeApiParams } from "@/lib/tradeFilter";
 import { historyApiParams } from "@/lib/historyFilter";
-import type { HeldQuantities, HistorySide, CanceledTradePage, PendingCounts, QuoteItem, QuoteReplyResult, QuoteRequestList, Trade, TradeCreateRequest, TradeHistoryPage, TradePage, TradeRole, TradeScopes, TradeStats, TradeTrailLine } from "@/types/trade";
+import type { HeldQuantities, MyQuote, HistorySide, CanceledTradePage, PendingCounts, QuoteItem, QuoteReplyResult, QuoteRequestList, Trade, TradeCreateRequest, TradeHistoryPage, TradePage, TradeRole, TradeScopes, TradeStats, TradeTrailLine } from "@/types/trade";
 
 const action = (tradeId: string, what: "complete" | "accept" | "reject" | "adjust", body?: object) =>
   api<Trade>(`/api/v1/trades/${encodeURIComponent(tradeId)}/${what}`, { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -53,6 +53,9 @@ export const tradesApi = {
     if (opts.active) q.set("active", "true");
     return api<TradePage>(`/api/v1/trades?${q}`, { cache: "no-store" });
   },
+  /** 직접 구매 전에 "이 매물에 내 견적이 있나" */
+  myQuote: (sellerId: string, regDate: string) =>
+    api<MyQuote | null>(`/api/v1/trades/my-quote?${new URLSearchParams({ sellerId, regDate })}`, { cache: "no-store" }),
   /** 한 거래의 진행 내역 (오래된 순) */
   trail: (tradeId: string) => api<TradeTrailLine[]>(`/api/v1/trades/${encodeURIComponent(tradeId)}/trail`, { cache: "no-store" }),
   /** 취소된 거래 (최신순 20건) */

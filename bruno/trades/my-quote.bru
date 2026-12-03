@@ -1,0 +1,25 @@
+meta {
+  name: 이 매물의 내 견적
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/trades/my-quote?sellerId=00000000-0000-0000-0000-000000000000&regDate=20261015100000
+  body: none
+  auth: none
+}
+
+params:query {
+  sellerId: 00000000-0000-0000-0000-000000000000
+  regDate: 20261015100000
+}
+
+vars:pre-request {
+  baseUrl: http://localhost:8080
+}
+
+docs {
+  로그인(login.bru) 먼저. 이 매물에 대한 내 대기(quoteRequested)·수락(quoteAccepted) 견적 { tradeId, tradeStats, orderUnitPrice, orderQuantity } — 직접 구매 전에 한 번 더 확인하는 데 쓴다.
+  거절됐거나 없으면 data 가 없다. sellerId 는 매물 응답의 공개용 userId. 로그인 없으면 401, 없는 매물 404. (2026-12-03)
+}
