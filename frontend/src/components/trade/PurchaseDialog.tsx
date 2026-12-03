@@ -13,6 +13,8 @@ import { listingsApi } from "@/lib/api/listings";
 import { randomUUID } from "@/lib/uuid";
 import { tradesApi } from "@/lib/api/trades";
 import { formatPrice } from "@/lib/format";
+import { quoteWarning } from "@/lib/quoteWarning";
+import { useTileOpen } from "@/components/common/TileWorkspaceContext";
 import { applyServerError } from "@/lib/form";
 import { isAuthLost, purchaseBlockReason } from "@/lib/listingDetail";
 import { todayInSeoul } from "@/lib/listingForm";
@@ -21,7 +23,7 @@ import { orderAmount, purchaseSchema, type PurchaseFormInput, type PurchaseFormO
 import { trade } from "@/messages/trade";
 import { UNREACHABLE } from "@/types/api";
 import type { ListingDetail } from "@/types/listing";
-import type { Trade } from "@/types/trade";
+import type { MyQuote, Trade } from "@/types/trade";
 
 const t = trade.purchase;
 const FIELDS = ["orderQuantity", "reqDeliDate", "remarks"] as const;
@@ -82,7 +84,7 @@ export function PurchaseDialog({ sellerId, regDate, open, onOpenChange, onPurcha
 type Load =
   | { kind: "loading" }
   | { kind: "error" }
-  | { kind: "ready"; detail: ListingDetail; meId: string | null; anonymous: boolean; version: number };
+  | { kind: "ready"; detail: ListingDetail; meId: string | null; anonymous: boolean; version: number; myQuote: MyQuote | null };
 
 function PurchaseBody({ sellerId, regDate, quoteTradeId, defaultQuantity, quoteUnitPrice, defaultReqDeliDate, defaultRemarks, cartTradeId, onClose, onPurchased }: Omit<Props, "open" | "onOpenChange"> & { onClose: () => void }) {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
@@ -94,7 +96,9 @@ function PurchaseBody({ sellerId, regDate, quoteTradeId, defaultQuantity, quoteU
   useEffect(() => {
     let alive = true;
     // 로그인 사용자도 함께 — 검색 결과에서 열면 상세처럼 미리 막을 정보(내 매물·비로그인)가 없어서
-    void Promise.all([listingsApi.get(sellerId, regDate), authApi.me()]).then(([res, me]) => {
+    // 직접 구매면 이 매물에 내 견적이 있는지도 — 조회가 실패해도(비로그인 등) 안내만 없고 구매는 된다. 수락된 견적에서 연 [구매]는 묻지 않는다
+    const quoteCheck = quoteTradeId ? Promise.resolve(null) : tradesApi.myQuote(sellerId, regDate);
+    void Promise.all([listingsApi.get(sellerId, regDate), authApi.me(), quoteCheck]).then(([res, me, quote]) => {
       if (!alive) return;
       setLoad((prev) =>
         res.ok
@@ -104,6 +108,7 @@ function PurchaseBody({ sellerId, regDate, quoteTradeId, defaultQuantity, quoteU
               meId: me.ok ? me.data.id : null,
               anonymous: !me.ok && isAuthLost(me.code),
               version: prev.kind === "ready" ? prev.version + 1 : 0,
+              myQuote: quote?.ok ? (quote.data ?? null) : null,
             }
           : { kind: "error" },
       );
@@ -111,7 +116,7 @@ function PurchaseBody({ sellerId, regDate, quoteTradeId, defaultQuantity, quoteU
     return () => {
       alive = false;
     };
-  }, [sellerId, regDate, attempt]);
+  }, [sellerId, regDate, quoteTradeId, attempt]);
 
   if (load.kind === "loading") {
     return (
@@ -166,6 +171,7 @@ function PurchaseBody({ sellerId, regDate, quoteTradeId, defaultQuantity, quoteU
       // 재고 부족(409)으로 다시 읽으면 새 재고 기준의 검증으로 폼을 새로 만든다
       key={load.version}
       detail={load.detail}
+      warning={quoteWarning(load.myQuote)}
       quoteTradeId={quoteTradeId}
       defaultQuantity={defaultQuantity}
       quoteUnitPrice={quoteUnitPrice}
@@ -190,6 +196,8 @@ function PurchaseBody({ sellerId, regDate, quoteTradeId, defaultQuantity, quoteU
 
 interface FormProps {
   detail: ListingDetail;
+  /** 이 매물에 내 대기·수락 견적이 있으면 그 안내 — 첫 [구매요청]은 보내지 않고 안내를 보인다 */
+  warning: ReturnType<typeof quoteWarning>;
   quoteTradeId?: string;
   defaultQuantity?: number;
   quoteUnitPrice?: number;
@@ -203,7 +211,7 @@ interface FormProps {
   onPurchased: (created: Trade) => void;
 }
 
-function PurchaseForm({ detail, quoteTradeId, defaultQuantity, quoteUnitPrice, defaultReqDeliDate, defaultRemarks, cartTradeId, notice, onStockChanged, onPriceChanged, onClose, onPurchased }: FormProps) {
+function PurchaseForm({ detail, warning, quoteTradeId, defaultQuantity, quoteUnitPrice, defaultReqDeliDate, defaultRemarks, cartTradeId, notice, onStockChanged, onPriceChanged, onClose, onPurchased }: FormProps) {
   // 날짜 기준·중복 방지 키는 폼을 연 동안 고정
   const [today] = useState(() => todayInSeoul());
   const [idempotencyKey] = useState(() => randomUUID());
@@ -239,10 +247,17 @@ function PurchaseForm({ detail, quoteTradeId, defaultQuantity, quoteUnitPrice, d
   } = form;
   const [formError, setFormError] = useState<string | null>(null);
   const [unreachable, setUnreachable] = useState(false);
+  // 견적 안내를 보여 줬는지 — 보여 준 뒤 한 번 더 누르면 보낸다 (모달 위에 모달을 겹치지 않는다)
+  const [asked, setAsked] = useState(false);
+  const openTile = useTileOpen();
   const quantity = useWatch({ control, name: "orderQuantity" });
   const amount = isInt(quantity) ? orderAmount(unitPrice, Number(quantity)) : null;
 
   const submit = handleSubmit(async (values) => {
+    if (warning && !asked) {
+      setAsked(true);
+      return;
+    }
     setFormError(null);
     setUnreachable(false);
     const fields = {
@@ -332,6 +347,23 @@ function PurchaseForm({ detail, quoteTradeId, defaultQuantity, quoteUnitPrice, d
             {amount === null ? "-" : formatPrice(amount)}
           </span>
         </p>
+        {warning && asked && (
+          <div role="alert" className="flex flex-col gap-1 rounded-md border border-line bg-bg px-3 py-2 text-[13px] text-ink">
+            <p>{warning.message}</p>
+            {warning.toQuotePurchase && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  openTile("/my/activity?tab=purchases", false);
+                }}
+                className="self-start text-primary font-medium hover:underline"
+              >
+                {t.toQuotePurchase}
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex gap-2">
           <button
             type="button"
@@ -341,7 +373,7 @@ function PurchaseForm({ detail, quoteTradeId, defaultQuantity, quoteUnitPrice, d
             {t.cancel}
           </button>
           <div className="flex-1">
-            <SubmitButton label={t.submit} disabled={!isValid} submitting={isSubmitting} />
+            <SubmitButton label={warning && asked ? t.buyAnyway : t.submit} disabled={!isValid} submitting={isSubmitting} />
           </div>
         </div>
       </form>

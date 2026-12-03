@@ -31,6 +31,7 @@ import com.company.market.trade.domain.TradeInfo;
 import com.company.market.trade.domain.TradeInfoId;
 import com.company.market.trade.domain.TradeStats;
 import com.company.market.trade.domain.TradeType;
+import com.company.market.trade.dto.MyQuoteResponse;
 import com.company.market.trade.dto.QuoteAdjustRequest;
 import com.company.market.trade.dto.QuoteReplyTurnRequest;
 import com.company.market.trade.dto.TradeCancelRequest;
@@ -704,6 +705,19 @@ public class TradeService {
 	public Map<String, Long> pendingCounts(String sellerId) {
 		return trades.countBySellerGroupByListing(sellerId, List.of(TradeStats.QUOTE_REQUESTED, TradeStats.REQUESTED)).stream()
 			.collect(Collectors.toMap(r -> (String) r[0], r -> (Long) r[1]));
+	}
+
+	/**
+	 * 이 매물에 대한 내 대기·수락 견적 (없으면 null) — 직접 구매 전에 화면이 한 번 더 확인한다. 구매를 막지는 않는다 (2026-12-03).
+	 * 구매자는 인증 정보의 id 만 쓴다. 매물을 공유 잠금으로 읽는 기존 조회를 써서 readOnly 가 아니다
+	 */
+	@Transactional
+	public MyQuoteResponse myQuote(String buyerId, String sellerPublicId, String regDate) {
+		ListingTradeSnapshot listing = listings.snapshotForTradeByPublicId(sellerPublicId, regDate);
+		return trades.findByUserIdAndSellerIdAndProdRegDateAndProdIdAndTradeTypeAndTradeStatsIn(buyerId, listing.sellerId(),
+				listing.regDate(), listing.prodId(), TradeType.QUOTE, List.of(TradeStats.QUOTE_REQUESTED, TradeStats.QUOTE_ACCEPTED))
+			.map(t -> new MyQuoteResponse(t.getTradeId(), t.getTradeStats().code(), t.getOrderUnitPrice(), t.getOrderQuantity()))
+			.orElse(null);
 	}
 
 	/**

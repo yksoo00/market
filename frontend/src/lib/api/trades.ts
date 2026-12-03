@@ -2,7 +2,7 @@ import { api } from "@/lib/api/client";
 import type { FilterValues } from "@/lib/detailFilter";
 import { tradeApiParams } from "@/lib/tradeFilter";
 import { historyApiParams } from "@/lib/historyFilter";
-import type { HeldQuantities, HistorySide, PendingCounts, QuoteItem, QuoteReplyResult, QuoteRequestList, Trade, TradeCreateRequest, TradeHistoryPage, TradePage, TradeRole, TradeScopes, TradeStats } from "@/types/trade";
+import type { HeldQuantities, MyQuote, HistorySide, PendingCounts, QuoteItem, QuoteReplyResult, QuoteRequestList, Trade, TradeCreateRequest, TradeHistoryPage, TradePage, TradeRole, TradeScopes, TradeStats } from "@/types/trade";
 
 const action = (tradeId: string, what: "complete" | "accept" | "reject" | "adjust", body?: object) =>
   api<Trade>(`/api/v1/trades/${encodeURIComponent(tradeId)}/${what}`, { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -53,6 +53,9 @@ export const tradesApi = {
     if (opts.active) q.set("active", "true");
     return api<TradePage>(`/api/v1/trades?${q}`, { cache: "no-store" });
   },
+  /** 직접 구매 전에 "이 매물에 내 견적이 있나" */
+  myQuote: (sellerId: string, regDate: string) =>
+    api<MyQuote | null>(`/api/v1/trades/my-quote?${new URLSearchParams({ sellerId, regDate })}`, { cache: "no-store" }),
   pendingCounts: () => api<PendingCounts>("/api/v1/trades/pending-counts", { cache: "no-store" }),
   /** 내 판매글 표의 재고 옆 "묶임 N" */
   heldQuantities: () => api<HeldQuantities>("/api/v1/trades/held-quantities", { cache: "no-store" }),

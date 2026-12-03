@@ -10,6 +10,7 @@ import com.company.market.common.auth.AuthenticatedUser;
 import com.company.market.common.idempotency.IdempotencyGuard;
 import com.company.market.listing.dto.ListingPageResponse;
 import com.company.market.listing.dto.ListingSearchCondition;
+import com.company.market.trade.dto.MyQuoteResponse;
 import com.company.market.trade.dto.QuoteAdjustRequest;
 import com.company.market.trade.dto.QuoteCreateRequest;
 import com.company.market.trade.dto.QuoteReplyRequest;
@@ -185,6 +186,13 @@ public class TradeController {
 	@GetMapping("/held-quantities")
 	public ApiResponse<Map<String, Long>> heldQuantities(@AuthenticationPrincipal AuthenticatedUser me) {
 		return ApiResponse.of(trades.heldQuantities(me.id()));
+	}
+
+	/** 이 매물에 대한 내 대기·수락 견적 (없으면 data 없음) — 직접 구매 전 확인용. 판매자 키는 공개용 uid */
+	@GetMapping("/my-quote")
+	public ApiResponse<MyQuoteResponse> myQuote(@AuthenticationPrincipal AuthenticatedUser me, @RequestParam String sellerId,
+			@RequestParam String regDate) {
+		return ApiResponse.of(trades.myQuote(me.id(), sellerId, regDate));
 	}
 
 }
