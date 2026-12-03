@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { tradesApi } from "@/lib/api/trades";
 import { formatPrice } from "@/lib/format";
 import { applyServerError } from "@/lib/form";
+import { quoteChanges } from "@/lib/quoteDiff";
 import { todayInSeoul } from "@/lib/listingForm";
 import { MAX_ADJUST } from "@/lib/tradeActions";
 import { adjustSchema, toDateInput, type AdjustFormInput, type AdjustFormOutput } from "@/lib/validation/quoteAdjust";
@@ -66,6 +67,9 @@ export function AdjustDialog({ item, onClose, onAdjusted, onStale }: Props) {
   const rangeText =
     low === null && high === null ? null : low !== null && high !== null && high - low <= 1 ? t.rangeEmptyHint : t.rangeHint(low, high);
 
+  // 상대가 직전 제안에서 무엇을 바꿨는지
+  const changed = quoteChanges(item);
+
   const submit = handleSubmit(async (values) => {
     setFormError(null);
     const result = await tradesApi.adjust(item.tradeId, { ...values, adjustCount: item.adjustCount });
@@ -95,6 +99,10 @@ export function AdjustDialog({ item, onClose, onAdjusted, onStale }: Props) {
               <p className="text-[12px] text-ink-2 font-mono tabular-nums">
                 {trade.quote.listedPrice} {formatPrice(listedPrice)} · {trade.quote.orderQuantity} {item.orderQuantity.toLocaleString("ko-KR")}
               </p>
+              {changed.price !== null && (
+                <p className="text-[13px] text-ink">{t.changed(t.orderUnitPrice, formatPrice(changed.price), formatPrice(item.orderUnitPrice))}</p>
+              )}
+              {changed.date !== null && <p className="text-[13px] text-ink">{t.changed(t.reqDeliDate, changed.date, item.reqDeliDate ?? "-")}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField<AdjustFormInput>
