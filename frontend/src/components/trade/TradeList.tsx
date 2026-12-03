@@ -183,7 +183,8 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
     showNotice({ tone: "error", title: common.notice.tradeActionFailed, message });
     // 상대가 먼저 처리했으면(지워졌으면 404) 지금 상태를 다시 보여 준다
     // 낡은 화면은 차례가 아니라서 403 이 될 수도 있다
-    if (res.code === "TRADE_NOT_PENDING" || res.code === "TRADE_NOT_FOUND" || res.code === "FORBIDDEN") setAttempt((n) => n + 1);
+    // 재고 부족도 다시 읽어 "재고 부족" 표시가 붙게
+    if (res.code === "TRADE_NOT_PENDING" || res.code === "TRADE_NOT_FOUND" || res.code === "FORBIDDEN" || res.code === "TRADE_OUT_OF_STOCK") setAttempt((n) => n + 1);
   };
 
   return (
