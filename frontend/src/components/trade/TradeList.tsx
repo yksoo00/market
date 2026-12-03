@@ -472,6 +472,7 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, onTr
                   <StatsBadge stats={item.tradeStats} />
                   <AdjustCount item={item} />
                   {item.stockShort && <p className="text-[12px] font-semibold text-down">{t.stockShort}</p>}
+                  {item.listingCompleted && item.tradeStats === "quoteRejected" && <p className="text-[12px] text-ink-2">{t.listingSold}</p>}
                 </td>
                 <td className="px-3 py-2.5">{actions(item)}</td>
               </tr>
@@ -489,6 +490,7 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, onTr
               <StatsBadge stats={item.tradeStats} />
               <AdjustCount item={item} />
               {item.stockShort && <span className="text-[12px] font-semibold text-down">{t.stockShort}</span>}
+              {item.listingCompleted && item.tradeStats === "quoteRejected" && <span className="text-[12px] text-ink-2">{t.listingSold}</span>}
             </div>
             <p className="text-[12px] text-ink-2">
               {counterpart} {item.counterpartNickname ?? "-"} · {c.reqDeliDate} <span className="font-mono">{item.reqDeliDate ?? "-"}</span>

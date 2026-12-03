@@ -31,5 +31,7 @@ public record TradeResponse(
 		Integer adjustLow,
 		Integer adjustHigh,
 		/** 대기 견적(quoteRequested)인데 매물의 남은 재고가 견적 수량보다 적다 — 묶인 수량이 풀리면 사라진다 (2026-12-03) */
-		boolean stockShort) {
+		boolean stockShort,
+		/** 매물이 판매완료다 — 거절된 견적의 [재요청]을 감춘다 (눌러도 서버가 거절한다) */
+		boolean listingCompleted) {
 }

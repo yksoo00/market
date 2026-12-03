@@ -677,7 +677,7 @@ public class TradeService {
 				return toResponse(t, t.getTradeStats(), listing.prodName(), listing.photo(),
 						nicknames.get(asBuyer ? t.getSellerId() : t.getUserId()),
 						quoteContext(t, t.getTradeStats(), quoteLines.getOrDefault(t.getTradeId(), List.of())),
-						sellerUids.get(t.getSellerId()), listing.stockQuantity());
+						sellerUids.get(t.getSellerId()), listing);
 			})
 			.toList();
 		// 커서는 최신순 전용 — 다른 정렬의 다음 장은 page 로만 간다
@@ -785,7 +785,7 @@ public class TradeService {
 		List<TradeHistory> lines = trade.getTradeType() == TradeType.QUOTE
 				? historyRepository.findQuoteLines(List.of(trade.getTradeId())) : List.of();
 		return toResponse(trade, status, listing.prodName(), listing.photo(), nicknameOf(counterpart), quoteContext(trade, status, lines),
-				publicIds.publicIdOf(trade.getSellerId()), listing.stockQuantity());
+				publicIds.publicIdOf(trade.getSellerId()), listing);
 	}
 
 	/** 견적의 직전 제안과 다음 조정 범위 (2026-12-02). 응답에 실리는 값 묶음 */
@@ -829,14 +829,15 @@ public class TradeService {
 	}
 
 	static TradeResponse toResponse(TradeInfo trade, TradeStats status, String prodName, String photo,
-			String counterpartNickname, QuoteContext quote, String sellerPublicId, Integer stock) {
+			String counterpartNickname, QuoteContext quote, String sellerPublicId, ListingTradeSnapshot listing) {
 		return new TradeResponse(trade.getTradeId(), trade.getTradeType().code(), status.code(),
 				sellerPublicId, trade.getProdRegDate(), prodName, trade.getOrderQuantity(),
 				trade.getSalesUnitPrice(), trade.getOrderUnitPrice(), (long) trade.getOrderUnitPrice() * trade.getOrderQuantity(),
 				trade.getReqDeliDate(), trade.getRemarks(), counterpartNickname, photo, trade.adjustCount(),
 				quote.previousUnitPrice(), quote.previousReqDeliDate(), quote.adjustLow(), quote.adjustHigh(),
-				// 대기 견적인데 남은 재고가 견적 수량보다 적으면 — 저장하지 않고 응답 때 계산한다. 새로 만든 견적은 재고 안이라 stock 을 안 넘긴다
-				status == TradeStats.QUOTE_REQUESTED && stock != null && trade.getOrderQuantity() > stock);
+				// 대기 견적인데 남은 재고가 견적 수량보다 적으면 — 저장하지 않고 응답 때 계산한다. 새로 만든 거래는 매물이 거래 가능하고 재고 안이라 listing 을 안 넘긴다
+				status == TradeStats.QUOTE_REQUESTED && listing != null && listing.stockQuantity() != null && trade.getOrderQuantity() > listing.stockQuantity(),
+				listing != null && listing.completed());
 	}
 
 }

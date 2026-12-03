@@ -66,6 +66,8 @@ export interface Trade {
   adjustHigh: number | null;
   /** 대기 견적인데 남은 재고가 견적 수량보다 적다 (2026-12-03) */
   stockShort: boolean;
+  /** 매물이 판매완료 — 거절된 견적에 [재요청]을 보이지 않는다 */
+  listingCompleted: boolean;
 }
 
 /** 받은 견적요청 한 줄 (백엔드 QuoteRequestListResponse.Item) — 한꺼번에 처리 모달용. stockQuantity = 그 매물의 지금 재고 */
