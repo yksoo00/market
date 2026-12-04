@@ -1,0 +1,21 @@
+meta {
+  name: 비밀번호 재확인
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/users/me/reauth
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "password": "Correct-horse-1!"
+  }
+}
+
+docs {
+  개인정보 화면 진입 전. 맞으면 204 + 이 로그인 세션(sid)에 10분 통과 표시. 틀리면 400 REAUTH_PASSWORD_MISMATCH, 10분 5회 실패면 429 REAUTH_LOCKED(10분).
+}

@@ -1,0 +1,15 @@
+meta {
+  name: 내 개인정보
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/users/me/profile
+  body: none
+  auth: none
+}
+
+docs {
+  재확인 필요(없으면 403 REAUTH_REQUIRED). 개인: name·phoneMasked·email·nickname·nicknameUsage·address·contactMethod. 기업: managerName·phoneMasked·email·busRegId·companyType·companyName·companyOpenDate·companyTel·companyAddress·contactMethod. 로그인 아이디·원래 휴대폰 번호 없음.
+}
