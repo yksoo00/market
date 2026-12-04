@@ -9,7 +9,6 @@ import {
   mainPhoto,
   ownerActions,
   purchaseBlockReason,
-  purchaseHeldQuantity,
   cartBlocked,
 } from "@/lib/listingDetail";
 
@@ -135,22 +134,22 @@ describe("purchaseBlockReason", () => {
   });
 });
 
-describe("purchaseHeldQuantity", () => {
-  it("장바구니 줄에서 열면 그 줄 수량", () => {
-    expect(purchaseHeldQuantity({ cartTradeId: "T1", quantity: 3 })).toBe(3);
+describe("purchaseBlockReason — 수락된 견적에서 연 구매 창", () => {
+  const OTHER = "UP261008003";
+
+  it("재고 1을 전부 수락해 남은 재고가 0 이어도 막지 않는다 (2026-12-04 문의)", () => {
+    expect(purchaseBlockReason({ ...base, stockQuantity: 0, minOrderQuantity: 1 }, OTHER, 0, true)).toBeNull();
   });
 
-  it("수락된 견적에서 열면 수락 수량 — 수락 때 재고에서 이미 빠졌다", () => {
-    expect(purchaseHeldQuantity({ quoteTradeId: "T1", quantity: 1 })).toBe(1);
+  it("수락 뒤 판매자가 최소주문량을 올렸거나 재고가 비어 있어도 막지 않는다 — 서버도 다시 보지 않는다", () => {
+    expect(purchaseBlockReason({ ...base, stockQuantity: 0, minOrderQuantity: 3 }, OTHER, 0, true)).toBeNull();
+    expect(purchaseBlockReason({ ...base, stockQuantity: null, minOrderQuantity: 1 }, OTHER, 0, true)).toBeNull();
   });
 
-  it("직접 구매면 0", () => {
-    expect(purchaseHeldQuantity({ quantity: 3 })).toBe(0);
-  });
-
-  it("재고 1을 전부 수락한 견적(남은 재고 0)도 구매 창이 막히지 않는다", () => {
-    const accepted = { ...base, stockQuantity: 0, minOrderQuantity: 1 };
-    expect(purchaseBlockReason(accepted, "UP261008003", purchaseHeldQuantity({ quoteTradeId: "T1", quantity: 1 }))).toBeNull();
+  it("거래완료·내 매물·비로그인은 그대로 막는다", () => {
+    expect(purchaseBlockReason({ ...base, stockQuantity: 0, tradeStatus: "completed" }, OTHER, 0, true)).toBe("completed");
+    expect(purchaseBlockReason({ ...base, stockQuantity: 0 }, UUID, 0, true)).toBe("own");
+    expect(purchaseBlockReason({ ...base, stockQuantity: 0 }, null, 0, true)).toBe("login");
   });
 });
 
