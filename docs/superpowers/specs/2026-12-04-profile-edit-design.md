@@ -48,7 +48,7 @@
 
 ### 재확인 실패 제한
 
-- 계정당 **10분 안에 5회** 실패하면 **10분 잠금**(429 `LOCKED`). 로그인 제한과 같은 수치이고 Redis 키는 따로 쓴다(`reauth:` 접두사) — 재확인 실패로 로그인까지 잠기지 않게, 로그인 실패로 재확인이 잠기지 않게.
+- 계정당 **10분 안에 5회** 실패하면 **10분 잠금**(429 `REAUTH_LOCKED` — 새 코드. 기존 `LOCKED` 문구는 "로그인"을 말해서). 로그인 제한과 같은 수치이고 Redis 키는 따로 쓴다(`reauth:` 접두사) — 재확인 실패로 로그인까지 잠기지 않게, 로그인 실패로 재확인이 잠기지 않게.
 - 구현은 `LoginAttemptGuard` 의 확인 중/실패 분리 방식을 따른다(키 접두사만 다르게). 계정 키는 인증 정보의 사용자 id.
 - 로그: 실패 INFO, 잠금 WARN. `userId`·`ip` 만.
 
@@ -59,7 +59,8 @@
 ### `POST /api/v1/users/me/reauth`
 
 - 본문 `{ password }` (`@NotBlank`, 32자 이하 — 가입 규칙 상한).
-- 맞으면 204. 틀리면 400 `INVALID_CREDENTIALS`(필드 `password`), 잠기면 429 `LOCKED`.
+- 맞으면 204. 틀리면 400 `REAUTH_PASSWORD_MISMATCH`(새 코드, 필드 `password`), 잠기면 429 `REAUTH_LOCKED`.
+- 기존 `INVALID_CREDENTIALS` 를 쓰지 않는 이유: 401 이라 프론트의 401 처리(토큰 갱신·로그인으로 보내기)와 섞인다.
 
 ### `GET /api/v1/users/me/profile`
 
@@ -70,11 +71,11 @@
 - 로그인 아이디·비밀번호 해시·약관 기록은 없다.
 - 이 응답이 "PII 는 어느 응답에도 없다" 규칙의 유일한 예외다 → security.md "개인정보"·decisions.md 에 기록.
 
-### `PATCH /api/v1/users/me/profile`
+### `PATCH /api/v1/users/me/profile/personal`, `/business`
 
 - 재확인 필요.
-- 개인 본문 `{ email, nickname, nicknameUsage, address, contactMethod }`, 기업 본문 `{ email, contactMethod, companyTel, companyAddress }`. 개인·기업을 DTO 둘로 나누고 경로를 `/me/profile/personal`, `/me/profile/business` 로 나눌지, 한 경로에서 계정 종류로 고를지는 계획에서 기존 가입 컨트롤러 모양을 보고 정한다. 계정 종류와 다른 쪽을 부르면 403.
-- 고칠 수 없는 필드(실명·휴대폰·회사명 등)는 DTO 에 없다. 들어오면 Jackson 이 모르는 필드로 무시하지 않고 400 으로 거절한다(조용히 무시하지 않음 — 설정이 전역이 아니면 이 DTO 에서만 켠다).
+- 경로를 계정 종류로 나눈다: `/personal` 본문 `{ email, nickname, nicknameUsage, address, contactMethod }`, `/business` 본문 `{ email, contactMethod, companyTel, companyAddress }`. 가입도 개인·기업 DTO 가 따로라 같은 모양. 계정 종류와 다른 쪽을 부르면 403 `FORBIDDEN`.
+- 고칠 수 없는 필드(실명·휴대폰·회사명 등)는 DTO 에 없다. 들어오면 무시하지 않고 400 으로 거절한다. 전역 설정(모르는 필드 무시)은 바꾸지 않고 이 DTO 들에서만.
 - 검증 수치는 가입 DTO 와 같다(security.md "입력 검증 > 계정"):
   - 이메일 필수, RFC 형식, 100자 이하(컬럼 길이). 중복 허용.
   - 별명 2~20자. `nicknameUsage` 는 `Y`/`N` 필수. `Y` 면 별명 필수. 사용 중인 별명과 같으면 409(본인 현재 별명은 제외).
@@ -88,7 +89,7 @@
 
 - 재확인 필요. 개인 계정이면 403.
 - 본문 `{ verificationToken, name, phone, email }`. 이름·휴대폰·이메일 규칙은 기업 가입의 담당자 칸과 같다.
-- `IdentityVerifier.resolve(token, name, phone)` 로 확인한다. 실패면 400 `VERIFICATION_EXPIRED`(가입과 같은 코드). 지금은 stub(개발 전용, 운영에서는 거부).
+- `IdentityVerifier.resolve(token, name, phone)` 로 확인한다. 실패면 410 `VERIFICATION_EXPIRED`(가입과 같은 코드). 지금은 stub(개발 전용, 운영에서는 거부).
 - 확인된 이름·휴대폰과 이메일로 `user_name`·`user_phone`·`user_email` 을 한 번에 바꾼다.
 - 세션은 끊지 않는다(로그인 아이디·비밀번호는 그대로).
 
@@ -121,11 +122,11 @@
 백엔드(`*ProfileApiTest`, Testcontainers):
 
 - 재확인 없이 조회·수정·담당자 변경 → 403 `REAUTH_REQUIRED`.
-- 틀린 비밀번호 5회 → 429 `LOCKED`, 그 뒤 맞는 비밀번호도 거절. 재확인 잠금이 로그인을 잠그지 않는다.
+- 틀린 비밀번호 5회 → 429 `REAUTH_LOCKED`, 그 뒤 맞는 비밀번호도 거절. 재확인 잠금이 로그인을 잠그지 않는다.
 - 재확인 뒤 조회: 개인·기업 응답 필드, 휴대폰 가림, 로그인 아이디 없음.
 - 개인 수정: 각 필드 검증 오류 400, 별명 중복 409, 본인 현재 별명 그대로 저장은 성공, 실명·휴대폰 필드를 넣으면 400.
 - 기업 수정: 회사명 필드를 넣으면 400. 개인이 기업 경로 또는 기업이 개인 경로 → 403.
-- 담당자 변경: 개인 403, 잘못된 토큰 400, 성공 시 이름·휴대폰·이메일 바뀜.
+- 담당자 변경: 개인 403, 잘못된 토큰 410, 성공 시 이름·휴대폰·이메일 바뀜.
 - 다른 세션(`sid`)의 재확인 표시로는 통과하지 않는다.
 
 프론트:
