@@ -52,7 +52,15 @@ export function ownerActions(d: Pick<ListingDetail, "tradeStatus">): { edit: boo
 /** [구매]를 못 누르는 이유. login 만 버튼을 켜 두고 누르면 로그인으로 보낸다. 표시용 — 서버가 403·409 로 다시 막는다 */
 export type PurchaseBlock = "completed" | "own" | "lowStock" | "login";
 
-/** heldQuantity = 장바구니 줄에서 열었다면 그 줄이 이미 묶은 수량 — 쓸 수 있는 재고에 더한다 (서버도 줄 수량을 재고에 더해 본다, 2026-11-02) */
+/**
+ * 구매 창을 연 줄이 이미 묶어 둔 수량. 장바구니 줄은 담을 때, 수락된 견적은 수락할 때 그 수량이 재고에서 빠졌다 (2026-11-02).
+ * 빼먹으면 재고를 전부 수락한 견적이 "재고 부족"으로 막힌다 (2026-12-04 문의)
+ */
+export function purchaseHeldQuantity(opener: { cartTradeId?: string; quoteTradeId?: string; quantity?: number }): number {
+  return opener.cartTradeId !== undefined || opener.quoteTradeId !== undefined ? (opener.quantity ?? 0) : 0;
+}
+
+/** heldQuantity = 구매 창을 연 줄이 이미 묶은 수량(purchaseHeldQuantity) — 쓸 수 있는 재고에 더한다 (서버도 줄 수량을 재고에 더해 본다, 2026-11-02) */
 export function purchaseBlockReason(d: ListingDetail, meId: string | null, heldQuantity = 0): PurchaseBlock | null {
   if (d.tradeStatus === "completed") return "completed";
   if (isOwner(meId, d.userId)) return "own";

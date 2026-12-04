@@ -141,12 +141,13 @@ test("견적 요청 → 판매자 수락(매물 단가 그대로·수량 묶임)
     await expect(page.getByRole("button", { name: t.buyAria(prodName) })).toBeVisible();
     await page.getByRole("button", { name: t.cancelAria(prodName) }).click();
     await expect(page.getByRole("table").getByRole("row").filter({ hasText: prodName })).toHaveCount(0);
-    // 다시 견적 → 판매자 수락
+    // 다시 견적 → 판매자 수락. 재고 5를 전부 견적한다 — 수락되면 남은 재고 0 이어도 [구매]가 막히지 않아야 한다 (2026-12-04 문의)
     await page.goto(`/search?q=${encodeURIComponent(prodName)}`);
     await page.getByRole("checkbox", { name: search.result.selectRow(prodName) }).first().check();
     await page.getByRole("button", { name: search.result.quote, exact: true }).first().click();
     const quoteDialog = page.getByRole("dialog", { name: q.title });
     await quoteDialog.locator('input[name="items.0.orderUnitPrice"]').fill("9000");
+    await quoteDialog.locator('input[name="items.0.orderQuantity"]').fill("5");
     await quoteDialog.getByRole("button", { name: q.submit(1), exact: true }).click();
     await expect(page.getByRole("dialog", { name: q.doneTitle })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -185,8 +186,11 @@ test("견적 요청 → 판매자 수락(매물 단가 그대로·수량 묶임)
     await page.getByRole("button", { name: t.buyAria(prodName) }).click();
     const dialog = page.getByRole("dialog", { name: trade.purchase.title });
     await expect(dialog).toBeVisible();
+    // 남은 재고 0 — 수락 때 묶인 5개로 산다. 재고 부족 안내가 아니라 폼이 열린다
+    await expect(dialog.getByText(trade.purchase.blocked.lowStock)).toHaveCount(0);
     // 수락된 수량·단가 그대로 — 수량 칸은 읽기 전용, 금액은 수락 단가
     await expect(dialog.locator('input[name="orderQuantity"]')).toHaveAttribute("readonly", "");
+    await expect(dialog.locator('input[name="orderQuantity"]')).toHaveValue("5");
     await expect(dialog.getByText("9,500").first()).toBeVisible();
     // 견적 때 보낸 납품희망일이 그대로 기본값 (바꾸지 않고 구매)
     await expect(dialog.locator('input[name="reqDeliDate"]')).toHaveValue(wanted);

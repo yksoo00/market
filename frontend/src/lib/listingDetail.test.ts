@@ -9,6 +9,7 @@ import {
   mainPhoto,
   ownerActions,
   purchaseBlockReason,
+  purchaseHeldQuantity,
   cartBlocked,
 } from "@/lib/listingDetail";
 
@@ -131,6 +132,25 @@ describe("purchaseBlockReason", () => {
 
   it("살 수 있으면 null", () => {
     expect(purchaseBlockReason(buyable, OTHER)).toBeNull();
+  });
+});
+
+describe("purchaseHeldQuantity", () => {
+  it("장바구니 줄에서 열면 그 줄 수량", () => {
+    expect(purchaseHeldQuantity({ cartTradeId: "T1", quantity: 3 })).toBe(3);
+  });
+
+  it("수락된 견적에서 열면 수락 수량 — 수락 때 재고에서 이미 빠졌다", () => {
+    expect(purchaseHeldQuantity({ quoteTradeId: "T1", quantity: 1 })).toBe(1);
+  });
+
+  it("직접 구매면 0", () => {
+    expect(purchaseHeldQuantity({ quantity: 3 })).toBe(0);
+  });
+
+  it("재고 1을 전부 수락한 견적(남은 재고 0)도 구매 창이 막히지 않는다", () => {
+    const accepted = { ...base, stockQuantity: 0, minOrderQuantity: 1 };
+    expect(purchaseBlockReason(accepted, "UP261008003", purchaseHeldQuantity({ quoteTradeId: "T1", quantity: 1 }))).toBeNull();
   });
 });
 

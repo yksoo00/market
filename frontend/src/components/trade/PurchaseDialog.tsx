@@ -14,7 +14,7 @@ import { randomUUID } from "@/lib/uuid";
 import { tradesApi } from "@/lib/api/trades";
 import { formatPrice } from "@/lib/format";
 import { applyServerError } from "@/lib/form";
-import { isAuthLost, purchaseBlockReason } from "@/lib/listingDetail";
+import { isAuthLost, purchaseBlockReason, purchaseHeldQuantity } from "@/lib/listingDetail";
 import { todayInSeoul } from "@/lib/listingForm";
 import { isInt } from "@/lib/validation/listing";
 import { orderAmount, purchaseSchema, type PurchaseFormInput, type PurchaseFormOutput } from "@/lib/validation/trade";
@@ -138,7 +138,7 @@ function PurchaseBody({ sellerId, regDate, quoteTradeId, defaultQuantity, quoteU
     );
   }
   // 상세의 [구매] 버튼과 같은 규칙(purchaseBlockReason). 로그인 여부를 모르면(확인 실패) 폼을 열고 서버 401 에 맡긴다
-  const block = purchaseBlockReason(load.detail, load.meId, cartTradeId !== undefined ? (defaultQuantity ?? 0) : 0);
+  const block = purchaseBlockReason(load.detail, load.meId, purchaseHeldQuantity({ cartTradeId, quoteTradeId, quantity: defaultQuantity }));
   if (block === "login" && load.anonymous) {
     return (
       <div className="py-4 flex flex-col items-center gap-3 text-center">
