@@ -22,6 +22,7 @@ const SCREENS: { id: string; group: TileGroup; pattern: RegExp; solo?: true; aux
   // 내 활동내역은 탭(요청·판매·구매)을 옮겨도 같은 화면 — 칸을 더 쌓지 않고 그 칸에서 바뀐다. 판매·구매 양쪽 일이라 공통. 옛 주소(listings·sales·purchases)는 새 주소로 넘어가는 화면이라 같이 센다
   { id: "myActivity", group: "common", pattern: /^\/my\/(activity|listings|sales|purchases)$/ },
   { id: "myHistory", group: "common", pattern: /^\/my\/history$/ },
+  { id: "myProfile", group: "common", pattern: /^\/my\/profile$/ },
   { id: "myCart", group: "buy", pattern: /^\/my\/cart$/, aux: true },
   { id: "cartCompare", group: "buy", pattern: /^\/my\/cart\/compare$/, aux: true },
   { id: "my", group: "common", pattern: /^\/my$/ },
