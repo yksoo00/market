@@ -23,6 +23,10 @@ public interface UserRepository extends JpaRepository<User, String> {
 	@Query("select count(u) > 0 from User u where u.userNickname = :nickname and u.kind = :kind")
 	boolean existsByNicknameAndKind(@Param("nickname") String nickname, @Param("kind") UserKind kind);
 
+	/** 별명 수정 때 중복 검사 — 본인 행은 뺀다 (현재 별명을 그대로 저장해도 중복이 아니다) */
+	@Query("select count(u) > 0 from User u where u.userNickname = :nickname and u.kind = :kind and u.id <> :id")
+	boolean existsByNicknameAndKindAndIdNot(@Param("nickname") String nickname, @Param("kind") UserKind kind, @Param("id") String id);
+
 	@Query("select u from User u where lower(u.email) = lower(:email)")
 	Optional<User> findByEmailIgnoreCaseActive(@Param("email") String email);
 

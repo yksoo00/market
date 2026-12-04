@@ -19,6 +19,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+	/** 인증된 요청의 로그인 세션 번호(access 토큰 sid, UUID). 개인정보 화면 재확인이 세션 단위라 컨트롤러가 @RequestAttribute 로 읽는다 */
+	public static final String SESSION_ID_ATTR = "auth.sessionId";
+
 	private final JwtProvider jwt;
 
 	private final AuthCookies cookies;
@@ -36,6 +39,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 					List.of());
 			SecurityContextHolder.getContext().setAuthentication(auth);
 			MDC.put("userId", user.id().toString()); // RequestIdFilter 가 요청 끝에 MDC 를 비운다
+			if (token.sessionId() != null) {
+				req.setAttribute(SESSION_ID_ATTR, token.sessionId());
+			}
 		});
 		chain.doFilter(req, res);
 	}

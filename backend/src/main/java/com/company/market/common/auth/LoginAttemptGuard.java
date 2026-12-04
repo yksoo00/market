@@ -46,7 +46,7 @@ public class LoginAttemptGuard {
 	private static final long LOCKED = 1;
 
 	/** KEYS: 잠금, 실패, 확인 중. 반환 0 통과, 1 잠김, 2 남은 자리를 다른 시도가 쓰는 중 */
-	private static final RedisScript<Long> ACQUIRE = new DefaultRedisScript<>("""
+	static final RedisScript<Long> ACQUIRE = new DefaultRedisScript<>("""
 			if redis.call('EXISTS', KEYS[1]) == 1 then return 1 end
 			local failed = tonumber(redis.call('GET', KEYS[2]) or '0')
 			local pending = tonumber(redis.call('GET', KEYS[3]) or '0')
@@ -56,7 +56,7 @@ public class LoginAttemptGuard {
 			""", Long.class);
 
 	/** KEYS: 잠금, 실패, 확인 중. 이번 실패로 새로 잠갔으면 1 */
-	private static final RedisScript<Long> FAIL = new DefaultRedisScript<>("""
+	static final RedisScript<Long> FAIL = new DefaultRedisScript<>("""
 			if tonumber(redis.call('GET', KEYS[3]) or '0') > 0 then redis.call('DECR', KEYS[3]) end
 			local failed = redis.call('INCR', KEYS[2])
 			if failed == 1 then redis.call('EXPIRE', KEYS[2], ARGV[2]) end
@@ -66,7 +66,7 @@ public class LoginAttemptGuard {
 			return 0
 			""", Long.class);
 
-	private static final RedisScript<Long> RELEASE = new DefaultRedisScript<>("""
+	static final RedisScript<Long> RELEASE = new DefaultRedisScript<>("""
 			if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then return redis.call('DECR', KEYS[1]) end
 			return 0
 			""", Long.class);

@@ -24,6 +24,10 @@ public enum ErrorCode {
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 맞지 않습니다."),
 	LOCKED(HttpStatus.TOO_MANY_REQUESTS, "로그인을 5회 이상 실패해 10분간 잠겼습니다."),
 	SESSION_EXPIRED(HttpStatus.UNAUTHORIZED, "다시 로그인해 주세요."),
+	// 개인정보 화면 비밀번호 재확인. 로그인 오류(INVALID_CREDENTIALS 401·LOCKED)를 쓰지 않는다 — 401 은 프론트가 토큰 만료로 처리하고 LOCKED 문구는 로그인을 말한다
+	REAUTH_REQUIRED(HttpStatus.FORBIDDEN, "비밀번호를 다시 확인해 주세요."),
+	REAUTH_PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "비밀번호가 맞지 않습니다."),
+	REAUTH_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "비밀번호 확인을 5회 이상 실패해 10분간 잠겼습니다."),
 
 	// 가입
 	DUPLICATE_LOGIN_ID(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),
