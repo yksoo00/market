@@ -496,6 +496,57 @@ class TradeApiTest {
 		mvc.perform(get("/api/v1/trades/held-quantities")).andExpect(status().isUnauthorized());
 	}
 
+	// ---- 직접 구매 전 내 견적 확인 (2026-12-03) ----
+
+	private void insertQuoteRow(String buyer, String tradeId, String stats) {
+		jdbc.update("""
+				insert into trd_trade_info (user_id, trade_id, trade_type, seller_id, prod_reg_date, prod_id, order_unit_price,
+					order_quantity, prov_date, req_deli_date, trade_stats)
+				values (?, ?, '견적조정', ?, ?, 'TRADEAPI01', 900, 3, '2099-12-31', '2099-12-31', ?)
+				""", buyer, tradeId, sellerId, REG_DATE, stats);
+	}
+
+	private ResultActions myQuote(Cookie who) throws Exception {
+		return mvc.perform(get("/api/v1/trades/my-quote").param("sellerId", uid(sellerId)).param("regDate", REG_DATE).cookie(who));
+	}
+
+	@Test
+	@DisplayName("my-quote: 이 매물에 대한 내 대기·수락 견적을 돌려준다")
+	void myQuoteReturnsPendingOrAcceptedQuote() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		insertQuoteRow(buyerId, "26120310001", "견적요청");
+		myQuote(buyer).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.tradeId").value("26120310001"))
+			.andExpect(jsonPath("$.data.tradeStats").value("quoteRequested"))
+			.andExpect(jsonPath("$.data.orderUnitPrice").value(900))
+			.andExpect(jsonPath("$.data.orderQuantity").value(3));
+		jdbc.update("update trd_trade_info set trade_stats = '견적수락'");
+		myQuote(buyer).andExpect(jsonPath("$.data.tradeStats").value("quoteAccepted"));
+	}
+
+	@Test
+	@DisplayName("my-quote: 거절된 견적·견적 없음·남의 견적은 비어 있다")
+	void myQuoteEmptyForRejectedNoneOrOthers() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		myQuote(buyer).andExpect(status().isOk()).andExpect(jsonPath("$.data.tradeId").doesNotExist());
+		insertQuoteRow(buyerId, "26120310002", "견적거절");
+		myQuote(buyer).andExpect(jsonPath("$.data.tradeId").doesNotExist());
+		jdbc.update("update trd_trade_info set trade_stats = '견적요청'");
+		String other = newUser("tradequoteother", "01012340077");
+		myQuote(new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(other))).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.tradeId").doesNotExist());
+	}
+
+	@Test
+	@DisplayName("my-quote: 로그인 없이는 401, 없는 매물은 404")
+	void myQuoteRequiresLoginAndListing() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		mvc.perform(get("/api/v1/trades/my-quote").param("sellerId", uid(sellerId)).param("regDate", REG_DATE))
+			.andExpect(status().isUnauthorized());
+		mvc.perform(get("/api/v1/trades/my-quote").param("sellerId", uid(sellerId)).param("regDate", "20000101000000").cookie(buyer))
+			.andExpect(status().isNotFound());
+	}
+
 	// ---- 거래완료·취소 ----
 
 	private String requested(int quantity) {

@@ -41,6 +41,10 @@ public interface TradeInfoRepository extends JpaRepository<TradeInfo, TradeInfoI
 			@Param("prodRegDate") String prodRegDate, @Param("prodId") String prodId, @Param("tradeType") TradeType tradeType,
 			@Param("stats") Collection<TradeStats> stats);
 
+	/** findQuoteForUpdate 와 같은 행을 잠그지 않고 읽는다 — 직접 구매 전에 "견적이 있나"만 볼 때 (2026-12-03) */
+	Optional<TradeInfo> findByUserIdAndSellerIdAndProdRegDateAndProdIdAndTradeTypeAndTradeStatsIn(String userId, String sellerId,
+			String prodRegDate, String prodId, TradeType tradeType, Collection<TradeStats> stats);
+
 	/** 이 매물에 거래 행이 남아 있는지 — 매물 삭제를 막을 때 (FK 가 없어 DB 가 막지 않는다) */
 	boolean existsBySellerIdAndProdRegDateAndProdId(String sellerId, String prodRegDate, String prodId);
 
