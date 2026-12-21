@@ -52,12 +52,16 @@ export function ownerActions(d: Pick<ListingDetail, "tradeStatus">): { edit: boo
 /** [구매]를 못 누르는 이유. login 만 버튼을 켜 두고 누르면 로그인으로 보낸다. 표시용 — 서버가 403·409 로 다시 막는다 */
 export type PurchaseBlock = "completed" | "own" | "lowStock" | "login";
 
-/** heldQuantity = 장바구니 줄에서 열었다면 그 줄이 이미 묶은 수량 — 쓸 수 있는 재고에 더한다 (서버도 줄 수량을 재고에 더해 본다, 2026-11-02) */
-export function purchaseBlockReason(d: ListingDetail, meId: string | null, heldQuantity = 0): PurchaseBlock | null {
+/**
+ * heldQuantity = 장바구니 줄에서 열었다면 그 줄이 이미 묶은 수량 — 쓸 수 있는 재고에 더한다 (서버도 줄 수량을 재고에 더해 본다, 2026-11-02).
+ * acceptedQuote = 수락된 견적에서 열었으면 재고로 막지 않는다 — 수량은 수락 때 이미 묶였고 서버(purchaseFromQuote)도 재고·최소주문량을
+ * 다시 보지 않는다. 막으면 재고를 전부 수락한 견적을 살 수 없다 (2026-12-04 문의)
+ */
+export function purchaseBlockReason(d: ListingDetail, meId: string | null, heldQuantity = 0, acceptedQuote = false): PurchaseBlock | null {
   if (d.tradeStatus === "completed") return "completed";
   if (isOwner(meId, d.userId)) return "own";
   // 최소주문량만큼도 남지 않으면 어떤 주문량도 규칙을 못 맞춘다
-  if (d.stockQuantity === null || d.stockQuantity + heldQuantity < d.minOrderQuantity) return "lowStock";
+  if (!acceptedQuote && (d.stockQuantity === null || d.stockQuantity + heldQuantity < d.minOrderQuantity)) return "lowStock";
   if (meId === null) return "login";
   return null;
 }
