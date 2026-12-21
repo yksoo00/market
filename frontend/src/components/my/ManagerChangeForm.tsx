@@ -74,9 +74,9 @@ export function ManagerChangeForm({ onChanged, onReauthRequired, onClose }: Prop
           )}
         </FieldShell>
         <fieldset disabled={!token} className="flex min-w-0 flex-col gap-4 disabled:opacity-60">
-          <FormField<ManagerInput> inline="narrow" name="name" label={t.name} autoComplete="name" maxLength={30} />
-          <FormField<ManagerInput> inline="narrow" name="phone" label={t.phone} placeholder={t.phonePlaceholder} inputMode="numeric" autoComplete="tel" maxLength={11} />
-          <FormField<ManagerInput> inline="narrow" name="email" label={t.email} type="email" autoComplete="email" maxLength={100} />
+          <FormField<ManagerInput> inline="narrow" name="name" id="managerName" label={t.name} autoComplete="name" maxLength={30} />
+          <FormField<ManagerInput> inline="narrow" name="phone" id="managerPhone" label={t.phone} placeholder={t.phonePlaceholder} inputMode="numeric" autoComplete="tel" maxLength={11} />
+          <FormField<ManagerInput> inline="narrow" name="email" id="managerEmail" label={t.email} type="email" autoComplete="email" maxLength={100} />
         </fieldset>
         <div className="flex gap-2">
           <Button type="button" variant="outline" onClick={onClose} className="h-11 flex-1">

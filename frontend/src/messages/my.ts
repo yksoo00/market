@@ -121,7 +121,6 @@ export const my = {
     },
     loading: "불러오는 중…",
     loadFailed: "내 정보를 불러오지 못했어요.",
-    retry: "다시 시도",
     readonlyHint: "변경 불가",
     name: "이름",
     managerName: "담당자명",

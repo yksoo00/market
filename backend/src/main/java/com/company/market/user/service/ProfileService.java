@@ -1,5 +1,6 @@
 package com.company.market.user.service;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -77,15 +78,16 @@ public class ProfileService {
 			if (useNickname && users.existsByNicknameAndKindAndIdNot(req.nickname(), UserKind.PERSONAL, user.getId())) {
 				throw new ApiException(ErrorCode.DUPLICATE_NICKNAME);
 			}
-			// 별명을 비워 보내면(사용 안 함) 저장된 별명은 둔다 — 다시 켤 때 쓰도록
-			String nickname = req.nickname() == null || req.nickname().isBlank() ? user.getUserNickname() : req.nickname();
-			user.updatePersonalProfile(req.email(), nickname, req.nicknameUsage(), req.address(), req.contactMethod());
+			// 사용 안 함이면 보낸 별명은 버리고 저장된 값을 둔다. 중복 검사를 안 거친 값이 저장되면
+			// 그 별명의 원래 주인이 저장할 때마다 409 가 난다
+			String nickname = useNickname ? req.nickname() : user.getUserNickname();
+			user.updatePersonalProfile(normalize(req.email()), nickname, req.nicknameUsage(), req.address(), req.contactMethod());
 		});
 	}
 
 	public ProfileResponse updateBusiness(String userId, UpdateBusinessProfileRequest req) {
 		return save(userId, UserKind.BUSINESS,
-				user -> user.updateBusinessProfile(req.email(), req.contactMethod(), req.companyTel(), req.companyAddress()));
+				user -> user.updateBusinessProfile(normalize(req.email()), req.contactMethod(), req.companyTel(), req.companyAddress()));
 	}
 
 	public ProfileResponse changeManager(String userId, ChangeManagerRequest req) {
@@ -94,8 +96,15 @@ public class ProfileService {
 		}
 		IdentityVerifier.VerifiedIdentity verified = identityVerifier.resolve(req.verificationToken(), req.name(), req.phone())
 			.orElseThrow(() -> new ApiException(ErrorCode.VERIFICATION_EXPIRED));
+		ProfileResponse changed = save(userId, UserKind.BUSINESS,
+				user -> user.changeManager(verified.name(), verified.phone(), normalize(req.email())));
 		log.info("기업 담당자 변경 userId={}", userId);
-		return save(userId, UserKind.BUSINESS, user -> user.changeManager(verified.name(), verified.phone(), req.email()));
+		return changed;
+	}
+
+	/** 가입(SignupService)과 같은 모양으로 저장한다 */
+	private static String normalize(String email) {
+		return email.trim().toLowerCase(Locale.ROOT);
 	}
 
 	private ProfileResponse save(String userId, UserKind kind, Consumer<User> change) {

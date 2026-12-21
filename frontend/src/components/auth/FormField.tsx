@@ -114,16 +114,18 @@ export function FormField<T extends FieldValues>({ name, label, hint, note, inli
   const [show, setShow] = useState(false);
   const isPassword = type === "password";
   const reg = register(name);
+  // 한 화면에 같은 name 의 폼이 둘이면(개인정보의 담당자 폼) id 를 따로 줘야 라벨이 제 칸을 가리킨다
+  const id = rest.id ?? name;
 
   return (
-    <FieldShell label={label} htmlFor={name} hint={hint} error={error} note={note} inline={inline}>
+    <FieldShell label={label} htmlFor={id} hint={hint} error={error} note={note} inline={inline}>
       <div className="flex gap-2">
         <div className="relative grow min-w-0">
           <Input
-            id={name}
+            id={id}
             type={isPassword && show ? "text" : type}
             aria-invalid={touched && Boolean(error)}
-            aria-describedby={error ? `${name}-error` : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
             className={cn(statusClass(valid), isPassword && "pr-11", className)}
             {...reg}
             {...rest}

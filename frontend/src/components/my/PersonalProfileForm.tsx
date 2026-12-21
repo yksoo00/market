@@ -11,6 +11,7 @@ import { ReadonlyField } from "@/components/my/ReadonlyField";
 import { ContactMethodField } from "@/components/signup/ContactMethodField";
 import { profileApi, REAUTH_REQUIRED } from "@/lib/api/profile";
 import { applyServerError } from "@/lib/form";
+import { notifyProfileChanged } from "@/lib/profileSignal";
 import { personalProfileSchema, type PersonalProfileInput } from "@/lib/validation/profile";
 import { my } from "@/messages/my";
 import { signup } from "@/messages/signup";
@@ -70,6 +71,7 @@ export function PersonalProfileForm({ profile, onChanged, onReauthRequired }: Pr
       reset(valuesOf(res.data));
       setSaved(true);
       onChanged(res.data);
+      notifyProfileChanged();
       return;
     }
     if (res.code === REAUTH_REQUIRED) {

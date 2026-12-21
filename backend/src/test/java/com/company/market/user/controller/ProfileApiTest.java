@@ -261,6 +261,15 @@ class ProfileApiTest {
 		}
 
 		@Test
+		@DisplayName("사용 안 함(N)이면 보낸 별명은 저장하지 않고, 이메일은 소문자로 저장한다")
+		void nicknameOffIgnoresSentNicknameAndEmailLowercased() throws Exception {
+			patchJson("/api/v1/users/me/profile/personal", loginAndReauth("tester1"), """
+					{"email":"New.Mail@Example.COM","nickname":"남의별명","nicknameUsage":"N","contactMethod":"1"}""")
+				.andExpect(status().isOk()).andExpect(jsonPath("$.data.nickname").value("테스터"))
+				.andExpect(jsonPath("$.data.email").value("new.mail@example.com"));
+		}
+
+		@Test
 		@DisplayName("별명 사용(Y)인데 별명이 비면 400 nickname")
 		void nicknameRequiredWhenUsed() throws Exception {
 			patchJson("/api/v1/users/me/profile/personal", loginAndReauth("tester1"), """

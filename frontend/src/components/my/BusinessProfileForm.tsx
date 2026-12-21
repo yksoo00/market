@@ -52,6 +52,8 @@ export function BusinessProfileForm({ profile, onChanged, onReauthRequired }: Pr
   const [topError, setTopError] = useState<{ message: string; retry: boolean } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [changingManager, setChangingManager] = useState(false);
+  // 회사 정보 칸을 고치던 중(dirty)에도 보여야 해서 저장 안내와 따로 둔다
+  const [managerDone, setManagerDone] = useState(false);
 
   const onSubmit = handleSubmit(async (v) => {
     setTopError(null);
@@ -73,7 +75,7 @@ export function BusinessProfileForm({ profile, onChanged, onReauthRequired }: Pr
 
   const onManagerChanged = (next: Profile) => {
     setChangingManager(false);
-    setNotice(t.manager.done);
+    setManagerDone(true);
     // 담당자 이메일도 바뀌었다. 입력하던 다른 칸은 두고 이메일 칸만 새 값으로
     resetField("email", { defaultValue: next.email ?? "" });
     onChanged(next);
@@ -92,9 +94,24 @@ export function BusinessProfileForm({ profile, onChanged, onReauthRequired }: Pr
         {changingManager ? (
           <ManagerChangeForm onChanged={onManagerChanged} onReauthRequired={onReauthRequired} onClose={() => setChangingManager(false)} />
         ) : (
-          <Button type="button" variant="outline" onClick={() => setChangingManager(true)} className="h-11 w-full">
-            {t.manager.change}
-          </Button>
+          <>
+            {managerDone && (
+              <p role="status" className="text-center text-[13px] text-green">
+                {t.manager.done}
+              </p>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setManagerDone(false);
+                setChangingManager(true);
+              }}
+              className="h-11 w-full"
+            >
+              {t.manager.change}
+            </Button>
+          </>
         )}
       </section>
 
