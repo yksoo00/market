@@ -31,6 +31,7 @@ import com.company.market.trade.domain.TradeInfo;
 import com.company.market.trade.domain.TradeInfoId;
 import com.company.market.trade.domain.TradeStats;
 import com.company.market.trade.domain.TradeType;
+import com.company.market.trade.dto.MyQuoteResponse;
 import com.company.market.trade.dto.QuoteAdjustRequest;
 import com.company.market.trade.dto.QuoteReplyTurnRequest;
 import com.company.market.trade.dto.TradeCancelRequest;
@@ -303,12 +304,33 @@ public class TradeService {
 		// (뒤에 온 쪽은 앞 쪽의 커밋을 보고 판정한다)
 		listings.lockForTrade(trade.listingId());
 		if (!trades.existsBySellerIdAndProdRegDateAndProdIdAndTradeStatsIn(trade.getSellerId(), trade.getProdRegDate(), trade.getProdId(),
-				HOLDING_STATS)) {
-			listings.markSoldOutIfEmpty(trade.listingId());
+				HOLDING_STATS) && listings.markSoldOutIfEmpty(trade.listingId())) {
+			closePendingQuotes(trade);
 		}
 		TradeResponse confirmed = respond(me, trade, TradeStats.CONFIRMED);
 		mail(Kind.PURCHASE_CONFIRMED, trade, me, confirmed.prodName());
 		return confirmed;
+	}
+
+	/**
+	 * 판매완료가 된 매물의 대기 견적을 견적거절로 끝내고 구매자에게 알린다 (2026-12-03). 확정 거래는 취소할 수 없어 재고가 돌아올 일이 없다
+	 * — 그대로 두면 구매자는 계속 답을 기다린다. 지우지 않는 이유: 협상한 값과 이력이 남아야 한다. 그사이 구매자가 취소했거나 판매자가
+	 * 거절한 행은 상태 조건에 걸려 건너뛴다(메일도 한 번). 부르는 쪽이 매물 행을 잠근 상태라 새 견적 요청은 끝난 뒤에 들어온다
+	 */
+	private void closePendingQuotes(TradeInfo sold) {
+		List<TradeInfo> pending = trades.findByListingAndTypeAndStats(sold.getSellerId(), sold.getProdRegDate(), sold.getProdId(),
+				TradeType.QUOTE, List.of(TradeStats.QUOTE_REQUESTED));
+		if (pending.isEmpty()) {
+			return;
+		}
+		String prodName = productNameOf(sold);
+		for (TradeInfo quote : pending) {
+			if (trades.updateStatus(quote.getTradeId(), TradeStats.QUOTE_REQUESTED, TradeStats.QUOTE_REJECTED) == 0) {
+				continue;
+			}
+			historyRecorder.recordSoldOutClosed(quote);
+			mail(Kind.QUOTE_CLOSED_SOLD_OUT, quote, sold.getSellerId(), prodName);
+		}
 	}
 
 	/**
@@ -656,7 +678,7 @@ public class TradeService {
 				return toResponse(t, t.getTradeStats(), listing.prodName(), listing.photo(),
 						nicknames.get(asBuyer ? t.getSellerId() : t.getUserId()),
 						quoteContext(t, t.getTradeStats(), quoteLines.getOrDefault(t.getTradeId(), List.of())),
-						sellerUids.get(t.getSellerId()));
+						sellerUids.get(t.getSellerId()), listing);
 			})
 			.toList();
 		// 커서는 최신순 전용 — 다른 정렬의 다음 장은 page 로만 간다
@@ -704,6 +726,18 @@ public class TradeService {
 	public Map<String, Long> pendingCounts(String sellerId) {
 		return trades.countBySellerGroupByListing(sellerId, List.of(TradeStats.QUOTE_REQUESTED, TradeStats.REQUESTED)).stream()
 			.collect(Collectors.toMap(r -> (String) r[0], r -> (Long) r[1]));
+	}
+
+	/**
+	 * 이 매물에 대한 내 대기·수락 견적 (없으면 null) — 직접 구매 전에 화면이 한 번 더 확인한다. 구매를 막지는 않는다 (2026-12-03).
+	 * 구매자는 인증 정보의 id 만 쓴다. 매물은 잠그지 않고 읽는다 (조회가 구매·수정을 늦추지 않게)
+	 */
+	public MyQuoteResponse myQuote(String buyerId, String sellerPublicId, String regDate) {
+		ListingTradeSnapshot listing = listings.readByPublicId(sellerPublicId, regDate);
+		return trades.findByUserIdAndSellerIdAndProdRegDateAndProdIdAndTradeTypeAndTradeStatsIn(buyerId, listing.sellerId(),
+				listing.regDate(), listing.prodId(), TradeType.QUOTE, List.of(TradeStats.QUOTE_REQUESTED, TradeStats.QUOTE_ACCEPTED))
+			.map(t -> new MyQuoteResponse(t.getTradeId(), t.getTradeStats().code(), t.getOrderUnitPrice(), t.getOrderQuantity()))
+			.orElse(null);
 	}
 
 	/**
@@ -763,7 +797,8 @@ public class TradeService {
 		String counterpart = viewerId.equals(trade.getUserId()) ? trade.getSellerId() : trade.getUserId();
 		List<TradeHistory> lines = trade.getTradeType() == TradeType.QUOTE
 				? historyRepository.findQuoteLines(List.of(trade.getTradeId())) : List.of();
-		return toResponse(trade, status, listing.prodName(), listing.photo(), nicknameOf(counterpart), quoteContext(trade, status, lines));
+		return toResponse(trade, status, listing.prodName(), listing.photo(), nicknameOf(counterpart), quoteContext(trade, status, lines),
+				publicIds.publicIdOf(trade.getSellerId()), listing);
 	}
 
 	/** 견적의 직전 제안과 다음 조정 범위 (2026-12-02). 응답에 실리는 값 묶음 */
@@ -803,16 +838,19 @@ public class TradeService {
 
 	private TradeResponse toResponse(TradeInfo trade, TradeStats status, String prodName, String photo,
 			String counterpartNickname, QuoteContext quote) {
-		return toResponse(trade, status, prodName, photo, counterpartNickname, quote, publicIds.publicIdOf(trade.getSellerId()));
+		return toResponse(trade, status, prodName, photo, counterpartNickname, quote, publicIds.publicIdOf(trade.getSellerId()), null);
 	}
 
 	static TradeResponse toResponse(TradeInfo trade, TradeStats status, String prodName, String photo,
-			String counterpartNickname, QuoteContext quote, String sellerPublicId) {
+			String counterpartNickname, QuoteContext quote, String sellerPublicId, ListingTradeSnapshot listing) {
 		return new TradeResponse(trade.getTradeId(), trade.getTradeType().code(), status.code(),
 				sellerPublicId, trade.getProdRegDate(), prodName, trade.getOrderQuantity(),
 				trade.getSalesUnitPrice(), trade.getOrderUnitPrice(), (long) trade.getOrderUnitPrice() * trade.getOrderQuantity(),
 				trade.getReqDeliDate(), trade.getRemarks(), counterpartNickname, photo, trade.adjustCount(),
-				quote.previousUnitPrice(), quote.previousReqDeliDate(), quote.adjustLow(), quote.adjustHigh());
+				quote.previousUnitPrice(), quote.previousReqDeliDate(), quote.adjustLow(), quote.adjustHigh(),
+				// 대기 견적인데 남은 재고가 견적 수량보다 적으면 — 저장하지 않고 응답 때 계산한다. 새로 만든 거래는 매물이 거래 가능하고 재고 안이라 listing 을 안 넘긴다
+				status == TradeStats.QUOTE_REQUESTED && listing != null && listing.stockQuantity() != null && trade.getOrderQuantity() > listing.stockQuantity(),
+				listing != null && listing.completed());
 	}
 
 }

@@ -26,7 +26,9 @@ public record TradeMailEvent(Kind kind, String tradeId, String buyerId, String s
 		/** → 취소하지 않은 쪽 */
 		PURCHASE_CANCELED,
 		/** → 둘 다 */
-		PURCHASE_CONFIRMED
+		PURCHASE_CONFIRMED,
+		/** → 구매자. 판매완료로 대기 견적이 끝남 (판매자가 거절한 것과 문구를 가른다) */
+		QUOTE_CLOSED_SOLD_OUT
 	}
 
 }

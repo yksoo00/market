@@ -393,6 +393,15 @@ public class ListingService {
 	}
 
 	/**
+	 * 잠그지 않고 읽는다 — 거래를 만들지 않는 화면 안내용. 잠그면 남이 반복 호출해 매물 행 잠금으로 구매·수정을 늦출 수 있다
+	 */
+	public ListingTradeSnapshot readByPublicId(String sellerPublicId, String regDate) {
+		Listing listing = listings.findByUserIdAndRegDate(ownerOf(sellerPublicId), regDate)
+			.orElseThrow(() -> new ApiException(ErrorCode.LISTING_NOT_FOUND));
+		return toSnapshot(listing, products.get(listing.getProdId()));
+	}
+
+	/**
 	 * 수정·삭제 대상: 소유자 확인을 먼저 하고 그다음 행을 잠그고 읽는다. 잠금 먼저면 남이 수정·삭제 요청을 반복해
 	 * 매물 행을 잠가 구매요청을 막을 수 있다. 확인용 조회는 엔티티를 올리지 않는다(exists) — 먼저 올려 두면
 	 * 잠금 조회가 그 옛 상태를 그대로 돌려준다. 없는 매물은 남이 보내도 404 (기존 응답 그대로)
@@ -534,11 +543,11 @@ public class ListingService {
 
 	/**
 	 * 구매 확정 뒤 판매완료 판정 — 재고가 0 이면 판매완료로 표시한다. "더 묶인 건이 없을 때만"은 호출하는 거래 쪽이 확인한다
-	 * (묶인 건은 거래 행이라). 재고가 남았거나 이미 거래완료면 아무 일도 안 한다
+	 * (묶인 건은 거래 행이라). 재고가 남았거나 이미 거래완료면 아무 일도 안 한다. 이번 호출이 판매완료로 만들었으면 true
 	 */
 	@Transactional
-	public void markSoldOutIfEmpty(ListingId id) {
-		listings.markSoldOut(id.getUserId(), id.getRegDate(), id.getProdId(), LocalDateTime.now(clock).format(REG_DATE_FORMAT));
+	public boolean markSoldOutIfEmpty(ListingId id) {
+		return listings.markSoldOut(id.getUserId(), id.getRegDate(), id.getProdId(), LocalDateTime.now(clock).format(REG_DATE_FORMAT)) > 0;
 	}
 
 	/** 거래 취소로 재고 복원 + 거래완료일시 지움 */

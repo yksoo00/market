@@ -15,7 +15,7 @@ export const isMyQuoteTurn = (adjustCount: number, asBuyer: boolean) => (adjustC
  * (수락하면 수량이 묶이므로 수락된 견적도 양쪽이 취소할 수 있다, 2026-11-02).
  * 구매요청(직접 구매든 수락된 견적에서 이어진 행이든 같다): 구매자 [거래완료]·[취소], 판매자 [취소].
  */
-export function rowActions(item: Pick<Trade, "tradeStats" | "adjustCount">, asBuyer: boolean): RowAction[] {
+export function rowActions(item: Pick<Trade, "tradeStats" | "adjustCount" | "listingCompleted">, asBuyer: boolean): RowAction[] {
   // 견적서 한 건은 한 행이 끝까지 이어져(견적수락 → 구매요청 → 구매확정) 종류가 아니라 진행 상태로 정한다
   switch (item.tradeStats) {
     case "quoteRequested": {
@@ -26,7 +26,9 @@ export function rowActions(item: Pick<Trade, "tradeStats" | "adjustCount">, asBu
     case "quoteAccepted":
       return asBuyer ? ["buy", "cancel"] : ["cancel"];
     case "quoteRejected":
-      return asBuyer ? ["requote", "cancel"] : [];
+      if (!asBuyer) return [];
+      // 판매완료 매물은 다시 견적을 보낼 수 없다
+      return item.listingCompleted ? ["cancel"] : ["requote", "cancel"];
     case "requested":
       return asBuyer ? ["complete", "cancel"] : ["cancel"];
     default:

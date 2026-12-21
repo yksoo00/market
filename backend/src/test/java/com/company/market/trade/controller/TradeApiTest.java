@@ -496,6 +496,84 @@ class TradeApiTest {
 		mvc.perform(get("/api/v1/trades/held-quantities")).andExpect(status().isUnauthorized());
 	}
 
+	// ---- 대기 견적의 재고 부족 표시 (2026-12-03) ----
+
+	private void expectStockShort(Cookie who, String role, boolean expected) throws Exception {
+		mvc.perform(get("/api/v1/trades?role=" + role + "&active=true").cookie(who)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.items[0].stockShort").value(expected));
+	}
+
+	@Test
+	@DisplayName("대기 견적 수량이 남은 재고보다 많으면 stockShort — 재고가 돌아오면 사라지고, 수락된 견적엔 안 붙는다")
+	void pendingQuoteShowsStockShort() throws Exception {
+		listing(1000, 3, 1, 1, null);
+		jdbc.update("""
+				insert into trd_trade_info (user_id, trade_id, trade_type, seller_id, prod_reg_date, prod_id, sales_unit_price,
+					order_unit_price, order_quantity, prov_date, req_deli_date, trade_stats)
+				values (?, '26120310101', '견적조정', ?, ?, 'TRADEAPI01', 1000, 900, 10, '2099-12-31', '2099-12-31', '견적요청')
+				""", buyerId, sellerId, REG_DATE);
+		expectStockShort(buyer, "buyer", true);
+		expectStockShort(seller, "seller", true);
+
+		jdbc.update("update trd_prod_reg set stock_quantity = 10 where reg_date = ?", REG_DATE);
+		expectStockShort(buyer, "buyer", false);
+
+		jdbc.update("update trd_prod_reg set stock_quantity = 0 where reg_date = ?", REG_DATE);
+		jdbc.update("update trd_trade_info set trade_stats = '견적수락'");
+		expectStockShort(buyer, "buyer", false);
+	}
+
+	// ---- 직접 구매 전 내 견적 확인 (2026-12-03) ----
+
+	private void insertQuoteRow(String buyer, String tradeId, String stats) {
+		jdbc.update("""
+				insert into trd_trade_info (user_id, trade_id, trade_type, seller_id, prod_reg_date, prod_id, order_unit_price,
+					order_quantity, prov_date, req_deli_date, trade_stats)
+				values (?, ?, '견적조정', ?, ?, 'TRADEAPI01', 900, 3, '2099-12-31', '2099-12-31', ?)
+				""", buyer, tradeId, sellerId, REG_DATE, stats);
+	}
+
+	private ResultActions myQuote(Cookie who) throws Exception {
+		return mvc.perform(get("/api/v1/trades/my-quote").param("sellerId", uid(sellerId)).param("regDate", REG_DATE).cookie(who));
+	}
+
+	@Test
+	@DisplayName("my-quote: 이 매물에 대한 내 대기·수락 견적을 돌려준다")
+	void myQuoteReturnsPendingOrAcceptedQuote() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		insertQuoteRow(buyerId, "26120310001", "견적요청");
+		myQuote(buyer).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.tradeId").value("26120310001"))
+			.andExpect(jsonPath("$.data.tradeStats").value("quoteRequested"))
+			.andExpect(jsonPath("$.data.orderUnitPrice").value(900))
+			.andExpect(jsonPath("$.data.orderQuantity").value(3));
+		jdbc.update("update trd_trade_info set trade_stats = '견적수락'");
+		myQuote(buyer).andExpect(jsonPath("$.data.tradeStats").value("quoteAccepted"));
+	}
+
+	@Test
+	@DisplayName("my-quote: 거절된 견적·견적 없음·남의 견적은 비어 있다")
+	void myQuoteEmptyForRejectedNoneOrOthers() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		myQuote(buyer).andExpect(status().isOk()).andExpect(jsonPath("$.data.tradeId").doesNotExist());
+		insertQuoteRow(buyerId, "26120310002", "견적거절");
+		myQuote(buyer).andExpect(jsonPath("$.data.tradeId").doesNotExist());
+		jdbc.update("update trd_trade_info set trade_stats = '견적요청'");
+		String other = newUser("tradequoteother", "01012340077");
+		myQuote(new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(other))).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.tradeId").doesNotExist());
+	}
+
+	@Test
+	@DisplayName("my-quote: 로그인 없이는 401, 없는 매물은 404")
+	void myQuoteRequiresLoginAndListing() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		mvc.perform(get("/api/v1/trades/my-quote").param("sellerId", uid(sellerId)).param("regDate", REG_DATE))
+			.andExpect(status().isUnauthorized());
+		mvc.perform(get("/api/v1/trades/my-quote").param("sellerId", uid(sellerId)).param("regDate", "20000101000000").cookie(buyer))
+			.andExpect(status().isNotFound());
+	}
+
 	// ---- 거래완료·취소 ----
 
 	private String requested(int quantity) {

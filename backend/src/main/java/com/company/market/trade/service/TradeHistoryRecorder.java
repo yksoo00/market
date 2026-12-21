@@ -30,6 +30,9 @@ public class TradeHistoryRecorder {
 	/** 이력에만 있는 거래상태 — TradeStats 는 화면 필터에도 쓰여서 넣지 않는다 */
 	static final String CANCELED = "취소";
 
+	/** 이력에만 있는 거래상태 — 판매완료로 대기 견적이 끝남. 거래정보는 견적거절이지만 아무도 거절하지 않았다 (2026-12-03) */
+	static final String SOLD_OUT_CLOSED = "판매완료종료";
+
 	private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
 	private final TradeHistoryRepository histories;
@@ -42,6 +45,13 @@ public class TradeHistoryRecorder {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void record(TradeInfo trade, TradeStats stats) {
 		String at = save(trade, stats.label());
+		jdbc.update("update trd_trade_info set trade_date = ? where user_id = ? and trade_id = ?", at, trade.getUserId(), trade.getTradeId());
+	}
+
+	/** record 와 같되 거래상태를 판매완료종료로 남긴다 — 내역에 "누가 거절했다"가 나오지 않게 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void recordSoldOutClosed(TradeInfo trade) {
+		String at = save(trade, SOLD_OUT_CLOSED);
 		jdbc.update("update trd_trade_info set trade_date = ? where user_id = ? and trade_id = ?", at, trade.getUserId(), trade.getTradeId());
 	}
 

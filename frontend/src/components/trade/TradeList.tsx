@@ -178,10 +178,13 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
       });
       return;
     }
-    showNotice({ tone: "error", title: common.notice.tradeActionFailed, message: trade.errors[res.code] ?? res.message });
+    // 수락 때의 재고 부족은 "주문량을 줄여 주세요"(구매자용)가 아니라 판매자용 안내
+    const message = what === "accept" && res.code === "TRADE_OUT_OF_STOCK" ? t.acceptStockShort : (trade.errors[res.code] ?? res.message);
+    showNotice({ tone: "error", title: common.notice.tradeActionFailed, message });
     // 상대가 먼저 처리했으면(지워졌으면 404) 지금 상태를 다시 보여 준다
     // 낡은 화면은 차례가 아니라서 403 이 될 수도 있다
-    if (res.code === "TRADE_NOT_PENDING" || res.code === "TRADE_NOT_FOUND" || res.code === "FORBIDDEN") setAttempt((n) => n + 1);
+    // 재고 부족도 다시 읽어 "재고 부족" 표시가 붙게
+    if (res.code === "TRADE_NOT_PENDING" || res.code === "TRADE_NOT_FOUND" || res.code === "FORBIDDEN" || res.code === "TRADE_OUT_OF_STOCK") setAttempt((n) => n + 1);
   };
 
   return (
@@ -468,6 +471,8 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, onTr
                 <td className="px-3 py-2.5">
                   <StatsBadge stats={item.tradeStats} />
                   <AdjustCount item={item} />
+                  {item.stockShort && <p className="text-[12px] font-semibold text-down">{t.stockShort}</p>}
+                  {item.listingCompleted && item.tradeStats === "quoteRejected" && <p className="text-[12px] text-ink-2">{t.listingSold}</p>}
                 </td>
                 <td className="px-3 py-2.5">{actions(item)}</td>
               </tr>
@@ -484,6 +489,8 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, onTr
               </Link>
               <StatsBadge stats={item.tradeStats} />
               <AdjustCount item={item} />
+              {item.stockShort && <span className="text-[12px] font-semibold text-down">{t.stockShort}</span>}
+              {item.listingCompleted && item.tradeStats === "quoteRejected" && <span className="text-[12px] text-ink-2">{t.listingSold}</span>}
             </div>
             <p className="text-[12px] text-ink-2">
               {counterpart} {item.counterpartNickname ?? "-"} · {c.reqDeliDate} <span className="font-mono">{item.reqDeliDate ?? "-"}</span>

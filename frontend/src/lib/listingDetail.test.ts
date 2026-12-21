@@ -134,6 +134,25 @@ describe("purchaseBlockReason", () => {
   });
 });
 
+describe("purchaseBlockReason — 수락된 견적에서 연 구매 창", () => {
+  const OTHER = "UP261008003";
+
+  it("재고 1을 전부 수락해 남은 재고가 0 이어도 막지 않는다 (2026-12-04 문의)", () => {
+    expect(purchaseBlockReason({ ...base, stockQuantity: 0, minOrderQuantity: 1 }, OTHER, 0, true)).toBeNull();
+  });
+
+  it("수락 뒤 판매자가 최소주문량을 올렸거나 재고가 비어 있어도 막지 않는다 — 서버도 다시 보지 않는다", () => {
+    expect(purchaseBlockReason({ ...base, stockQuantity: 0, minOrderQuantity: 3 }, OTHER, 0, true)).toBeNull();
+    expect(purchaseBlockReason({ ...base, stockQuantity: null, minOrderQuantity: 1 }, OTHER, 0, true)).toBeNull();
+  });
+
+  it("거래완료·내 매물·비로그인은 그대로 막는다", () => {
+    expect(purchaseBlockReason({ ...base, stockQuantity: 0, tradeStatus: "completed" }, OTHER, 0, true)).toBe("completed");
+    expect(purchaseBlockReason({ ...base, stockQuantity: 0 }, UUID, 0, true)).toBe("own");
+    expect(purchaseBlockReason({ ...base, stockQuantity: 0 }, null, 0, true)).toBe("login");
+  });
+});
+
 describe("infoRows", () => {
   it("이미지에 있던 행 먼저, 나머지 컬럼 뒤 — 순서·라벨 고정", () => {
     expect(infoRows(base).map((r) => r.label)).toEqual([

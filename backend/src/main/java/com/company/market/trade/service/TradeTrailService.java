@@ -76,7 +76,11 @@ public class TradeTrailService {
 		String stats = h.getTradeStats() == null ? TradeStats.CONFIRMED.label() : h.getTradeStats();
 		String action;
 		String actor;
-		if (stats.equals(TradeHistoryRecorder.CANCELED)) {
+		if (stats.equals(TradeHistoryRecorder.SOLD_OUT_CLOSED)) {
+			action = "soldOut";
+			actor = null;
+		}
+		else if (stats.equals(TradeHistoryRecorder.CANCELED)) {
 			action = "cancel";
 			actor = null;
 		}

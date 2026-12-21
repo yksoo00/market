@@ -22,6 +22,8 @@ const row = (tradeType: TradeType, tradeStats: TradeStats, adjustCount = 0): Tra
   previousReqDeliDate: null,
   adjustLow: null,
   adjustHigh: null,
+  stockShort: false,
+  listingCompleted: false,
 });
 
 describe("rowActions", () => {
@@ -40,6 +42,10 @@ describe("rowActions", () => {
     ["quote", "confirmed", true, []],
   ] as const)("%s/%s 구매자=%s → %j", (type, stats, asBuyer, expected) => {
     expect(rowActions(row(type, stats), asBuyer)).toEqual(expected);
+  });
+
+  it("판매완료 매물의 거절 견적은 [재요청] 없이 [취소]만 — 눌러도 서버가 거절한다", () => {
+    expect(rowActions({ ...row("quote", "quoteRejected"), listingCompleted: true }, true)).toEqual(["cancel"]);
   });
 
   // 협상 중: 횟수가 짝수면 판매자, 홀수면 구매자 차례. 합쳐서 3번 (2026-12-01)
