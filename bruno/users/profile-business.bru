@@ -1,0 +1,24 @@
+meta {
+  name: 내 개인정보 수정 (기업)
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/users/me/profile/business
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "owner@biz.example",
+    "contactMethod": "1",
+    "companyTel": "0212345678",
+    "companyAddress": "서울시 중구"
+  }
+}
+
+docs {
+  재확인 필요. 회사명·사업자번호·개업일·담당자 이름·휴대폰은 못 바꾼다(보내면 400). 개인 계정이면 403.
+}

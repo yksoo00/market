@@ -11,6 +11,7 @@ import { UserMenu } from "@/components/common/UserMenu";
 import { useIsFramed } from "@/hooks/useIsFramed";
 import { authApi } from "@/lib/api/auth";
 import { COMPARE_HREF } from "@/lib/compare";
+import { onProfileChanged } from "@/lib/profileSignal";
 import { screenOf } from "@/lib/tileScreens";
 import { admin as adminText } from "@/messages/admin";
 import { dev } from "@/messages/dev";
@@ -44,6 +45,16 @@ export function Header() {
     // 이동으로 끝나므로, /login에 들어오고 나갈 때만 세션을 다시 확인한다. 경로가 바뀔 때마다 조회하면
     // 비로그인 사용자는 이동마다 401 + refresh 시도 요청이 나간다.
   }, [framed, onLoginPage]);
+
+  // 개인정보에서 별명을 바꾸면 새로고침 없이 사용자 메뉴의 이름이 바뀌게
+  useEffect(() => {
+    if (framed) return;
+    return onProfileChanged(() => {
+      void authApi.me().then((result) => {
+        if (result.ok) setProfile(result.data);
+      });
+    });
+  }, [framed]);
 
   if (framed) return null;
 

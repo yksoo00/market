@@ -145,6 +145,30 @@ public class User {
 		return loginId;
 	}
 
+	/** 마이페이지 개인정보 수정 (개인). 실명·휴대폰은 바꾸지 않는다 */
+	public void updatePersonalProfile(String email, String nickname, String nicknameUsage, String address, String contactMethod) {
+		this.email = email;
+		this.userNickname = nickname;
+		this.nicknameUsage = nicknameUsage;
+		this.userAddress = address;
+		this.contactMethod = contactMethod;
+	}
+
+	/** 마이페이지 개인정보 수정 (기업). 회사명·사업자번호·개업일은 바꾸지 않는다 */
+	public void updateBusinessProfile(String email, String contactMethod, String companyTel, String companyAddress) {
+		this.email = email;
+		this.contactMethod = contactMethod;
+		this.companyTel = companyTel;
+		this.companyAddress = companyAddress;
+	}
+
+	/** 기업 담당자 교체. 이름·휴대폰은 본인인증으로 확인된 값 */
+	public void changeManager(String name, String phone, String email) {
+		this.name = name;
+		this.phone = phone;
+		this.email = email;
+	}
+
 	public void recordLogin() {
 		dtUpdate = LocalDateTime.now(ZoneOffset.UTC).format(DATABASE_TIMESTAMP);
 	}

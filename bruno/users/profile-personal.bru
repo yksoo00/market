@@ -1,0 +1,25 @@
+meta {
+  name: 내 개인정보 수정 (개인)
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/users/me/profile/personal
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "new@example.com",
+    "nickname": "새별명",
+    "nicknameUsage": "Y",
+    "address": "서울시 중구",
+    "contactMethod": "1"
+  }
+}
+
+docs {
+  재확인 필요. 실명·휴대폰 등 없는 칸을 보내면 400. 별명 중복 409 DUPLICATE_NICKNAME. 기업 계정이면 403.
+}

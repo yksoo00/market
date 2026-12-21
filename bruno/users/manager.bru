@@ -1,0 +1,24 @@
+meta {
+  name: 기업 담당자 변경
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/users/me/manager
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "verificationToken": "stub-verification-token",
+    "name": "새담당",
+    "phone": "01011112222",
+    "email": "manager@biz.example"
+  }
+}
+
+docs {
+  재확인 필요, 기업만(개인 403). 본인인증 토큰(로컬은 stub)으로 이름·휴대폰을 확인하고 이메일과 함께 바꾼다. 인증 실패 410 VERIFICATION_EXPIRED.
+}

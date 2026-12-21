@@ -4,6 +4,7 @@ import { my } from "@/messages/my";
 const cards = [
   { href: "/my/activity", title: my.menu.myActivity, desc: my.hub.activityDesc },
   { href: "/my/history", title: my.menu.myHistory, desc: my.hub.historyDesc },
+  { href: "/my/profile", title: my.menu.myProfile, desc: my.hub.profileDesc },
 ];
 
 /** 마이페이지 바로가기. 항목이 늘면 카드를 더한다 */
