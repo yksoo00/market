@@ -175,8 +175,8 @@ test("구매요청 → 구매자 거래완료, 다시 요청 → 판매자 취�
     // 적용하면 목록이 다시 마운트된다 — 건수 줄이 보여야 새 목록이다 (옛 줄이 남아 있는 동안 누르면 팝업이 같이 사라진다)
     await expect(page.getByText(hf.resultCount(1))).toBeVisible();
     await expect(historyRow).toBeVisible();
-    // 금액 칩: 팝업에 최소 금액을 넣고 [적용]
-    await page.getByRole("button", { name: hf.amount, exact: true }).click();
+    // 금액 칩: 팝업에 최소 금액을 넣고 [적용]. 표 머리의 정렬 버튼도 이름이 "금액"이라 팝업을 여는 칩으로 좁힌다
+    await page.getByRole("button", { name: hf.amount, exact: true }).and(page.locator('[aria-haspopup="dialog"]')).click();
     await page.getByRole("textbox", { name: hf.minAmount }).fill("2000000000");
     await page.getByRole("button", { name: hf.apply, exact: true }).click();
     await expect(page.getByText(hf.emptyTitle)).toBeVisible();
