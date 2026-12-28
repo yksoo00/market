@@ -1,6 +1,7 @@
 package com.company.market.trade.service;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
@@ -9,6 +10,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import com.company.market.common.exception.ValidationException;
+import com.company.market.common.time.KoreanDates;
 import com.company.market.trade.dto.TradeFilter;
 
 /**
@@ -39,12 +41,12 @@ final class TradeFilterRules {
 
 	private static final Pattern ISO_DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
-	private static final DateTimeFormatter DAY = DateTimeFormatter.BASIC_ISO_DATE;
+	private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
 	private TradeFilterRules() {
 	}
 
-	/** 검증을 통과한 필터. from·to 는 14자리(yyyyMMddHHmmss) 경계, q 가 없으면 상품 조건은 안 건다 */
+	/** 검증을 통과한 필터. from·to 는 14자리(yyyyMMddHHmmss) UTC 경계, q 가 없으면 상품 조건은 안 건다 */
 	record Parsed(String q, String field, String from, String to, int min, int max, String sort) {
 	}
 
@@ -96,8 +98,18 @@ final class TradeFilterRules {
 			errors.put("sort", "최신순 말고 다른 정렬은 page 와 함께 써야 합니다.");
 		}
 
-		return new Parsed(q, field, from == null ? DATE_MIN : from.format(DAY) + "000000", to == null ? DATE_MAX : to.format(DAY) + "235959",
+		return new Parsed(q, field, from == null ? DATE_MIN : utcStartOf(from), to == null ? DATE_MAX : utcEndOf(to),
 				min == null ? 0 : min.intValue(), max == null ? Integer.MAX_VALUE : max.intValue(), sort);
+	}
+
+	/** 사용자가 고른 날짜는 한국 날짜, 저장된 거래일시·등록일시는 UTC — 한국 그날 00:00:00 을 UTC 14자리로 */
+	private static String utcStartOf(LocalDate day) {
+		return day.atStartOfDay(KoreanDates.SEOUL).withZoneSameInstant(ZoneOffset.UTC).format(TIMESTAMP);
+	}
+
+	/** 한국 그날 23:59:59 를 UTC 14자리로 */
+	private static String utcEndOf(LocalDate day) {
+		return day.plusDays(1).atStartOfDay(KoreanDates.SEOUL).minusSeconds(1).withZoneSameInstant(ZoneOffset.UTC).format(TIMESTAMP);
 	}
 
 	private static LocalDate parseDate(String value, String field, Map<String, String> errors) {
