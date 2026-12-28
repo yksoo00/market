@@ -425,6 +425,7 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, onTr
   const isQuote = (item: Trade) => item.tradeStats.startsWith("quote") && item.salesUnitPrice !== null;
   const counterpart = asBuyer ? c.seller : c.buyer;
 
+  const stickyEnd = "sticky right-0 z-10 shadow-[inset_1px_0_0_var(--color-line-2)]";
   return (
     <>
       {/* 넓은 칸: 표. 좁은 칸(휴대폰·1/4 타일): 카드 — 기준은 검색 결과와 같은 칸 폭 576 */}
@@ -440,7 +441,8 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, onTr
               {sortTh("amount", c.amount, "px-3 py-2.5 text-right font-medium w-32")}
               {sortTh("reqDeli", c.reqDeliDate, "px-3 py-2.5 text-left font-medium w-28")}
               {sortTh("status", c.status, "px-3 py-2.5 text-left font-medium w-20")}
-              <th className="px-3 py-2.5 text-right font-medium w-40">{c.actions}</th>
+              {/* 처리 칸은 오른쪽에 붙여 둔다 — 좁은 분할 칸에서 표가 가로로 넘쳐도 버튼이 스크롤 뒤로 밀리지 않게 (2026-12-28) */}
+              <th className={cn("px-3 py-2.5 text-right font-medium w-40 bg-bg", stickyEnd)}>{c.actions}</th>
             </tr>
           </thead>
           <tbody>
@@ -474,7 +476,7 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, onTr
                   {item.stockShort && <p className="text-[12px] font-semibold text-down">{t.stockShort}</p>}
                   {item.listingCompleted && item.tradeStats === "quoteRejected" && <p className="text-[12px] text-ink-2">{t.listingSold}</p>}
                 </td>
-                <td className="px-3 py-2.5">{actions(item)}</td>
+                <td className={cn("px-3 py-2.5 bg-surface", stickyEnd)}>{actions(item)}</td>
               </tr>
             ))}
           </tbody>
