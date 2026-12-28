@@ -20,9 +20,9 @@ public class UserDirectory {
 	private final UserRepository users;
 
 	/**
-	 * 남에게 보여 줄 이름: 별명을 쓰는 개인은 별명, 기업은 회사명. 그 밖엔 값이 없다(null) —
-	 * User.getNickname() 은 이때 로그인 아이디를 돌려주는데, 로그인 아이디는 자격증명 절반이라 남에게 보이지 않는다
-	 * (스펙 2026-10-15 "상대방은 닉네임만"). 한 쿼리로 묶어 조회(목록 N+1 방지), 없는 id 는 빠진다.
+	 * 남에게 보여 줄 이름: 별명을 쓰는 개인은 별명, 기업은 회사명, 둘 다 없으면 로그인 아이디 (사용자 결정 2026-12-28 —
+	 * 상대가 "-" 로만 보여 누구인지 알 수 없었다. 로그인 아이디가 상대에게 보이는 것은 감수, decisions.md).
+	 * 한 쿼리로 묶어 조회(목록 N+1 방지), 없는 id 는 빠진다.
 	 */
 	public Map<String, String> nicknamesOf(Collection<String> ids) {
 		Map<String, String> names = new HashMap<>();
@@ -67,10 +67,9 @@ public class UserDirectory {
 	}
 
 	private static String publicName(User user) {
-		if (user.getKind() == UserKind.BUSINESS) {
-			return user.getCompanyName() == null || user.getCompanyName().isBlank() ? null : user.getCompanyName();
-		}
-		return "Y".equals(user.getNicknameUsage()) ? user.getUserNickname() : null;
+		String name = user.getKind() == UserKind.BUSINESS ? user.getCompanyName()
+				: "Y".equals(user.getNicknameUsage()) ? user.getUserNickname() : null;
+		return name == null || name.isBlank() ? user.getLoginId() : name;
 	}
 
 }

@@ -127,12 +127,12 @@ class TradeApiTest {
 	}
 
 	@Test
-	@DisplayName("별명을 쓰지 않는 상대는 로그인 아이디를 보여 주지 않는다 (counterpartNickname 없음)")
-	void counterpartWithoutNicknameHidesLoginId() throws Exception {
+	@DisplayName("별명을 쓰지 않는 상대는 로그인 아이디로 보인다 (사용자 결정 2026-12-28)")
+	void counterpartWithoutNicknameShowsLoginId() throws Exception {
 		jdbc.update("update trd_user_info set nickname_usage = 'N' where user_id = ?", sellerId);
 		listing(1000, 10, 1, 1, null);
 		request(buyer, body(1, future())).andExpect(status().isCreated())
-			.andExpect(jsonPath("$.data.counterpartNickname").value(org.hamcrest.Matchers.nullValue()));
+			.andExpect(jsonPath("$.data.counterpartNickname").value(sellerId));
 	}
 
 	/** 판매자 매물: 단가·재고·최소주문량·주문단위·납기일(null 이면 없음) */
