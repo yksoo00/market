@@ -340,7 +340,7 @@ class TradeActivityApiTest {
 
 	private void filterFixture() {
 		history("20261001001", "20261001090000", "ACTAPI01", 1000); // 서버 R740
-		history("20261005001", "20261005235959", "ACTAPI02", 5000); // 스위치 C9300
+		history("20261005001", "20261005145959", "ACTAPI02", 5000); // 스위치 C9300 — UTC, 한국 10-05 23:59:59
 		history("20261010001", "20261010000000", "ACTAPI01", 3000); // 서버 R740
 		history("20261010002", "20261010000000", "ACTAPI02", 3000); // 같은 일시·금액
 	}
@@ -400,6 +400,19 @@ class TradeActivityApiTest {
 			.andExpect(jsonPath("$.data.items[0].tradeId").value("20261005001"));
 		mvc.perform(get("/api/v1/trades/history?page=1&from=2026-10-02").cookie(buyer)).andExpect(jsonPath("$.data.total").value(3));
 		mvc.perform(get("/api/v1/trades/history?page=1&to=2026-10-04").cookie(buyer)).andExpect(jsonPath("$.data.total").value(1));
+	}
+
+	@Test
+	@DisplayName("이력 필터: 기간은 한국 날짜 기준 — 저장값은 UTC 라 한국 10-05 는 UTC 10-04 15:00:00 ~ 10-05 14:59:59")
+	void historyFilterUsesKoreanDays() throws Exception {
+		history("20261004901", "20261004145959", "ACTAPI01", 1000); // 한국 10-04 23:59:59
+		history("20261004902", "20261004150000", "ACTAPI01", 1000); // 한국 10-05 00:00:00
+		history("20261005901", "20261005145959", "ACTAPI01", 1000); // 한국 10-05 23:59:59
+		history("20261005902", "20261005150000", "ACTAPI01", 1000); // 한국 10-06 00:00:00
+		mvc.perform(get("/api/v1/trades/history?page=1&from=2026-10-05&to=2026-10-05").cookie(buyer))
+			.andExpect(jsonPath("$.data.total").value(2))
+			.andExpect(jsonPath("$.data.items[0].tradeId").value("20261005901"))
+			.andExpect(jsonPath("$.data.items[1].tradeId").value("20261004902"));
 	}
 
 	@Test
@@ -605,7 +618,7 @@ class TradeActivityApiTest {
 		String big = buy(buyerId, REG_B, 5); // 5,000원
 		String midTwin = buy(buyerId, REG_B, 3); // 3,000원
 		jdbc.update("update trd_trade_info set reg_date = '20261001090000' where trade_id = ?", small);
-		jdbc.update("update trd_trade_info set reg_date = '20261005235959' where trade_id = ?", mid);
+		jdbc.update("update trd_trade_info set reg_date = '20261005145959' where trade_id = ?", mid); // UTC, 한국 10-05 23:59:59
 		jdbc.update("update trd_trade_info set reg_date = '20261010000000' where trade_id = ?", big);
 		jdbc.update("update trd_trade_info set reg_date = '20261010000000' where trade_id = ?", midTwin);
 		String base = "/api/v1/trades?role=buyer&active=true&page=1";
