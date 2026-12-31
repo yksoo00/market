@@ -142,7 +142,7 @@ export function TradeList({ role, reg, active, page, pagePath, pageParams, filte
     setLoad((prev) => (prev.kind === "ready" ? { ...prev, items: prev.items.map((i) => (i.tradeId === updated.tradeId ? updated : i)) } : prev));
 
   const confirmText: Record<Exclude<RowAction, "buy" | "requote" | "adjust">, (item: Trade) => string> = {
-    complete: () => t.confirmComplete,
+    complete: (item) => (isFreeShare(item.orderUnitPrice) ? t.confirmCompleteFree : t.confirmComplete),
     cancel: (item) =>
       item.tradeStats === "quoteAccepted" ? t.confirmCancelAccepted : item.tradeStats.startsWith("quote") ? t.confirmCancelQuote : t.confirmCancel,
     accept: (item) => withQuoteChanges(asBuyer ? t.confirmAcceptAsBuyer : t.confirmAccept, item),

@@ -263,19 +263,22 @@ export function CompareView() {
                       {/* 거래완료는 서버가 막는다(409) — 버튼을 숨긴다. [견적 요청]·[구매]는 같은 폭으로 한 줄 */}
                       {!done && (
                         <div className="grid grid-cols-2 gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setQuoting([{ sellerId: d.userId, regDate: d.regDate }])}
-                            className={`${outline} border-primary text-primary hover:bg-primary-soft`}
-                          >
-                            {listing.detail.quote}
-                          </button>
+                          {/* 무료나눔은 견적이 없다 (이슈 44) — [나눔 받기]가 두 칸을 쓴다 */}
+                          {!isFreeShare(d.salesUnitPrice) && (
+                            <button
+                              type="button"
+                              onClick={() => setQuoting([{ sellerId: d.userId, regDate: d.regDate }])}
+                              className={`${outline} border-primary text-primary hover:bg-primary-soft`}
+                            >
+                              {listing.detail.quote}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setBuying(d)}
-                            className="h-8 px-1 rounded-md bg-primary text-white text-[13px] font-bold hover:bg-primary-dark"
+                            className={`h-8 px-1 rounded-md bg-primary text-white text-[13px] font-bold hover:bg-primary-dark ${isFreeShare(d.salesUnitPrice) ? "col-span-2" : ""}`}
                           >
-                            {listing.detail.buy}
+                            {isFreeShare(d.salesUnitPrice) ? listing.detail.freeShareBuy : listing.detail.buy}
                           </button>
                         </div>
                       )}

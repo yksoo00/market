@@ -379,6 +379,8 @@ export const listing = {
     openOriginal: (n: number) => `사진 ${n} 원본 보기`,
     quote: "견적 요청",
     buy: "구매",
+    // 무료나눔 매물의 [구매] 이름 (이슈 44)
+    freeShareBuy: "나눔 받기",
     edit: "수정",
     remove: "삭제",
     dismiss: "알림 닫기",

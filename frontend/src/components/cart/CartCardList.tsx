@@ -10,6 +10,7 @@ import { QuoteDialog, type QuoteTarget } from "@/components/trade/QuoteDialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cartActionable, cartTotal, notifyCartChanged } from "@/lib/cart";
 import { formatPrice } from "@/lib/format";
+import { isFreeShare } from "@/lib/freeShare";
 import { listingHref } from "@/lib/search";
 import { selectionKey } from "@/lib/selection";
 import { MAX_QUOTE_ITEMS } from "@/lib/validation/quote";
@@ -76,7 +77,9 @@ export function CartCardList({ items, onRemove, removing, onChangeQuantity, quan
     withTradeTargets((chosen) => {
       if (chosen.length === 0) return;
       // 같은 상품이 여러 줄이어도 견적은 매물당 한 건이다
-      if (new Set(chosen.map((i) => selectionKey(i.listing))).size < chosen.length) showNotice(common.notice.quoteBlocked, trade.quote.sameListing);
+      // 무료나눔은 서버도 409 — 보내기 전에 막는다. 같은 상품 줄과 같이 빼고 다시 고르게 (이슈 44)
+      if (chosen.some((i) => isFreeShare(i.listing.salesUnitPrice))) showNotice(common.notice.quoteBlocked, trade.quote.freeShare);
+      else if (new Set(chosen.map((i) => selectionKey(i.listing))).size < chosen.length) showNotice(common.notice.quoteBlocked, trade.quote.sameListing);
       else if (chosen.length > MAX_QUOTE_ITEMS) showNotice(common.notice.quoteBlocked, trade.quote.tooMany(MAX_QUOTE_ITEMS));
       else
         setQuoting(
