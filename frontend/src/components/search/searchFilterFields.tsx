@@ -73,8 +73,13 @@ export function searchFilterFields(defaultStatus: string, tree: Tree): FilterFie
       minLabel: t.priceMin,
       maxLabel: t.priceMax,
       suffix: t.won,
+      quick: { label: t.freeShareOnly, values: { minPrice: "", maxPrice: "0" } },
       chipText: (v) =>
-        !v.minPrice && !v.maxPrice ? t.price : t.priceChip(v.minPrice ? formatPrice(Number(v.minPrice)) : "", v.maxPrice ? formatPrice(Number(v.maxPrice)) : ""),
+        v.maxPrice === "0" && !v.minPrice
+          ? t.freeShareOnly
+          : !v.minPrice && !v.maxPrice
+            ? t.price
+            : t.priceChip(v.minPrice ? formatPrice(Number(v.minPrice)) : "", v.maxPrice ? formatPrice(Number(v.maxPrice)) : ""),
     },
     {
       // 상세 필터 (사용자 지시 2026-10-19). 칸이 많아 한 팝업에 모으고 [적용] 한 번

@@ -1,5 +1,7 @@
 import type { PROD_STATES } from "@/lib/validation/listing";
 export const listing = {
+  // 무료나눔 = 단가 0원 (이슈 44). 가격 자리에 이 배지
+  freeShare: "무료나눔",
   // 서버 코드 → 문구. 없는 코드는 서버 message 그대로
   errors: {
     LISTING_DUPLICATE_REG_TIME: "같은 시각에 이미 등록된 매물이 있습니다. 다시 시도해 주세요.",
@@ -98,6 +100,9 @@ export const listing = {
     description: "상품 설명",
     descriptionPlaceholder: "상태, 구성품, 사용 이력 등을 적어 주세요",
     price: (formatted: string) => `${formatted}원`,
+    // 켜면 단가 0 고정(무료나눔, 이슈 44). 끄면 단가 칸을 비운다
+    freeShareToggle: "무료나눔",
+    freeShareOn: "무료로 나눠요. 견적은 받지 않고, 물건을 건넨 뒤 내가 거래완료를 눌러요.",
     photos: "사진",
     photosHint: " (최대 4장)",
     photoMainTitle: "대표 사진",
@@ -377,6 +382,8 @@ export const listing = {
     openOriginal: (n: number) => `사진 ${n} 원본 보기`,
     quote: "견적 요청",
     buy: "구매",
+    // 무료나눔 매물의 [구매] 이름 (이슈 44)
+    freeShareBuy: "나눔 받기",
     edit: "수정",
     remove: "삭제",
     dismiss: "알림 닫기",

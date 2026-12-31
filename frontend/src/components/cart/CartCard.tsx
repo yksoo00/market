@@ -7,6 +7,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cartActionable, cartLineAmount, nextCartQuantity, remainingMinutes } from "@/lib/cart";
 import { fileUrl } from "@/lib/files";
 import { formatPrice } from "@/lib/format";
+import { isFreeShare } from "@/lib/freeShare";
+import { FreeShareBadge } from "@/components/common/FreeShareBadge";
 import { cart } from "@/messages/cart";
 import { listing as listingText } from "@/messages/listing";
 import type { CartItem } from "@/types/cart";
@@ -38,6 +40,7 @@ export function CartCard({ item, checked, onCheckedChange, quantityBusy, removin
   const up = nextCartQuantity(l, item.orderQuantity, "up");
   const left = remainingMinutes(item.addedAt);
   const price = formatPrice(l.salesUnitPrice);
+  const free = isFreeShare(l.salesUnitPrice);
   // 사진 파일이 없거나 깨졌으면 alt 글자가 사진 칸에 쏟아지지 않게 이미지 아이콘 자리로 바꾼다
   const [photoBroken, setPhotoBroken] = useState(false);
   return (
@@ -84,7 +87,7 @@ export function CartCard({ item, checked, onCheckedChange, quantityBusy, removin
           <span className="tabular-nums">{t.reqDeliDate(item.reqDeliDate)}</span>
         </p>
         <p className="text-[12px] text-ink-3">
-          <span className="tabular-nums">{t.unitPrice(price)}</span>
+          {free ? <FreeShareBadge /> : <span className="tabular-nums">{t.unitPrice(price)}</span>}
           {left !== null && <span className="tabular-nums whitespace-nowrap"> · {t.columns.remaining} {t.remaining(left)}</span>}
         </p>
       </div>
@@ -114,8 +117,14 @@ export function CartCard({ item, checked, onCheckedChange, quantityBusy, removin
         </span>
         <p className="text-right">
           <span className="sr-only">{t.amount}</span>
-          <span className="num text-[17px] font-bold text-ink">{formatPrice(cartLineAmount(l.salesUnitPrice, item.orderQuantity))}</span>
-          <span className="text-[13px] text-ink-2">{t.won}</span>
+          {free ? (
+            <FreeShareBadge />
+          ) : (
+            <>
+              <span className="num text-[17px] font-bold text-ink">{formatPrice(cartLineAmount(l.salesUnitPrice, item.orderQuantity))}</span>
+              <span className="text-[13px] text-ink-2">{t.won}</span>
+            </>
+          )}
         </p>
         <button
           type="button"

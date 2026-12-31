@@ -70,6 +70,9 @@ export const trade = {
     toQuotePurchase: "견적 단가로 구매하러 가기",
     doneTitle: "구매요청을 보냈어요",
     doneMessage: "물건을 받으면 내 구매목록에서 [거래완료]를 눌러 주세요.\n확정 전에는 구매자·판매자 누구나 취소할 수 있어요.",
+    // 무료나눔은 판매자가 전달한 뒤 [거래완료]를 누른다 (이슈 44)
+    freeDoneTitle: "나눔을 요청했어요",
+    freeDoneMessage: "판매자가 물건을 전달하면 거래완료를 눌러요.\n확정 전에는 구매자·판매자 누구나 취소할 수 있어요.",
     toPurchases: "내 구매목록",
     // [구매]를 못 누르는 이유 (lib/listingDetail purchaseBlockReason)
     blocked: {
@@ -98,6 +101,7 @@ export const trade = {
     skipped: "보내지 않는 매물",
     // 장바구니에 같은 매물이 여러 줄이어도 견적은 매물당 한 건이다
     sameListing: "같은 상품은 견적을 한 번만 보낼 수 있어요. 한 줄만 골라 주세요.",
+    freeShare: "무료나눔은 견적을 보낼 수 없어요. 무료나눔 줄을 빼고 다시 골라 주세요.",
     blocked: {
       completed: "거래가 끝난 매물",
       own: "내 매물",
@@ -173,6 +177,7 @@ export const trade = {
     acceptStockShort: "남은 재고가 견적 수량보다 적어 수락할 수 없어요. 묶인 수량이 풀리면 다시 수락할 수 있어요.",
     requoteAria: (name: string) => `${name} 견적 재요청`,
     confirmComplete: "물건을 받으셨나요?\n거래완료하면 구매가 확정되고 더는 취소할 수 없어요.",
+    confirmCompleteFree: "물건을 전달하셨나요?\n거래완료하면 나눔이 확정되고 더는 취소할 수 없어요.",
     confirmCancel: "이 구매요청을 취소할까요?\n주문한 수량은 판매자 재고로 돌아가요.",
     confirmCancelQuote: "이 견적 요청을 취소할까요?",
     confirmCancelAccepted: "수락된 견적을 취소할까요?\n묶여 있던 수량은 판매자 재고로 돌아가요.",

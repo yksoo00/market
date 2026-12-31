@@ -46,7 +46,16 @@ export interface CustomContext {
 
 export type FilterField =
   | (FieldBase & { kind: "dateRange"; fromKey: string; toKey: string; fromLabel: string; toLabel: string })
-  | (FieldBase & { kind: "numberRange"; minKey: string; maxKey: string; minLabel: string; maxLabel: string; suffix: string })
+  | (FieldBase & {
+      kind: "numberRange";
+      minKey: string;
+      maxKey: string;
+      minLabel: string;
+      maxLabel: string;
+      suffix: string;
+      /** 팝업 아래 한 번에 거는 버튼 (검색 가격의 [무료나눔만] = 최대 0, 최소 비움) */
+      quick?: { label: string; values: FilterValues };
+    })
   /** 숫자 하나 ("재고 N개 이상") */
   | (FieldBase & { kind: "numberMin"; key: string; suffix: string })
   /** 고르면 바로 적용되는 선택 */

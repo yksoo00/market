@@ -10,6 +10,7 @@ import { QuoteDialog, type QuoteTarget } from "@/components/trade/QuoteDialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cartActionable, cartTotal, notifyCartChanged } from "@/lib/cart";
 import { formatPrice } from "@/lib/format";
+import { isFreeShare } from "@/lib/freeShare";
 import { listingHref } from "@/lib/search";
 import { selectionKey } from "@/lib/selection";
 import { MAX_QUOTE_ITEMS } from "@/lib/validation/quote";
@@ -46,6 +47,8 @@ export function CartCardList({ items, onRemove, removing, onChangeQuantity, quan
   const { notice, show, close: closeNotice } = useNotice();
   const [buying, setBuying] = useState<CartItem | null>(null);
   const [purchased, setPurchased] = useState(false);
+  // 산 매물이 무료나눔이었는지 — 완료 창 문구가 다르다 (이슈 44)
+  const [purchasedFree, setPurchasedFree] = useState(false);
   const [quoting, setQuoting] = useState<QuoteTarget[] | null>(null);
   const [quoted, setQuoted] = useState(false);
 
@@ -76,7 +79,9 @@ export function CartCardList({ items, onRemove, removing, onChangeQuantity, quan
     withTradeTargets((chosen) => {
       if (chosen.length === 0) return;
       // 같은 상품이 여러 줄이어도 견적은 매물당 한 건이다
-      if (new Set(chosen.map((i) => selectionKey(i.listing))).size < chosen.length) showNotice(common.notice.quoteBlocked, trade.quote.sameListing);
+      // 무료나눔은 서버도 409 — 보내기 전에 막는다. 같은 상품 줄과 같이 빼고 다시 고르게 (이슈 44)
+      if (chosen.some((i) => isFreeShare(i.listing.salesUnitPrice))) showNotice(common.notice.quoteBlocked, trade.quote.freeShare);
+      else if (new Set(chosen.map((i) => selectionKey(i.listing))).size < chosen.length) showNotice(common.notice.quoteBlocked, trade.quote.sameListing);
       else if (chosen.length > MAX_QUOTE_ITEMS) showNotice(common.notice.quoteBlocked, trade.quote.tooMany(MAX_QUOTE_ITEMS));
       else
         setQuoting(
@@ -178,6 +183,7 @@ export function CartCardList({ items, onRemove, removing, onChangeQuantity, quan
           onPurchased={() => {
             // 서버가 그 줄을 장바구니에서 지웠다 — 헤더 숫자와 이 목록을 맞춘다
             notifyCartChanged();
+            setPurchasedFree(isFreeShare(buying.listing.salesUnitPrice));
             setPurchased(true);
           }}
         />
@@ -208,8 +214,8 @@ export function CartCardList({ items, onRemove, removing, onChangeQuantity, quan
       <ResultDialog
         open={purchased}
         tone="success"
-        title={p.doneTitle}
-        message={p.doneMessage}
+        title={purchasedFree ? p.freeDoneTitle : p.doneTitle}
+        message={purchasedFree ? p.freeDoneMessage : p.doneMessage}
         actionLabel={p.toPurchases}
         onAction={() => {
           setPurchased(false);

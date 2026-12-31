@@ -15,6 +15,8 @@ import { listingsApi } from "@/lib/api/listings";
 import { notifyCartChanged } from "@/lib/cart";
 import { compareRows, MIN_COMPARE, sameKey } from "@/lib/compare";
 import { fileUrl } from "@/lib/files";
+import { FreeShareBadge } from "@/components/common/FreeShareBadge";
+import { isFreeShare } from "@/lib/freeShare";
 import { mainPhoto } from "@/lib/listingDetail";
 import { listingHref } from "@/lib/search";
 import { common } from "@/messages/common";
@@ -48,6 +50,8 @@ export function CompareView() {
   const { notice, show, close: closeNotice } = useNotice();
   const [buying, setBuying] = useState<ListingDetail | null>(null);
   const [purchased, setPurchased] = useState(false);
+  // 산 매물이 무료나눔이었는지 — 완료 창 문구가 다르다 (이슈 44)
+  const [purchasedFree, setPurchasedFree] = useState(false);
   const [quoting, setQuoting] = useState<QuoteTarget[] | null>(null);
   const [quoted, setQuoted] = useState(false);
 
@@ -95,8 +99,8 @@ export function CompareView() {
       <ResultDialog
         open={purchased}
         tone="success"
-        title={p.doneTitle}
-        message={p.doneMessage}
+        title={purchasedFree ? p.freeDoneTitle : p.doneTitle}
+        message={purchasedFree ? p.freeDoneMessage : p.doneMessage}
         actionLabel={p.toPurchases}
         onAction={() => {
           setPurchased(false);
@@ -261,19 +265,22 @@ export function CompareView() {
                       {/* 거래완료는 서버가 막는다(409) — 버튼을 숨긴다. [견적 요청]·[구매]는 같은 폭으로 한 줄 */}
                       {!done && (
                         <div className="grid grid-cols-2 gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setQuoting([{ sellerId: d.userId, regDate: d.regDate }])}
-                            className={`${outline} border-primary text-primary hover:bg-primary-soft`}
-                          >
-                            {listing.detail.quote}
-                          </button>
+                          {/* 무료나눔은 견적이 없다 (이슈 44) — [나눔 받기]가 두 칸을 쓴다 */}
+                          {!isFreeShare(d.salesUnitPrice) && (
+                            <button
+                              type="button"
+                              onClick={() => setQuoting([{ sellerId: d.userId, regDate: d.regDate }])}
+                              className={`${outline} border-primary text-primary hover:bg-primary-soft`}
+                            >
+                              {listing.detail.quote}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setBuying(d)}
-                            className="h-8 px-1 rounded-md bg-primary text-white text-[13px] font-bold hover:bg-primary-dark"
+                            className={`h-8 px-1 rounded-md bg-primary text-white text-[13px] font-bold hover:bg-primary-dark ${isFreeShare(d.salesUnitPrice) ? "col-span-2" : ""}`}
                           >
-                            {listing.detail.buy}
+                            {isFreeShare(d.salesUnitPrice) ? listing.detail.freeShareBuy : listing.detail.buy}
                           </button>
                         </div>
                       )}
@@ -304,7 +311,7 @@ export function CompareView() {
                     key={i}
                     className={`px-3 py-2 align-top border-b border-line-2 break-words ${value === listing.detail.empty ? "text-ink-3" : "text-ink"} ${row.mono ? "num" : ""} ${row.long ? "whitespace-pre-line" : ""}`}
                   >
-                    {value}
+                    {row.key === "unitPrice" && isFreeShare(details[i]?.salesUnitPrice) ? <FreeShareBadge /> : value}
                     {row.best.has(i) && row.badge && (
                       <span className="ml-1.5 inline-flex items-center h-5 px-1.5 rounded-[5px] bg-green-soft text-green text-[11px] font-semibold align-middle">
                         {row.badge}
@@ -326,6 +333,7 @@ export function CompareView() {
           onOpenChange={(open) => !open && setBuying(null)}
           onPurchased={() => {
             traded();
+            setPurchasedFree(isFreeShare(buying.salesUnitPrice));
             setPurchased(true);
           }}
         />

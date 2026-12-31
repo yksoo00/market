@@ -17,6 +17,7 @@ import { WarrantyDocsFields } from "@/components/listing/WarrantyDocsFields";
 import { UsefulLifeField } from "@/components/listing/UsefulLifeField";
 import { applyServerError } from "@/lib/form";
 import { formatPrice } from "@/lib/format";
+import { FreeShareToggle } from "@/components/listing/FreeShareToggle";
 import { todayInSeoul } from "@/lib/listingForm";
 import { listingFormSchema, type ListingFormInput, type ListingFormOutput } from "@/lib/validation/listing";
 import { listing } from "@/messages/listing";
@@ -148,7 +149,15 @@ export function ListingForm({ initialValues, submitLabel, onSubmit }: Props) {
             inputMode="numeric"
             maxLength={10}
             className="font-mono tabular-nums"
-            note={/^\d+$/.test(price) ? <span className="text-ink-3">{t.price(formatPrice(Number(price)))}</span> : undefined}
+            readOnly={price === "0"}
+            trailing={<FreeShareToggle price={price} />}
+            note={
+              price === "0" ? (
+                <span className="text-green">{t.freeShareOn}</span>
+              ) : /^\d+$/.test(price) ? (
+                <span className="text-ink-3">{t.price(formatPrice(Number(price)))}</span>
+              ) : undefined
+            }
           />
           <NumberField name="salesQuantity" label={t.salesQuantity} />
           <NumberField name="minOrderQuantity" label={t.minOrderQuantity} placeholder={t.defaultOne} />

@@ -18,6 +18,7 @@ import { cartBlocked, ownerActions, purchaseBlockReason } from "@/lib/listingDet
 import { cart } from "@/messages/cart";
 import { common } from "@/messages/common";
 import { compare } from "@/messages/compare";
+import { isFreeShare } from "@/lib/freeShare";
 import { listing } from "@/messages/listing";
 import { trade } from "@/messages/trade";
 import type { CartAddResult } from "@/types/cart";
@@ -45,6 +46,7 @@ interface Props {
 export function ListingActions({ detail, owner, meId, anonymous, onPurchased }: Props) {
   const router = useRouter();
   const pathname = usePathname();
+  const free = isFreeShare(detail.salesUnitPrice);
   const openTile = useTileOpen();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -153,16 +155,19 @@ export function ListingActions({ detail, owner, meId, anonymous, onPurchased }: 
               <button type="button" onClick={toggleCompare} disabled={comparing || compareAdd.busy} className={outline}>
                 {compareId === null ? compare.button : compare.detail.remove}
               </button>
-              <button
-                type="button"
-                onClick={() => openIfLoggedIn(() => setQuoting(true))}
-                disabled={block !== null && block !== "login"}
-                className={outline}
-              >
-                {t.quote}
-              </button>
+              {/* 무료나눔은 견적이 없다 (이슈 44) */}
+              {!free && (
+                <button
+                  type="button"
+                  onClick={() => openIfLoggedIn(() => setQuoting(true))}
+                  disabled={block !== null && block !== "login"}
+                  className={outline}
+                >
+                  {t.quote}
+                </button>
+              )}
               <button type="button" onClick={buy} disabled={block !== null && block !== "login"} className={filled}>
-                {t.buy}
+                {free ? t.freeShareBuy : t.buy}
               </button>
               {block !== null && block !== "login" && <span className="text-[13px] text-ink-2">{p.blocked[block]}</span>}
             </>
@@ -222,8 +227,8 @@ export function ListingActions({ detail, owner, meId, anonymous, onPurchased }: 
       <ResultDialog
         open={purchased}
         tone="success"
-        title={p.doneTitle}
-        message={p.doneMessage}
+        title={free ? p.freeDoneTitle : p.doneTitle}
+        message={free ? p.freeDoneMessage : p.doneMessage}
         actionLabel={p.toPurchases}
         onAction={() => {
           setPurchased(false);

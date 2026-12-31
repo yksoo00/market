@@ -48,7 +48,10 @@ final class TradeMailComposer {
 						.formatted(who, item, won(e.unitPrice()), link));
 			case PURCHASE_CANCELED -> new Mail("[커널마켓] 거래가 취소됐어요 — " + e.prodName(),
 					"%s 님이 거래를 취소했어요.\n\n%s단가: %s원\n\n%s\n".formatted(who, item, won(e.unitPrice()), link));
-			case PURCHASE_CONFIRMED -> new Mail("[커널마켓] 거래가 완료됐어요 — " + e.prodName(),
+			// 무료나눔(주문 단가 0원)은 판매자가 거래완료를 누른다 (이슈 44)
+			case PURCHASE_CONFIRMED -> e.unitPrice() == 0 ? new Mail("[커널마켓] 나눔이 완료됐어요 — " + e.prodName(),
+					"판매자가 전달을 완료했어요. 상대: %s\n\n%s\n%s\n".formatted(who, item, link))
+					: new Mail("[커널마켓] 거래가 완료됐어요 — " + e.prodName(),
 					"구매자가 거래완료를 눌러 거래가 확정됐어요. 상대: %s\n\n%s단가: %s원\n금액: %s원\n\n%s\n".formatted(who, item,
 							won(e.unitPrice()), won((long) e.unitPrice() * e.quantity()), link));
 		};

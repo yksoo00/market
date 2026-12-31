@@ -381,6 +381,24 @@ class TradeMailTest {
 	}
 
 	@Test
+	@DisplayName("무료나눔 거래완료 메일은 판매자가 전달을 마쳤다고 알린다 — '구매자가 거래완료를 눌러' 문구가 아니다 (이슈 44)")
+	void freeShareConfirmMail() throws Exception {
+		jdbc.update("update trd_prod_reg set sales_unit_price = 0 where user_id = ?", sellerId);
+		mvc.perform(post("/api/v1/trades").cookie(buyer).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"sellerId\":\"%s\",\"regDate\":\"%s\",\"orderQuantity\":1,\"reqDeliDate\":\"2099-12-31\",\"seenUnitPrice\":0}".formatted(uid(sellerId), REG)))
+			.andExpect(status().isCreated());
+		mailer.sent.clear();
+
+		action(seller, purchaseId(), "complete").andExpect(status().isOk());
+
+		assertThat(mailer.sent).extracting(Sent::to).contains("mailbuyer@example.com");
+		assertThat(mailer.sent).allSatisfy(m -> {
+			assertThat(m.subject()).contains("나눔");
+			assertThat(m.body()).contains("판매자가 전달을 완료했어요").doesNotContain("구매자가 거래완료");
+		});
+	}
+
+	@Test
 	@DisplayName("메일이 실패해도 요청은 성공으로 남는다")
 	void mailFailureDoesNotFailRequest() throws Exception {
 		mailer.fail = true;
