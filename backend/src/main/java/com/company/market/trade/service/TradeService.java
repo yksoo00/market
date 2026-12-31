@@ -189,6 +189,10 @@ public class TradeService {
 			if (listing.completed()) {
 				throw new ApiException(ErrorCode.LISTING_COMPLETED);
 			}
+			// 등록단가 0원 = 무료나눔. 깎을 값이 없어 견적을 받지 않는다 — 재요청·장바구니 견적도 이 경로 (이슈 44)
+			if (listing.salesUnitPrice() == 0) {
+				throw new ApiException(ErrorCode.FREE_SHARE_NO_QUOTE);
+			}
 			String prefix = "items[" + i + "].";
 			TradeInfo cartRow = takeCartRow(buyerId, listing, item.cartTradeId());
 			int usable = (listing.stockQuantity() == null ? 0 : listing.stockQuantity()) + (cartRow == null ? 0 : cartRow.getOrderQuantity());
@@ -288,11 +292,16 @@ public class TradeService {
 		return responses;
 	}
 
-	/** 구매자 [거래완료] → 구매확정 + 거래이력 1줄. 판매자는 못 한다 (사용자 결정 2026-10-15) */
+	/**
+	 * [거래완료] → 구매확정 + 거래이력 1줄. 구매자만 누른다 (사용자 결정 2026-10-15).
+	 * 예외: 무료나눔(요청 때 저장한 주문 단가 0원)은 판매자만 — 물건을 건넨 쪽이 확인한다 (이슈 44, 2026-12-31).
+	 * 매물 단가가 아니라 주문 단가로 정해 요청 뒤 판매자가 단가를 바꿔도 진행 중인 거래의 권한은 그대로다
+	 */
 	@Transactional
 	public TradeResponse complete(String me, String tradeId) {
 		TradeInfo trade = trades.findByTradeId(tradeId).orElseThrow(() -> new ApiException(ErrorCode.TRADE_NOT_FOUND));
-		if (!me.equals(trade.getUserId())) {
+		String completer = trade.getOrderUnitPrice() == 0 ? trade.getSellerId() : trade.getUserId();
+		if (!me.equals(completer)) {
 			throw new ApiException(ErrorCode.FORBIDDEN);
 		}
 		if (trades.updateStatus(tradeId, TradeStats.REQUESTED, TradeStats.CONFIRMED) == 0) {

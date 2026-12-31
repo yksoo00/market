@@ -681,6 +681,39 @@ class TradeApiTest {
 	}
 
 	@Test
+	@DisplayName("무료나눔(주문 단가 0원) 거래는 판매자만 거래완료 — 구매자·제3자 403, 거래이력 금액 0 (이슈 44)")
+	void freeShareCompletedBySellerOnly() throws Exception {
+		listing(0, 10, 1, 1, null);
+		String tradeId = requested(2);
+		Cookie stranger = new Cookie(AuthCookies.ACCESS, jwtProvider.createAccessToken(newUser("tradestranger", "01012340009")));
+
+		action(buyer, tradeId, "complete").andExpect(status().isForbidden());
+		action(stranger, tradeId, "complete").andExpect(status().isForbidden());
+		assertThat(statsOf(tradeId)).isEqualTo("구매요청");
+
+		action(seller, tradeId, "complete").andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.tradeStats").value("confirmed"));
+		var row = jdbc.queryForMap("select * from trd_trade_history where trade_id = ? and trade_stats = '구매확정'", tradeId);
+		assertThat(row.get("trade_unit_price")).isEqualTo(0);
+		assertThat(row.get("trade_amount")).isEqualTo(0);
+	}
+
+	@Test
+	@DisplayName("완료 권한은 요청 때 저장한 주문 단가를 따른다 — 요청 뒤 매물 단가를 바꿔도 그대로")
+	void completeFollowsOrderPriceNotListingPrice() throws Exception {
+		listing(1000, 10, 1, 1, null);
+		String paid = requested(1);
+		jdbc.update("update trd_prod_reg set sales_unit_price = 0 where user_id = ?", sellerId);
+		String free = requested(1);
+		jdbc.update("update trd_prod_reg set sales_unit_price = 1000 where user_id = ?", sellerId);
+
+		action(seller, paid, "complete").andExpect(status().isForbidden());
+		action(buyer, paid, "complete").andExpect(status().isOk());
+		action(buyer, free, "complete").andExpect(status().isForbidden());
+		action(seller, free, "complete").andExpect(status().isOk());
+	}
+
+	@Test
 	@DisplayName("구매자도 판매자도 아니면 취소 403")
 	void strangerCannotCancel() throws Exception {
 		listing(1000, 10, 1, 1, null);

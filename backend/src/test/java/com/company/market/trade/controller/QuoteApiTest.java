@@ -259,6 +259,22 @@ class QuoteApiTest {
 	}
 
 	@Test
+	@DisplayName("무료나눔(등록단가 0원) 매물엔 견적을 보낼 수 없다 — 409, 아무것도 저장하지 않음. 거절된 견적의 재요청도 같다 (이슈 44)")
+	void freeShareRejectsQuote() throws Exception {
+		String rejected = quoted(REG_B, 400);
+		jdbc.update("update trd_trade_info set trade_stats = '견적거절' where trade_id = ?", rejected);
+		jdbc.update("update trd_prod_reg set sales_unit_price = 0 where reg_date in (?, ?)", REG_A, REG_B);
+
+		quotes(buyer, item(uid(sellerId), REG_A, 1, 1)).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("FREE_SHARE_NO_QUOTE"));
+		quotes(buyer, item(uid(sellerId), REG_B, 1, 1)).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("FREE_SHARE_NO_QUOTE"));
+		assertThat(tradeCount()).isEqualTo(1);
+		assertThat(statsOf(rejected)).isEqualTo("견적거절");
+		assertThat(stockOf(REG_A)).isEqualTo(10);
+	}
+
+	@Test
 	@DisplayName("여러 매물 중 하나라도 협상 중이면 전체를 저장하지 않는다")
 	void oneBlockedItemSavesNothing() throws Exception {
 		quoted(REG_A, 900);
