@@ -44,6 +44,14 @@ describe("rowActions", () => {
     expect(rowActions(row(type, stats), asBuyer)).toEqual(expected);
   });
 
+  // 무료나눔(주문 단가 0원)은 판매자가 거래완료 (이슈 44)
+  it.each([
+    [true, ["cancel"]],
+    [false, ["complete", "cancel"]],
+  ] as const)("무료나눔 구매요청 구매자=%s → %j", (asBuyer, expected) => {
+    expect(rowActions({ ...row("purchase", "requested"), orderUnitPrice: 0 }, asBuyer)).toEqual(expected);
+  });
+
   it("판매완료 매물의 거절 견적은 [재요청] 없이 [취소]만 — 눌러도 서버가 거절한다", () => {
     expect(rowActions({ ...row("quote", "quoteRejected"), listingCompleted: true }, true)).toEqual(["cancel"]);
   });
