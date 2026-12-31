@@ -294,6 +294,15 @@ export function DetailFilter({ labels, searchKey, searchField, fields, schema, v
                   {input(b, bLabel, false)}
                   {suffix && <span className="text-sm text-ink-2">{suffix}</span>}
                 </PopField>
+                {field.kind === "numberRange" && field.quick && (
+                  <button
+                    type="button"
+                    onClick={() => onApply({ ...values, ...field.quick!.values })}
+                    className="self-start h-8 px-3 rounded-full border border-green text-green text-[13px] font-semibold hover:bg-green-soft"
+                  >
+                    {field.quick.label}
+                  </button>
+                )}
               </PopForm>
             </Chip>
           );

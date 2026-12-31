@@ -360,3 +360,12 @@ describe("열 머리 정렬 sort 값 (2026-11-03)", () => {
     expect(listingSortColumn("bogus")).toBeNull();
   });
 });
+
+describe("무료나눔만 = maxPrice 0 (이슈 44)", () => {
+  it("주소의 maxPrice=0 이 사라지지 않고 API 파라미터까지 간다", () => {
+    const q = parseSearchParams({ q: "서버", maxPrice: "0" });
+    expect(q.maxPrice).toBe(0);
+    expect(buildSearchHref(q)).toContain("maxPrice=0");
+    expect(searchApiParams(q)).toContain("maxPrice=0");
+  });
+});

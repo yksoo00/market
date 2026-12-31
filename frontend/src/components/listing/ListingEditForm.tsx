@@ -15,6 +15,7 @@ import { SingleFileUploader } from "@/components/listing/SingleFileUploader";
 import { listingsApi } from "@/lib/api/listings";
 import { applyServerError } from "@/lib/form";
 import { formatPrice } from "@/lib/format";
+import { FreeShareToggle } from "@/components/listing/FreeShareToggle";
 import { diffToUpdateRequest, editInitialValues, type ListingEditValues } from "@/lib/listingEdit";
 import { todayInSeoul } from "@/lib/listingForm";
 import { koreanDateOf } from "@/lib/warranty";
@@ -117,7 +118,15 @@ export function ListingEditForm({ detail }: { detail: ListingDetail }) {
             inputMode="numeric"
             maxLength={10}
             className="font-mono tabular-nums"
-            note={/^\d+$/.test(price) ? <span className="text-ink-3">{t.price(formatPrice(Number(price)))}</span> : undefined}
+            readOnly={price === "0"}
+            trailing={<FreeShareToggle price={price} />}
+            note={
+              price === "0" ? (
+                <span className="text-green">{t.freeShareOn}</span>
+              ) : /^\d+$/.test(price) ? (
+                <span className="text-ink-3">{t.price(formatPrice(Number(price)))}</span>
+              ) : undefined
+            }
           />
           <NumberField name="salesQuantity" label={t.salesQuantity} />
           <NumberField name="stockQuantity" label={t.stockQuantity} />

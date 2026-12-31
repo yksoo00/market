@@ -25,6 +25,8 @@ export const search = {
     // 칩 툴바 (2026-10-19): 걸린 칩에 보이는 값, 칩 옆 × 의 이름
     stockChip: (n: number) => `재고 ${n}개 이상`,
     priceChip: (min: string, max: string) => `가격 ${min}~${max}원`,
+    // 가격 팝업의 빠른 버튼 = 최대 0원 (무료나눔, 이슈 44)
+    freeShareOnly: "무료나눔만",
     categoryChip: (name: string) => `카테고리: ${name}`,
     detailChip: (n: number) => `상세 필터 ${n}`,
     clear: (what: string) => `${what} 조건 지우기`,

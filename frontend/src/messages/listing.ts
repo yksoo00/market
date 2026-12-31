@@ -100,6 +100,9 @@ export const listing = {
     description: "상품 설명",
     descriptionPlaceholder: "상태, 구성품, 사용 이력 등을 적어 주세요",
     price: (formatted: string) => `${formatted}원`,
+    // 켜면 단가 0 고정(무료나눔, 이슈 44). 끄면 단가 칸을 비운다
+    freeShareToggle: "무료나눔",
+    freeShareOn: "무료로 나눠요. 견적은 받지 않고, 물건을 건넨 뒤 내가 거래완료를 눌러요.",
     photos: "사진",
     photosHint: " (최대 4장)",
     photoMainTitle: "대표 사진",
