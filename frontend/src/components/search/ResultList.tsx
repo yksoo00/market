@@ -20,6 +20,7 @@ import { leafCategoryName } from "@/lib/categories";
 import { nextSort, sortStateOf, type ColumnSortValues } from "@/lib/columnSort";
 import { compareBlock, MAX_COMPARE } from "@/lib/compare";
 import { priceOrBadge } from "@/components/common/FreeShareBadge";
+import { isFreeShare } from "@/lib/freeShare";
 import { formatRegDate } from "@/lib/listingDetail";
 import { USED_STATE } from "@/lib/validation/listing";
 import { listing } from "@/messages/listing";
@@ -213,8 +214,10 @@ export function ResultList({ items, query, total, scope = "search", pendingCount
   const quoteSelected = () => {
     const chosen = chosenItems();
     if (chosen.length === 0) return;
+    // 무료나눔은 견적이 없다 — 서버도 409, 보내기 전에 막는다 (이슈 44)
+    if (chosen.some((i) => isFreeShare(i.salesUnitPrice))) showNotice(common.notice.quoteBlocked, trade.quote.freeShare);
     // 같은 상품이 여러 줄이어도 견적은 매물당 한 건이다
-    if (uniqueByListing(chosen).length < chosen.length) showNotice(common.notice.quoteBlocked, trade.quote.sameListing);
+    else if (uniqueByListing(chosen).length < chosen.length) showNotice(common.notice.quoteBlocked, trade.quote.sameListing);
     else if (chosen.length > MAX_QUOTE_ITEMS) showNotice(common.notice.quoteBlocked, trade.quote.tooMany(MAX_QUOTE_ITEMS));
     else setQuoting(chosen.map((i) => ({ sellerId: i.userId, regDate: i.regDate })));
   };
