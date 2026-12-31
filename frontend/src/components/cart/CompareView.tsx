@@ -50,6 +50,8 @@ export function CompareView() {
   const { notice, show, close: closeNotice } = useNotice();
   const [buying, setBuying] = useState<ListingDetail | null>(null);
   const [purchased, setPurchased] = useState(false);
+  // 산 매물이 무료나눔이었는지 — 완료 창 문구가 다르다 (이슈 44)
+  const [purchasedFree, setPurchasedFree] = useState(false);
   const [quoting, setQuoting] = useState<QuoteTarget[] | null>(null);
   const [quoted, setQuoted] = useState(false);
 
@@ -97,8 +99,8 @@ export function CompareView() {
       <ResultDialog
         open={purchased}
         tone="success"
-        title={p.doneTitle}
-        message={p.doneMessage}
+        title={purchasedFree ? p.freeDoneTitle : p.doneTitle}
+        message={purchasedFree ? p.freeDoneMessage : p.doneMessage}
         actionLabel={p.toPurchases}
         onAction={() => {
           setPurchased(false);
@@ -331,6 +333,7 @@ export function CompareView() {
           onOpenChange={(open) => !open && setBuying(null)}
           onPurchased={() => {
             traded();
+            setPurchasedFree(isFreeShare(buying.salesUnitPrice));
             setPurchased(true);
           }}
         />

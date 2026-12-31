@@ -47,6 +47,8 @@ export function CartCardList({ items, onRemove, removing, onChangeQuantity, quan
   const { notice, show, close: closeNotice } = useNotice();
   const [buying, setBuying] = useState<CartItem | null>(null);
   const [purchased, setPurchased] = useState(false);
+  // 산 매물이 무료나눔이었는지 — 완료 창 문구가 다르다 (이슈 44)
+  const [purchasedFree, setPurchasedFree] = useState(false);
   const [quoting, setQuoting] = useState<QuoteTarget[] | null>(null);
   const [quoted, setQuoted] = useState(false);
 
@@ -181,6 +183,7 @@ export function CartCardList({ items, onRemove, removing, onChangeQuantity, quan
           onPurchased={() => {
             // 서버가 그 줄을 장바구니에서 지웠다 — 헤더 숫자와 이 목록을 맞춘다
             notifyCartChanged();
+            setPurchasedFree(isFreeShare(buying.listing.salesUnitPrice));
             setPurchased(true);
           }}
         />
@@ -211,8 +214,8 @@ export function CartCardList({ items, onRemove, removing, onChangeQuantity, quan
       <ResultDialog
         open={purchased}
         tone="success"
-        title={p.doneTitle}
-        message={p.doneMessage}
+        title={purchasedFree ? p.freeDoneTitle : p.doneTitle}
+        message={purchasedFree ? p.freeDoneMessage : p.doneMessage}
         actionLabel={p.toPurchases}
         onAction={() => {
           setPurchased(false);
