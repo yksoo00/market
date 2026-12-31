@@ -1,6 +1,8 @@
 import { ListingActions } from "@/components/listing/ListingActions";
 import { ListingMainPhoto } from "@/components/listing/ListingMainPhoto";
 import { PhotoThumbs } from "@/components/listing/PhotoThumbs";
+import { FreeShareBadge } from "@/components/common/FreeShareBadge";
+import { isFreeShare } from "@/lib/freeShare";
 import { infoRows, mainPhoto } from "@/lib/listingDetail";
 import { listing } from "@/messages/listing";
 import type { ListingDetail } from "@/types/listing";
@@ -30,6 +32,7 @@ export function ListingSummaryCard({
         <h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="text-[22px] font-bold text-ink">{detail.prodName}</span>
           {detail.prodNo && <span className="num text-[15px] text-ink-2">{detail.prodNo}</span>}
+          {isFreeShare(detail.salesUnitPrice) && <FreeShareBadge />}
           {detail.tradeStatus === "completed" && (
             <span className="inline-flex items-center h-5 px-1.5 rounded-[5px] bg-line-2 text-ink-2 text-[11px] font-semibold">
               {t.completedBadge}
@@ -58,7 +61,7 @@ export function ListingSummaryCard({
                   <dd
                     className={`py-2 @min-[30rem]:pr-4 border-b border-line-2 min-w-0 break-words ${row.value === t.empty ? "text-ink-3" : "text-ink"} ${row.mono ? "num" : ""}`}
                   >
-                    {row.value}
+                    {row.key === "unitPrice" && isFreeShare(detail.salesUnitPrice) ? <FreeShareBadge /> : row.value}
                   </dd>
                 </div>
               ))}

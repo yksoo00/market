@@ -1,5 +1,7 @@
 import type { PROD_STATES } from "@/lib/validation/listing";
 export const listing = {
+  // 무료나눔 = 단가 0원 (이슈 44). 가격 자리에 이 배지
+  freeShare: "무료나눔",
   // 서버 코드 → 문구. 없는 코드는 서버 message 그대로
   errors: {
     LISTING_DUPLICATE_REG_TIME: "같은 시각에 이미 등록된 매물이 있습니다. 다시 시도해 주세요.",

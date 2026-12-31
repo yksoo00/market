@@ -24,6 +24,8 @@ import { notifyCartChanged } from "@/lib/cart";
 import { filterParams, type FilterValues } from "@/lib/detailFilter";
 import { historyFieldFromApi, tradeSearchField } from "@/lib/historyFilter";
 import { formatPrice } from "@/lib/format";
+import { isFreeShare } from "@/lib/freeShare";
+import { FreeShareBadge, priceOrBadge } from "@/components/common/FreeShareBadge";
 import { tabPageHref } from "@/lib/myTabs";
 import { withQuoteChanges } from "@/lib/quoteDiff";
 import { listingHref } from "@/lib/search";
@@ -465,8 +467,9 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, onTr
                 </td>
                 <td className="px-3 py-2.5 truncate">{item.counterpartNickname ?? "-"}</td>
                 <td className="px-3 py-2.5 text-right font-mono tabular-nums">{qty.format(item.orderQuantity)}</td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatPrice(item.orderUnitPrice)}</td>
-                <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold">{formatPrice(item.amount)}</td>
+                <td className="px-3 py-2.5 text-right font-mono tabular-nums">{priceOrBadge(item.orderUnitPrice)}</td>
+                {/* 무료나눔은 단가 칸 배지 하나로 — 금액 0 을 또 보이지 않는다 */}
+                <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold">{isFreeShare(item.orderUnitPrice) ? "" : formatPrice(item.amount)}</td>
                 <td className="px-3 py-2.5 font-mono tabular-nums">
                   {item.reqDeliDate ?? "-"}
                 </td>
@@ -511,7 +514,15 @@ function Body({ load, asBuyer, sortTh, busy, onAct, onRetry, onShowRemarks, onTr
               </div>
             ) : (
               <p className="text-[13px] font-mono tabular-nums">
-                {qty.format(item.orderQuantity)} × {formatPrice(item.orderUnitPrice)} = <span className="font-bold">{formatPrice(item.amount)}</span>
+                {isFreeShare(item.orderUnitPrice) ? (
+                  <>
+                    {qty.format(item.orderQuantity)} × <FreeShareBadge />
+                  </>
+                ) : (
+                  <>
+                    {qty.format(item.orderQuantity)} × {formatPrice(item.orderUnitPrice)} = <span className="font-bold">{formatPrice(item.amount)}</span>
+                  </>
+                )}
               </p>
             )}
             {item.remarks && (

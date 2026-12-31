@@ -19,7 +19,7 @@ import { notifyCartChanged } from "@/lib/cart";
 import { leafCategoryName } from "@/lib/categories";
 import { nextSort, sortStateOf, type ColumnSortValues } from "@/lib/columnSort";
 import { compareBlock, MAX_COMPARE } from "@/lib/compare";
-import { formatPrice } from "@/lib/format";
+import { priceOrBadge } from "@/components/common/FreeShareBadge";
 import { formatRegDate } from "@/lib/listingDetail";
 import { USED_STATE } from "@/lib/validation/listing";
 import { listing } from "@/messages/listing";
@@ -82,7 +82,7 @@ const c = t.columns;
 // 최소 주문 수량·주문단위·납기일·등록일. 거래상태 칸은 두지 않는다(기본 검색이 거래 가능만 보여 준다)
 const listColumns: Column[] = [
   { label: c.brand, sort: LISTING_SORT_COLUMNS.brand, width: "w-24", title: (i) => i.prodBrand, cell: (i) => i.prodBrand },
-  { label: c.price, sort: LISTING_SORT_COLUMNS.price, width: "w-28", align: "right", mono: true, strong: true, cell: (i) => formatPrice(i.salesUnitPrice) },
+  { label: c.price, sort: LISTING_SORT_COLUMNS.price, width: "w-28", align: "right", mono: true, strong: true, cell: (i) => priceOrBadge(i.salesUnitPrice) },
   { label: c.quantity, sort: LISTING_SORT_COLUMNS.stock, width: "w-20", align: "right", mono: true, cell: (i) => (i.stockQuantity === null ? DASH : qty.format(i.stockQuantity)) },
   { label: c.state, sort: LISTING_SORT_COLUMNS.state, width: "w-30", title: (i) => stateText(i), cell: (i, done) => (done ? <CompletedBadge /> : stateText(i)) },
   { label: c.category, sort: LISTING_SORT_COLUMNS.category, width: "w-32", title: (i) => i.categoryPath ?? i.category, cell: (i) => (i.categoryPath ? leafCategoryName(i.categoryPath) : i.category) },
@@ -514,7 +514,7 @@ export function ResultList({ items, query, total, scope = "search", pendingCount
                     {item.stockQuantity === null ? DASH : `${qty.format(item.stockQuantity)}${r.qtyUnit}`}
                     {mine && heldText(item)}
                   </span>
-                  <span className="num font-semibold">{formatPrice(item.salesUnitPrice)}</span>
+                  <span className="num font-semibold">{priceOrBadge(item.salesUnitPrice)}</span>
                   <span className="ml-auto flex gap-1.5">
                     <Has on={item.hasDataSheet} icon="file" label={r.dataSheet} />
                     <Has on={item.hasPhoto} icon="image" label={r.photo} />

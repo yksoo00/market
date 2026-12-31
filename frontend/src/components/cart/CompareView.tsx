@@ -15,6 +15,8 @@ import { listingsApi } from "@/lib/api/listings";
 import { notifyCartChanged } from "@/lib/cart";
 import { compareRows, MIN_COMPARE, sameKey } from "@/lib/compare";
 import { fileUrl } from "@/lib/files";
+import { FreeShareBadge } from "@/components/common/FreeShareBadge";
+import { isFreeShare } from "@/lib/freeShare";
 import { mainPhoto } from "@/lib/listingDetail";
 import { listingHref } from "@/lib/search";
 import { common } from "@/messages/common";
@@ -304,7 +306,7 @@ export function CompareView() {
                     key={i}
                     className={`px-3 py-2 align-top border-b border-line-2 break-words ${value === listing.detail.empty ? "text-ink-3" : "text-ink"} ${row.mono ? "num" : ""} ${row.long ? "whitespace-pre-line" : ""}`}
                   >
-                    {value}
+                    {row.key === "unitPrice" && isFreeShare(details[i]?.salesUnitPrice) ? <FreeShareBadge /> : value}
                     {row.best.has(i) && row.badge && (
                       <span className="ml-1.5 inline-flex items-center h-5 px-1.5 rounded-[5px] bg-green-soft text-green text-[11px] font-semibold align-middle">
                         {row.badge}
