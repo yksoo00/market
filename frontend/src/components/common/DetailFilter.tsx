@@ -297,7 +297,11 @@ export function DetailFilter({ labels, searchKey, searchField, fields, schema, v
                 {field.kind === "numberRange" && field.quick && (
                   <button
                     type="button"
-                    onClick={() => onApply({ ...values, ...field.quick!.values })}
+                    onClick={() => {
+                      // 다른 적용 경로처럼 팝업을 닫는다 — 열린 채 [적용]을 누르면 칸의 옛 값으로 덮인다
+                      setOpenId(null);
+                      onApply({ ...values, ...field.quick!.values });
+                    }}
                     className="self-start h-8 px-3 rounded-full border border-green text-green text-[13px] font-semibold hover:bg-green-soft"
                   >
                     {field.quick.label}

@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { auth } from "@/messages/auth";
 import { listing } from "@/messages/listing";
 import { my } from "@/messages/my";
+import { search } from "@/messages/search";
 import { signup } from "@/messages/signup";
 import { trade } from "@/messages/trade";
 
@@ -95,7 +96,14 @@ test("무료나눔: 토글 등록 → 배지·견적 없음 → 나눔 받기 �
   });
 
   await test.step("검색 목록: 단가 자리에 무료나눔 배지, [무료나눔만] 칩", async () => {
-    await buyer.goto(`/search?q=${encodeURIComponent(prodName)}&maxPrice=0`);
+    // 가격 팝업에 최소값을 적어 둔 채 [무료나눔만] → 팝업이 닫히고 maxPrice=0 만 걸린다
+    await buyer.goto(`/search?q=${encodeURIComponent(prodName)}`);
+    await buyer.getByRole("button", { name: search.filter.price, exact: true }).click();
+    await buyer.getByRole("textbox", { name: search.filter.priceMin }).fill("1000");
+    await buyer.getByRole("button", { name: search.filter.freeShareOnly, exact: true }).click();
+    await expect(buyer.getByRole("textbox", { name: search.filter.priceMin })).toHaveCount(0);
+    await expect(buyer).toHaveURL(/maxPrice=0/);
+    await expect(buyer).not.toHaveURL(/minPrice=/);
     const row = buyer.getByRole("row").filter({ hasText: prodName });
     await expect(row.getByText(listing.freeShare, { exact: true })).toBeVisible();
     await shot(buyer, "2-검색-배지");
